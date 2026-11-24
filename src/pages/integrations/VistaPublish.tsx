@@ -160,7 +160,7 @@ export default function VistaPublish({
       const m = await api.request<VistaMetadata>(
         "/integrations/vista/metadata",
       );
-      if (m.data.schema_version !== 3)
+      if (m.data.schema_version !== 4)
         throw new Error(t("vista.schemaVersionError"));
       setMeta(m);
       setValues(initialVistaValues(product, pub?.mapping));
