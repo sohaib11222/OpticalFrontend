@@ -29,6 +29,8 @@ import type {
 } from "../../../../contracts/customers";
 import { openWhatsAppWeb, whatsappWebUrl } from "../../../../contracts/operations/shared";
 import CustomerForm from "./CustomerForm";
+import CustomerFamilyPanel from "./CustomerFamilyPanel";
+import CustomerPrivacyPanel from "./CustomerPrivacyPanel";
 
 function openCustomerWhatsApp(phone: string, name: string) {
   openWhatsAppWeb(whatsappWebUrl(phone, `Hello ${name},`));
@@ -185,6 +187,10 @@ export default function CustomerDetails() {
                 .join(", ") || t("customers.addressMissing")}
             </p>
             <dl className="space-y-3">
+              {c.fiscal_code && <div>
+                <dt className="text-muted-foreground">{t("customers.field.fiscal_code")}</dt>
+                <dd className="font-mono text-sm">{c.fiscal_code}</dd>
+              </div>}
               <div>
                 <dt className="text-muted-foreground">
                   {t("customers.dateOfBirth")}
@@ -244,6 +250,8 @@ export default function CustomerDetails() {
                   {t("customers.tabOptical")}
                 </TabsTrigger>
               )}
+              <TabsTrigger value="family">{t("customers.tabFamily")}</TabsTrigger>
+              <TabsTrigger value="privacy">{t("customers.tabPrivacy")}</TabsTrigger>
             </TabsList>
             {["communications", "reminders", "payments"].map(module => <TabsContent key={module} value={module}><OperationsWorkspace module={module} customerId={c.id} /></TabsContent>)}
             <TabsContent value="sales">
@@ -254,6 +262,16 @@ export default function CustomerDetails() {
             </TabsContent>
             <TabsContent value="optical">
               <OpticalCare customer={c} onChange={history.reload} />
+            </TabsContent>
+            <TabsContent value="family">
+              <CustomerFamilyPanel customerId={c.id} canWrite={!!user?.permissions.includes("customers.edit")} />
+            </TabsContent>
+            <TabsContent value="privacy">
+              <CustomerPrivacyPanel
+                customerId={c.id}
+                canWrite={!!user?.permissions.includes("customers.edit")}
+                canManageCommunications={!!user?.permissions.includes("communications.manage")}
+              />
             </TabsContent>
             <TabsContent value="agenda">
               <Card>

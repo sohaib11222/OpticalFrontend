@@ -22,6 +22,8 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
+import { OpticalAxisGoniometer } from "@/components/optical-axis-goniometer";
+import { calculateAddition, copyEyeData, keratometryRadiusFromDiopters, transposeCylinder, vertexConvertedPower } from "@/lib/optical-calculations";
 interface Values {
   recorded_on: string;
   practitioner: string;
@@ -48,6 +50,7 @@ export default function OpticalForm({
   const { t, translateError, formatDate } = useTranslation();
   const [message, setMessage] = useState("");
   const [rxPage, setRxPage] = useState(1);
+  const [keratometryDiopters, setKeratometryDiopters] = useState("");
   const links =
     definition.kind === "glasses" || definition.kind === "contact_lens";
   const kindLabel = () => {
@@ -82,6 +85,8 @@ export default function OpticalForm({
     control,
     handleSubmit,
     setError,
+    setValue,
+    watch,
     formState: { errors, isSubmitting },
   } = useForm<Values>({
     defaultValues: {
@@ -96,6 +101,40 @@ export default function OpticalForm({
       data: record?.data || {},
     },
   });
+  const data = watch("data") || {};
+  const canUsePrescriptionTools = ["optometry", "examination", "prescription"].includes(definition.kind);
+  const transposeEye = (eye: "od" | "os") => {
+    const result = transposeCylinder(data[`${eye}_sphere`], data[`${eye}_cylinder`], data[`${eye}_axis`]);
+    if (!result) { setMessage(t("optical.tools.transposeMissing")); return; }
+    setValue(`data.${eye}_sphere`, result.sphere, { shouldDirty: true });
+    setValue(`data.${eye}_cylinder`, result.cylinder, { shouldDirty: true });
+    setValue(`data.${eye}_axis`, result.axis, { shouldDirty: true });
+    setMessage("");
+  };
+  const calculateAdditions = () => {
+    let changed = false;
+    (["od", "os"] as const).forEach((eye) => {
+      const addition = calculateAddition(data[`${eye}_sphere`], data[`near_${eye}_sphere`]);
+      if (addition !== null) { setValue(`data.${eye}_add`, addition, { shouldDirty: true }); changed = true; }
+    });
+    setMessage(changed ? "" : t("optical.tools.additionMissing"));
+  };
+  const copyOdToOs = () => {
+    const copied = copyEyeData(data, "od", "os");
+    Object.entries(copied).forEach(([field, value]) => {
+      if (field.startsWith("os_")) setValue(`data.${field}`, value, { shouldDirty: true });
+    });
+    setMessage("");
+  };
+  const calculateVertexConversion = () => {
+    let changed = false;
+    (["od", "os"] as const).forEach((eye) => {
+      const converted = vertexConvertedPower(data[`${eye}_spectacle_power`], data.vertex_distance);
+      if (converted !== null) { setValue(`data.${eye}_vertex_converted_power`, converted, { shouldDirty: true }); changed = true; }
+    });
+    setMessage(changed ? "" : t("optical.tools.vertexMissing"));
+  };
+  const keratometryRadius = keratometryRadiusFromDiopters(keratometryDiopters);
   const save = handleSubmit(async (values) => {
     setMessage("");
     try {
@@ -279,6 +318,24 @@ export default function OpticalForm({
                 </div>
               </div>
             )}
+            {canUsePrescriptionTools && (
+              <section className="space-y-3 rounded-lg border bg-muted/20 p-4" aria-label={t("optical.tools.title")}>
+                <div><h3 className="font-medium">{t("optical.tools.title")}</h3><p className="text-sm text-muted-foreground">{t("optical.tools.description")}</p></div>
+                <div className="flex flex-wrap gap-2">
+                  <Button type="button" variant="outline" size="sm" onClick={() => transposeEye("od")}>{t("optical.tools.transposeOd")}</Button>
+                  <Button type="button" variant="outline" size="sm" onClick={() => transposeEye("os")}>{t("optical.tools.transposeOs")}</Button>
+                  <Button type="button" variant="outline" size="sm" onClick={calculateAdditions}>{t("optical.tools.calculateAdditions")}</Button>
+                  <Button type="button" variant="outline" size="sm" onClick={copyOdToOs}>{t("optical.tools.copyOdToOs")}</Button>
+                </div>
+              </section>
+            )}
+            {definition.kind === "contact_lens" && (
+              <section className="space-y-2 rounded-lg border bg-muted/20 p-4" aria-label={t("optical.tools.keratometryTitle")}>
+                <div><h3 className="font-medium">{t("optical.tools.keratometryTitle")}</h3><p className="text-sm text-muted-foreground">{t("optical.tools.keratometryDescription")}</p></div>
+                <div className="flex max-w-sm items-end gap-2"><div className="flex-1"><Label htmlFor="keratometry-diopters">{t("optical.tools.keratometryDiopters")}</Label><Input id="keratometry-diopters" type="number" min="0" step="0.01" value={keratometryDiopters} onChange={(event) => setKeratometryDiopters(event.target.value)} /></div><output className="min-w-24 pb-2 text-sm font-medium">{keratometryRadius === null ? "—" : `${keratometryRadius} mm`}</output></div>
+                <Button type="button" variant="outline" size="sm" onClick={calculateVertexConversion}>{t("optical.tools.convertVertex")}</Button>
+              </section>
+            )}
             <div className="grid sm:grid-cols-2 gap-4">
               {Object.entries(definition.fields).map(([name, field]) => {
                 const path = ("data." + name) as `data.${string}`;
@@ -338,6 +395,14 @@ export default function OpticalForm({
                         {...props}
                       />
                     )}{" "}
+                    {field.type === "number" && name.endsWith("_axis") && (
+                      <OpticalAxisGoniometer
+                        id={`optical-${name}-goniometer`}
+                        value={data[name]}
+                        disabled={isSubmitting}
+                        onChange={(axis) => setValue(path, axis, { shouldDirty: true })}
+                      />
+                    )}
                     {error && (
                       <p role="alert" className="text-sm text-destructive">
                         {translateError(String(error))}

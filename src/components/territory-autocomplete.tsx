@@ -1,0 +1,120 @@
+import { useEffect, useState } from "react";
+import { api } from "@/auth/session";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import type { Country, Municipality } from "../../../contracts/customers";
+
+type Kind = "country" | "municipality";
+type Option = Country | Municipality;
+
+function description(kind: Kind, option: Option) {
+  return kind === "country"
+    ? (option as Country).code
+    : [(option as Municipality).province_code, (option as Municipality).region_name]
+        .filter(Boolean)
+        .join(" · ");
+}
+
+function key(kind: Kind, option: Option) {
+  return kind === "country" ? (option as Country).code : String((option as Municipality).id);
+}
+
+function label(option: Option) {
+  return option.name;
+}
+
+/** Server-backed selector for global territory reference records. */
+export function TerritoryAutocomplete({
+  kind,
+  label: fieldLabel,
+  value,
+  initial,
+  onChange,
+  disabled,
+}: {
+  kind: Kind;
+  label: string;
+  value: string | number | null | undefined;
+  initial?: string | null;
+  onChange: (value: string | number | null) => void;
+  disabled?: boolean;
+}) {
+  const [text, setText] = useState(() => initial || "");
+  const [options, setOptions] = useState<Option[]>([]);
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    const query = text.trim();
+    if (query.length < 2 || (initial && query === initial)) return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      void api
+        .request<{ data: Option[] }>(
+          "/territories/" + (kind === "country" ? "countries" : "municipalities") + "?" + new URLSearchParams({ query, limit: "12" }),
+          { signal: controller.signal },
+        )
+        .then((response) => setOptions(response.data))
+        .catch(() => {
+          if (!controller.signal.aborted) setOptions([]);
+        });
+    }, 180);
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+    };
+  }, [kind, text, initial]);
+
+  const visibleOptions = text.trim().length >= 2 && (!initial || text !== initial) ? options : [];
+
+  const id = "territory-" + kind + "-" + fieldLabel.replace(/\W+/g, "-").toLowerCase();
+  return (
+    <div className="relative space-y-1">
+      <Label htmlFor={id}>{fieldLabel}</Label>
+      <Input
+        id={id}
+        value={text}
+        disabled={disabled}
+        autoComplete="off"
+        onFocus={() => setOpen(true)}
+        onBlur={() => window.setTimeout(() => setOpen(false), 150)}
+        onChange={(event) => {
+          setText(event.target.value);
+          onChange(null);
+          setOpen(true);
+        }}
+        placeholder={kind === "country" ? "Search country" : "Search municipality or province"}
+        role="combobox"
+        aria-expanded={open && visibleOptions.length > 0}
+        aria-controls={id + "-options"}
+      />
+      {open && visibleOptions.length > 0 && (
+        <ul
+          id={id + "-options"}
+          role="listbox"
+          className="absolute z-50 mt-1 max-h-56 w-full overflow-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md"
+        >
+          {visibleOptions.map((option) => (
+            <li key={key(kind, option)} role="presentation">
+              <button
+                type="button"
+                role="option"
+                aria-selected={String(value ?? "") === key(kind, option)}
+                className="w-full rounded-sm px-3 py-2 text-left text-sm hover:bg-accent"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => {
+                  setText(label(option));
+                  onChange(kind === "country" ? (option as Country).code : (option as Municipality).id);
+                  setOptions([]);
+                  setOpen(false);
+                }}
+              >
+                <span className="block font-medium">{label(option)}</span>
+                <span className="block text-xs text-muted-foreground">{description(kind, option)}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

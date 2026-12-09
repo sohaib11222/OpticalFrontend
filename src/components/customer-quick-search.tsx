@@ -77,7 +77,7 @@ export function CustomerQuickSearch() {
   return (
     <div className="relative hidden min-w-0 flex-1 sm:block sm:max-w-sm lg:max-w-md">
       <label className="sr-only" htmlFor="customer-quick-search">
-        {t("customers.searchLabel")}
+        {t("customers.quickSearchLabel")}
       </label>
       <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
       <Input
