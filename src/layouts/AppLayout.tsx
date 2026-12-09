@@ -2,24 +2,19 @@ import { canAccessVerifiedAccount } from "../../../contracts/session";
 import { useSession } from "@/auth/session";
 import { NotificationDropdown } from "@/components/notification-dropdown";
 import { useEffect, useState } from "react";
-import { Outlet } from "react-router-dom";
-import { AppSidebar } from "@/components/app-sidebar";
-import {
-  SidebarInset,
-  SidebarProvider,
-  SidebarTrigger,
-} from "@/components/ui/sidebar";
+import { Link, Outlet } from "react-router-dom";
+import { Glasses } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { LanguageToggle } from "@/components/LanguageToggle";
 import { UserDropdown } from "@/components/UserDropdown";
 import ThemeCustomizer from "@/components/theme-customizer";
 import Footer from "@/layouts/Footer";
 import { useTranslation } from "@/i18n";
+import { CustomerQuickSearch } from "@/components/customer-quick-search";
+import { HorizontalNav } from "@/components/horizontal-nav";
 export default function AppLayout() {
   const { user } = useSession();
   const { t } = useTranslation();
-  const [open, setOpen] = useState(() => window.innerWidth >= 1024);
-  const [hovered, setHovered] = useState(false);
   const [subscriptionBlocked, setSubscriptionBlocked] = useState<{
     renewalUrl: string | null;
     messageKey: "vista.subscriptionInactive" | "vista.subscriptionAccessLost";
@@ -52,12 +47,17 @@ export default function AppLayout() {
     return () => window.removeEventListener("optical:vista-subscription-required", handleBlocked);
   }, []);
   return (
-    <SidebarProvider open={open || hovered} onOpenChange={setOpen}>
-      <AppSidebar onHoverChange={setHovered} />
-      <SidebarInset>
-        <header className="px-6 sticky top-0 z-40 flex h-16 w-full shrink-0 items-center gap-2 border-b bg-background/80 backdrop-blur">
-          <SidebarTrigger className="-ml-1 rounded-full h-10 w-10" />
-          <div className="ml-auto flex items-center gap-1">
+    <div className="flex min-h-screen flex-col bg-background">
+      <header className="sticky top-0 z-40 border-b bg-background/80 backdrop-blur">
+        <div className="flex h-16 w-full items-center gap-3 px-4 sm:px-6">
+          <Link to="/" className="flex shrink-0 items-center gap-2 rounded-md text-sm font-semibold focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring">
+            <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+              <Glasses className="size-4" />
+            </span>
+            <span className="hidden lg:inline">{t("app.name")}</span>
+          </Link>
+          {canAccessVerifiedAccount(user) && user.shop?.status === "active" && user.permissions.includes("customers.read") && <CustomerQuickSearch />}
+          <div className="ml-auto flex shrink-0 items-center gap-1">
             {canAccessVerifiedAccount(user) &&
               user.shop?.status === "active" &&
               user.permissions.includes("notices.read") && (
@@ -67,13 +67,14 @@ export default function AppLayout() {
             <ThemeToggle />
             <UserDropdown />
           </div>
-        </header>
-        <main className="flex-1 p-6">
-          <Outlet />
-        </main>
-        <Footer />
-        <ThemeCustomizer />
-      </SidebarInset>
+        </div>
+        <HorizontalNav />
+      </header>
+      <main className="flex-1 p-4 sm:p-6">
+        <Outlet />
+      </main>
+      <Footer />
+      <ThemeCustomizer />
       {subscriptionBlocked && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-sm" role="alertdialog" aria-modal="true" aria-label={t("vista.subscriptionRequired")}>
           <div className="w-full max-w-lg rounded-2xl border border-blue-100 bg-background p-6 shadow-2xl">
@@ -87,6 +88,6 @@ export default function AppLayout() {
           </div>
         </div>
       )}
-    </SidebarProvider>
+    </div>
   );
 }
