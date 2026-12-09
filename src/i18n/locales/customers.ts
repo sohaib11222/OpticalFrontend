@@ -25,6 +25,8 @@ const en: Record<string, string> = {
   "customers.workspaceSubtitle": "Search, select and manage a customer without leaving this workspace.",
   "customers.workspaceSearchTitle": "Customer search and selection",
   "customers.workspaceSelectHint": "Select a customer above to open their complete profile.",
+  "customers.workspaceChoose": "Choose a customer",
+  "customers.workspaceNoResults": "No matching customers found.",
   "customers.select": "Select",
   "customers.exportCsv": "Export CSV",
 
@@ -43,6 +45,7 @@ const en: Record<string, string> = {
   "customers.sex": "Sex",
   "customers.source": "Source",
   "customers.additionalInformation": "Additional information",
+  "customers.tabPersonal": "Personal details",
   "customers.tabHistory": "History",
   "customers.tabSales": "Sales & orders",
   "customers.tabOptical": "Optical care",
@@ -194,6 +197,8 @@ const it: Record<string, string> = {
   "customers.workspaceSubtitle": "Cerca, seleziona e gestisci un cliente senza lasciare questa area di lavoro.",
   "customers.workspaceSearchTitle": "Ricerca e selezione cliente",
   "customers.workspaceSelectHint": "Seleziona un cliente qui sopra per aprire l'anagrafica completa.",
+  "customers.workspaceChoose": "Scegli un cliente",
+  "customers.workspaceNoResults": "Nessun cliente corrispondente.",
   "customers.select": "Seleziona",
   "customers.exportCsv": "Esporta CSV",
 
@@ -212,6 +217,7 @@ const it: Record<string, string> = {
   "customers.sex": "Sesso",
   "customers.source": "Origine",
   "customers.additionalInformation": "Informazioni aggiuntive",
+  "customers.tabPersonal": "Dati personali",
   "customers.tabHistory": "Cronologia",
   "customers.tabSales": "Vendite e ordini",
   "customers.tabOptical": "Assistenza ottica",

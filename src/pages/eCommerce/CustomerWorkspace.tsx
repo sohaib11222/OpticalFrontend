@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Plus, Search, UserRoundCheck, Users } from "lucide-react";
+import { Check, ChevronDown, LoaderCircle, Plus, Search, UserRoundCheck, Users } from "lucide-react";
 import { useSession } from "@/auth/session";
 import { useTranslation } from "@/i18n";
 import { useApiResource } from "@/hooks/use-api-resource";
@@ -8,40 +8,42 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import type { Customer, ResourcePage } from "../../../../contracts/customers";
 import CustomerDetails from "./CustomerDetails";
 import CustomerForm from "./CustomerForm";
 import OperationsWorkspace from "@/pages/operations/OperationsWorkspace";
 
 /**
- * Prototype-style workspace: find a customer first, then work on the same
- * page.  It deliberately uses the established list endpoint and filters.
+ * Prototype-style customer landing area.  The full customer list stays at
+ * /customers; this screen deliberately provides only fast search and choice.
  */
 export default function CustomerWorkspace() {
   const { user } = useSession();
   const { t } = useTranslation();
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("active");
-  const [city, setCity] = useState("");
-  const [sort, setSort] = useState("last_name");
-  const [page, setPage] = useState(1);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [selectedName, setSelectedName] = useState("");
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedCustomerParam = Number(searchParams.get("customer"));
   const [selectedId, setSelectedId] = useState<number | undefined>(
     Number.isInteger(selectedCustomerParam) && selectedCustomerParam > 0 ? selectedCustomerParam : undefined,
   );
   const [creating, setCreating] = useState(false);
-  const query = new URLSearchParams({ search, status, city, sort, page: String(page), per_page: "20" });
-  const customers = useApiResource<ResourcePage<Customer>>("/customers?" + query);
+  const customers = useApiResource<ResourcePage<Customer>>(
+    "/customers?" + new URLSearchParams({ search, status: "active", sort: "last_name", page: "1", per_page: "50" }),
+  );
   const canCreate = user?.permissions.includes("customers.write") && user.permissions.includes("customers.create");
+  const selectedFromResults = customers.data?.data.find((customer) => customer.id === selectedId);
+  const displayedName = selectedName || (selectedFromResults ? `${selectedFromResults.first_name} ${selectedFromResults.last_name}` : "");
 
   const select = (customer: Customer) => {
     setSelectedId(customer.id);
+    setSelectedName(`${customer.first_name} ${customer.last_name}`);
     setSearchParams({ customer: String(customer.id) });
+    setPickerOpen(false);
   };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -59,60 +61,64 @@ export default function CustomerWorkspace() {
 
       <Card>
         <CardHeader className="border-b pb-4">
-          <CardTitle className="flex items-center gap-2"><Users className="size-5" />{t("customers.workspaceSearchTitle")}{customers.data && <Badge variant="secondary">{customers.data.meta.total}</Badge>}</CardTitle>
+          <CardTitle className="flex items-center gap-2"><Users className="size-5" />{t("customers.workspaceSearchTitle")}</CardTitle>
         </CardHeader>
-        <CardContent className="space-y-4 pt-5">
-          <div className="flex flex-wrap items-end gap-3">
-            <div className="min-w-52 flex-1">
+        <CardContent className="pt-5">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+            <div className="min-w-0 flex-1">
               <Label htmlFor="workspace-customer-search">{t("customers.searchLabel")}</Label>
               <div className="relative">
-                <Search className="absolute left-3 top-3 size-4 text-muted-foreground" />
-                <Input id="workspace-customer-search" className="pl-9" placeholder={t("customers.searchPlaceholder")} value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
+                <Search className="pointer-events-none absolute left-3 top-3 size-4 text-muted-foreground" />
+                <Input
+                  id="workspace-customer-search"
+                  className="pl-9"
+                  placeholder={t("customers.searchPlaceholder")}
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                />
               </div>
             </div>
-            <div>
-              <Label htmlFor="workspace-customer-city">{t("customers.city")}</Label>
-              <Input id="workspace-customer-city" value={city} onChange={(event) => { setCity(event.target.value); setPage(1); }} />
-            </div>
-            <div>
-              <Label>{t("common.status")}</Label>
-              <Select value={status} onValueChange={(value) => { setStatus(value); setPage(1); }}>
-                <SelectTrigger aria-label={t("customers.ariaStatus")} className="w-36"><SelectValue /></SelectTrigger>
-                <SelectContent><SelectItem value="active">{t("status.active")}</SelectItem><SelectItem value="archived">{t("status.archived")}</SelectItem><SelectItem value="all">{t("common.all")}</SelectItem></SelectContent>
-              </Select>
-            </div>
-            <div>
-              <Label>{t("customers.sortBy")}</Label>
-              <Select value={sort} onValueChange={(value) => { setSort(value); setPage(1); }}>
-                <SelectTrigger aria-label={t("customers.ariaSort")} className="w-36"><SelectValue /></SelectTrigger>
-                <SelectContent><SelectItem value="last_name">{t("customers.sort.lastName")}</SelectItem><SelectItem value="first_name">{t("customers.sort.firstName")}</SelectItem><SelectItem value="created_at">{t("customers.sort.createdAt")}</SelectItem></SelectContent>
-              </Select>
-            </div>
-            <Button variant="outline" onClick={customers.reload} disabled={customers.loading}>{t("common.refresh")}</Button>
-          </div>
-
-          {customers.error && <p role="alert" className="text-destructive">{customers.error}</p>}
-          {customers.loading && <p role="status">{t("customers.loading")}</p>}
-          <div className="overflow-x-auto rounded-md border">
-            <Table>
-              <TableHeader><TableRow><TableHead>{t("customers.colCustomer")}</TableHead><TableHead>{t("customers.colContact")}</TableHead><TableHead>{t("customers.colDateOfBirth")}</TableHead><TableHead>{t("customers.colCityCap")}</TableHead><TableHead>{t("common.status")}</TableHead><TableHead>{t("common.actions")}</TableHead></TableRow></TableHeader>
-              <TableBody>
-                {customers.data?.data.map((customer) => <TableRow key={customer.id} data-state={selectedId === customer.id ? "selected" : undefined}>
-                  <TableCell className="font-medium">{customer.first_name} {customer.last_name}</TableCell>
-                  <TableCell><p>{customer.email || t("common.dash")}</p><p className="text-muted-foreground">{customer.phone || t("common.dash")}</p></TableCell>
-                  <TableCell>{customer.date_of_birth || t("common.dash")}</TableCell>
-                  <TableCell>{[customer.city, customer.postal_code].filter(Boolean).join(" · ") || t("common.dash")}</TableCell>
-                  <TableCell><Badge variant={customer.status === "active" ? "secondary" : "outline"}>{t("status." + customer.status)}</Badge></TableCell>
-                  <TableCell><Button size="sm" variant={selectedId === customer.id ? "secondary" : "outline"} onClick={() => select(customer)}><UserRoundCheck className="size-4" />{t("customers.select")}</Button></TableCell>
-                </TableRow>)}
-              </TableBody>
-            </Table>
-          </div>
-          {!customers.loading && !customers.error && !customers.data?.data.length && <div className="rounded-md border p-6 text-center text-muted-foreground">{t("customers.noneMatching")}</div>}
-          <div className="flex items-center justify-between gap-3">
-            <Button variant="outline" disabled={page <= 1 || customers.loading} onClick={() => setPage((current) => current - 1)}>{t("common.previous")}</Button>
-            <span>{t("common.pageOf", { page, total: customers.data?.meta.last_page || 1 })}</span>
-            <Button variant="outline" disabled={customers.loading || page >= (customers.data?.meta.last_page || 1)} onClick={() => setPage((current) => current + 1)}>{t("common.next")}</Button>
+            <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
+              <PopoverTrigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  role="combobox"
+                  aria-expanded={pickerOpen}
+                  aria-label={t("customers.workspaceChoose")}
+                  className="w-full justify-between sm:w-72"
+                >
+                  <span className="truncate">{displayedName || (selectedId ? t("customers.pickerNumber", { value: selectedId }) : t("customers.workspaceChoose"))}</span>
+                  <ChevronDown className="ml-2 size-4 shrink-0 opacity-60" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent align="end" className="w-[min(24rem,calc(100vw-2rem))] p-1">
+                <div role="listbox" aria-label={t("customers.workspaceChoose")} className="max-h-80 overflow-y-auto">
+                  {customers.loading && <p className="flex items-center gap-2 px-3 py-3 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" />{t("customers.loading")}</p>}
+                  {customers.error && <p role="alert" className="px-3 py-3 text-sm text-destructive">{customers.error}</p>}
+                  {!customers.loading && !customers.error && !customers.data?.data.length && <p className="px-3 py-3 text-sm text-muted-foreground">{t("customers.workspaceNoResults")}</p>}
+                  {customers.data?.data.map((customer) => {
+                    const active = customer.id === selectedId;
+                    return (
+                      <button
+                        key={customer.id}
+                        type="button"
+                        role="option"
+                        aria-selected={active}
+                        className="flex w-full items-start gap-3 rounded-sm px-3 py-2.5 text-left text-sm outline-none transition-colors hover:bg-accent focus:bg-accent"
+                        onClick={() => select(customer)}
+                      >
+                        <Check className={active ? "mt-0.5 size-4 shrink-0 text-primary" : "mt-0.5 size-4 shrink-0 opacity-0"} />
+                        <span className="min-w-0">
+                          <span className="block font-medium">{customer.first_name} {customer.last_name}</span>
+                          <span className="block truncate text-xs text-muted-foreground">{customer.email || customer.phone || t("common.notSupplied")}</span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </PopoverContent>
+            </Popover>
           </div>
         </CardContent>
       </Card>

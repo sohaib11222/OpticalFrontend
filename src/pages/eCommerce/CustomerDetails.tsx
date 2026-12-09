@@ -110,69 +110,70 @@ export default function CustomerDetails({ customerId, embedded = false }: { cust
       </div>
       {record.error && <p role="alert">{record.error}</p>}
 
-      {canEdit ? (
-        <CustomerForm inline customer={c} onClose={() => undefined} onSaved={() => { record.reload(); history.reload(); }} />
-      ) : (
-        <Card>
-          <CardHeader><CardTitle>{t("customers.profile")}</CardTitle></CardHeader>
-          <CardContent className="grid gap-4 text-sm sm:grid-cols-2 xl:grid-cols-4">
-            <p className="flex gap-2 break-all"><Mail className="h-4 w-4 shrink-0" />{c.email || t("customers.emailMissing")}</p>
-            <p className="flex gap-2"><Phone className="h-4 w-4 shrink-0" />{c.phone || t("customers.phoneMissing")}</p>
-            <p className="flex gap-2 sm:col-span-2"><MapPin className="h-4 w-4 shrink-0" />{[c.street_address, c.city, c.postal_code].filter(Boolean).join(", ") || t("customers.addressMissing")}</p>
-            <p><span className="text-muted-foreground">{t("customers.field.fiscal_code")}: </span>{c.fiscal_code || t("common.notSupplied")}</p>
-            <p><span className="text-muted-foreground">{t("customers.dateOfBirth")}: </span>{c.date_of_birth || t("common.notSupplied")}</p>
-            <p><span className="text-muted-foreground">{t("customers.sex")}: </span>{c.sex ? sexLabel(c.sex) : t("common.notSupplied")}</p>
-            <p><span className="text-muted-foreground">{t("customers.source")}: </span>{sourceLabel(c.source)}</p>
-            {Object.entries(c.custom_fields ?? {}).map(([key, value]) => <p key={key}><span className="text-muted-foreground">{key}: </span>{value}</p>)}
-          </CardContent>
-        </Card>
-      )}
-
-      <Tabs defaultValue="history" orientation="vertical" className="grid gap-6 xl:grid-cols-[15rem_minmax(0,1fr)]">
-        <TabsList className="h-auto w-full flex-col items-stretch justify-start gap-1 rounded-lg border bg-muted/30 p-2 xl:sticky xl:top-32">
-          {[ ["communications", "communications.read"], ["reminders", "reminders.read"], ["payments", "payments.read"] ].map(([module, permission]) => user?.permissions.includes(permission) && <TabsTrigger key={module} value={module} className="w-full justify-start px-3 py-2.5">{t("ops." + module)}</TabsTrigger>)}
-          {user?.permissions.includes("agenda.read") && <TabsTrigger value="agenda" className="w-full justify-start px-3 py-2.5">{t("nav.agenda")}</TabsTrigger>}
-          <TabsTrigger value="history" className="w-full justify-start px-3 py-2.5">{t("customers.tabHistory")}</TabsTrigger>
-          {user?.permissions.includes("orders.read") && <TabsTrigger value="sales" className="w-full justify-start px-3 py-2.5">{t("customers.tabSales")}</TabsTrigger>}
-          {user?.permissions.includes("files.read") && <TabsTrigger value="documents" className="w-full justify-start px-3 py-2.5">{t("nav.documents")}</TabsTrigger>}
-          {user?.permissions.includes("optical.read") && <TabsTrigger value="optical" className="w-full justify-start px-3 py-2.5">{t("customers.tabOptical")}</TabsTrigger>}
-          <TabsTrigger value="family" className="w-full justify-start px-3 py-2.5">{t("customers.tabFamily")}</TabsTrigger>
-          <TabsTrigger value="privacy" className="w-full justify-start px-3 py-2.5">{t("customers.tabPrivacy")}</TabsTrigger>
+      <Tabs defaultValue="personal" className="space-y-4">
+        <TabsList className="h-auto w-full justify-start gap-1 overflow-x-auto rounded-lg border bg-muted/30 p-1.5">
+          <TabsTrigger value="personal" className="shrink-0 px-3 py-2">{t("customers.tabPersonal")}</TabsTrigger>
+          {[ ["communications", "communications.read"], ["reminders", "reminders.read"], ["payments", "payments.read"] ].map(([module, permission]) => user?.permissions.includes(permission) && <TabsTrigger key={module} value={module} className="shrink-0 px-3 py-2">{t("ops." + module)}</TabsTrigger>)}
+          {user?.permissions.includes("agenda.read") && <TabsTrigger value="agenda" className="shrink-0 px-3 py-2">{t("nav.agenda")}</TabsTrigger>}
+          <TabsTrigger value="history" className="shrink-0 px-3 py-2">{t("customers.tabHistory")}</TabsTrigger>
+          {user?.permissions.includes("orders.read") && <TabsTrigger value="sales" className="shrink-0 px-3 py-2">{t("customers.tabSales")}</TabsTrigger>}
+          {user?.permissions.includes("files.read") && <TabsTrigger value="documents" className="shrink-0 px-3 py-2">{t("nav.documents")}</TabsTrigger>}
+          {user?.permissions.includes("optical.read") && <TabsTrigger value="optical" className="shrink-0 px-3 py-2">{t("customers.tabOptical")}</TabsTrigger>}
+          <TabsTrigger value="family" className="shrink-0 px-3 py-2">{t("customers.tabFamily")}</TabsTrigger>
+          <TabsTrigger value="privacy" className="shrink-0 px-3 py-2">{t("customers.tabPrivacy")}</TabsTrigger>
         </TabsList>
-        <div className="min-w-0">
-          {["communications", "reminders", "payments"].map((module) => <TabsContent key={module} value={module} className="mt-0"><OperationsWorkspace module={module} customerId={c.id} compact /></TabsContent>)}
-          <TabsContent value="sales" className="mt-0"><CustomerSales customerId={c.id} /></TabsContent>
-          <TabsContent value="documents" className="mt-0"><DocumentsPanel customerId={c.id} onChange={history.reload} /></TabsContent>
-          <TabsContent value="optical" className="mt-0"><OpticalCare customer={c} onChange={history.reload} /></TabsContent>
-          <TabsContent value="family" className="mt-0"><CustomerFamilyPanel customerId={c.id} canWrite={!!user?.permissions.includes("customers.edit")} /></TabsContent>
-          <TabsContent value="privacy" className="mt-0"><CustomerPrivacyPanel customerId={c.id} canWrite={!!user?.permissions.includes("customers.edit")} canManageCommunications={!!user?.permissions.includes("communications.manage")} /></TabsContent>
-          <TabsContent value="agenda" className="mt-0"><Card><CardContent className="pt-6"><ShadcnFullCalendar customerId={c.id} /></CardContent></Card></TabsContent>
-          <TabsContent value="history" className="mt-0">
+
+        <TabsContent value="personal" className="mt-0">
+          {canEdit ? (
+            <CustomerForm inline customer={c} onClose={() => undefined} onSaved={() => { record.reload(); history.reload(); }} />
+          ) : (
             <Card>
-              <CardHeader><CardTitle>{t("customers.historyTitle")}</CardTitle></CardHeader>
-              <CardContent className="space-y-4">
-                {history.error && <p role="alert">{translateError(history.error)}</p>}
-                {history.loading && <p role="status">{t("customers.loadingHistory")}</p>}
-                <ol className="space-y-4">
-                  {history.data?.data.map((event) => <li key={event.id} className="border-l-2 pl-4">
-                    <p className="font-medium">{eventLabel(event.action)}</p>
-                    <p className="text-sm text-muted-foreground">{formatDateTime(event.created_at)} · {event.actor?.name || t("common.system")}</p>
-                    {!!event.changed_fields?.length && <p className="text-sm">{t("customers.fieldsChanged", { list: event.changed_fields.map(fieldLabel).join(", ") })}</p>}
-                    {event.reason && <p>{event.reason}</p>}
-                    {event.subject_type === "order" && user?.permissions.includes("orders.read") && <Link className="text-sm underline" to={"/orders/" + event.subject_id}>{t("customers.openOrder")}</Link>}
-                    {event.subject_type === "customer_import" && user?.permissions.includes("imports.read") && <Link className="text-sm underline" to={"/customer-imports/" + event.subject_id}>{t("customers.openImport")}</Link>}
-                    {event.subject_type === "optical_record" && user?.permissions.includes("optical.read") && <Link className="text-sm underline" to={"/customers/" + c.id + "/optical/" + event.subject_id + "/print"}>{t("customers.openCareSheet")}</Link>}
-                  </li>)}
-                </ol>
-                <div className="flex items-center gap-3">
-                  <Button variant="outline" disabled={historyPage <= 1 || history.loading} onClick={() => setHistoryPage((page) => page - 1)}>{t("customers.previousHistory")}</Button>
-                  <span>{t("customers.historyPaging", { page: historyPage, total: history.data?.last_page || 1 })}</span>
-                  <Button variant="outline" disabled={history.loading || historyPage >= (history.data?.last_page || 1)} onClick={() => setHistoryPage((page) => page + 1)}>{t("customers.nextHistory")}</Button>
-                </div>
+              <CardHeader><CardTitle>{t("customers.profile")}</CardTitle></CardHeader>
+              <CardContent className="grid gap-4 text-sm sm:grid-cols-2 xl:grid-cols-4">
+                <p className="flex gap-2 break-all"><Mail className="h-4 w-4 shrink-0" />{c.email || t("customers.emailMissing")}</p>
+                <p className="flex gap-2"><Phone className="h-4 w-4 shrink-0" />{c.phone || t("customers.phoneMissing")}</p>
+                <p className="flex gap-2 sm:col-span-2"><MapPin className="h-4 w-4 shrink-0" />{[c.street_address, c.city, c.postal_code].filter(Boolean).join(", ") || t("customers.addressMissing")}</p>
+                <p><span className="text-muted-foreground">{t("customers.field.fiscal_code")}: </span>{c.fiscal_code || t("common.notSupplied")}</p>
+                <p><span className="text-muted-foreground">{t("customers.dateOfBirth")}: </span>{c.date_of_birth || t("common.notSupplied")}</p>
+                <p><span className="text-muted-foreground">{t("customers.sex")}: </span>{c.sex ? sexLabel(c.sex) : t("common.notSupplied")}</p>
+                <p><span className="text-muted-foreground">{t("customers.source")}: </span>{sourceLabel(c.source)}</p>
+                {Object.entries(c.custom_fields ?? {}).map(([key, value]) => <p key={key}><span className="text-muted-foreground">{key}: </span>{value}</p>)}
               </CardContent>
             </Card>
-          </TabsContent>
-        </div>
+          )}
+        </TabsContent>
+        {["communications", "reminders", "payments"].map((module) => <TabsContent key={module} value={module} className="mt-0"><OperationsWorkspace module={module} customerId={c.id} compact /></TabsContent>)}
+        <TabsContent value="sales" className="mt-0"><CustomerSales customerId={c.id} /></TabsContent>
+        <TabsContent value="documents" className="mt-0"><DocumentsPanel customerId={c.id} onChange={history.reload} /></TabsContent>
+        <TabsContent value="optical" className="mt-0"><OpticalCare customer={c} onChange={history.reload} /></TabsContent>
+        <TabsContent value="family" className="mt-0"><CustomerFamilyPanel customerId={c.id} canWrite={!!user?.permissions.includes("customers.edit")} /></TabsContent>
+        <TabsContent value="privacy" className="mt-0"><CustomerPrivacyPanel customerId={c.id} canWrite={!!user?.permissions.includes("customers.edit")} canManageCommunications={!!user?.permissions.includes("communications.manage")} /></TabsContent>
+        <TabsContent value="agenda" className="mt-0"><Card><CardContent className="pt-6"><ShadcnFullCalendar customerId={c.id} /></CardContent></Card></TabsContent>
+        <TabsContent value="history" className="mt-0">
+          <Card>
+            <CardHeader><CardTitle>{t("customers.historyTitle")}</CardTitle></CardHeader>
+            <CardContent className="space-y-4">
+              {history.error && <p role="alert">{translateError(history.error)}</p>}
+              {history.loading && <p role="status">{t("customers.loadingHistory")}</p>}
+              <ol className="space-y-4">
+                {history.data?.data.map((event) => <li key={event.id} className="border-l-2 pl-4">
+                  <p className="font-medium">{eventLabel(event.action)}</p>
+                  <p className="text-sm text-muted-foreground">{formatDateTime(event.created_at)} · {event.actor?.name || t("common.system")}</p>
+                  {!!event.changed_fields?.length && <p className="text-sm">{t("customers.fieldsChanged", { list: event.changed_fields.map(fieldLabel).join(", ") })}</p>}
+                  {event.reason && <p>{event.reason}</p>}
+                  {event.subject_type === "order" && user?.permissions.includes("orders.read") && <Link className="text-sm underline" to={"/orders/" + event.subject_id}>{t("customers.openOrder")}</Link>}
+                  {event.subject_type === "customer_import" && user?.permissions.includes("imports.read") && <Link className="text-sm underline" to={"/customer-imports/" + event.subject_id}>{t("customers.openImport")}</Link>}
+                  {event.subject_type === "optical_record" && user?.permissions.includes("optical.read") && <Link className="text-sm underline" to={"/customers/" + c.id + "/optical/" + event.subject_id + "/print"}>{t("customers.openCareSheet")}</Link>}
+                </li>)}
+              </ol>
+              <div className="flex items-center gap-3">
+                <Button variant="outline" disabled={historyPage <= 1 || history.loading} onClick={() => setHistoryPage((page) => page - 1)}>{t("customers.previousHistory")}</Button>
+                <span>{t("customers.historyPaging", { page: historyPage, total: history.data?.last_page || 1 })}</span>
+                <Button variant="outline" disabled={history.loading || historyPage >= (history.data?.last_page || 1)} onClick={() => setHistoryPage((page) => page + 1)}>{t("customers.nextHistory")}</Button>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
       </Tabs>
 
       <Dialog open={statusOpen} onOpenChange={(open) => { if (!busy) setStatusOpen(open); }}>

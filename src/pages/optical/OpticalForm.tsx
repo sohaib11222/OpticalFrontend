@@ -186,7 +186,7 @@ export default function OpticalForm({
         if (!open && !isSubmitting) onClose();
       }}
     >
-      <SheetContent className="w-full sm:max-w-3xl overflow-y-auto">
+      <SheetContent className="w-full overflow-y-auto sm:max-w-6xl">
         <SheetHeader>
           <SheetTitle>
             {record
