@@ -246,7 +246,7 @@ export default function OperationsWorkspace({
   return (
     <Context.Provider value={value}>
       {module === "variations" && product ? <ProductVariations product={product} /> : module.startsWith("output-") ? (
-        <Output module={module.slice(7)} customerId={customerId} />
+        <Output module={module.slice(7)} customerId={customerId} compact={compact} />
       ) : module === "employees" ? (
         <Employees />
       ) : module === "activity" ? (
@@ -258,7 +258,7 @@ export default function OperationsWorkspace({
       ) : module === "communications" ? (
         <Communications customerId={customerId} />
       ) : module === "payments" ? (
-        <Payments customerId={customerId} />
+        <Payments customerId={customerId} compact={compact} />
       ) : (
         <Daily compact={compact} />
       )}

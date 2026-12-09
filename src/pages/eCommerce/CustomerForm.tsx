@@ -86,10 +86,13 @@ export default function CustomerForm({
   customer,
   onClose,
   onSaved,
+  inline = false,
 }: {
   customer?: Customer;
   onClose: () => void;
   onSaved: (c: Customer) => void;
+  /** Render the same complete editor in a customer workspace instead of a Sheet. */
+  inline?: boolean;
 }) {
   const { t, translateError } = useTranslation();
   const [creationKey] = useState(() => crypto.randomUUID());
@@ -161,6 +164,7 @@ export default function CustomerForm({
     handleSubmit,
     setError,
     setValue,
+    reset,
     watch,
     formState: { errors, isSubmitting },
   } = useForm<Values>({
@@ -245,6 +249,16 @@ export default function CustomerForm({
           }),
         },
       );
+      // Keep the embedded form in sync after a successful save.  The Sheet
+      // variant closes immediately, while the workspace variant stays open.
+      reset(
+        Object.fromEntries(
+          Object.keys(FIELD_KEYS).map((key) => [
+            key,
+            result.data[key as keyof Values] ?? "",
+          ]),
+        ) as Values,
+      );
       onSaved(result.data);
     } catch (e) {
       setMessage(e instanceof Error ? e.message : t("customers.saveFailed"));
@@ -256,23 +270,8 @@ export default function CustomerForm({
             });
     }
   });
-  return (
-    <Sheet
-      open
-      onOpenChange={(open) => {
-        if (!open && !isSubmitting) onClose();
-      }}
-    >
-      <SheetContent className="w-full sm:max-w-xl overflow-y-auto">
-        <SheetHeader>
-          <SheetTitle>
-            {customer ? t("customers.edit") : t("customers.new")}
-          </SheetTitle>
-          <SheetDescription>
-            {t("customers.formDescription")}
-          </SheetDescription>
-        </SheetHeader>
-        <form noValidate onSubmit={save} className="mt-6 space-y-4">
+  const editor = (
+        <form noValidate onSubmit={save} className="space-y-4">
           <fieldset onChange={() => setDistinct(false)} disabled={isSubmitting} className="space-y-6">
             <section className="space-y-3">
               <h3 className="font-medium">{t("customers.section.personal")}</h3>
@@ -437,12 +436,44 @@ export default function CustomerForm({
               type="button"
               variant="outline"
               disabled={isSubmitting}
-              onClick={onClose}
+              onClick={() => {
+                if (inline) reset(defaults);
+                else onClose();
+              }}
             >
               {t("common.cancel")}
             </Button>
           </div>
         </form>
+  );
+  if (inline) {
+    return (
+      <section aria-label={t("customers.profile")} className="rounded-lg border bg-card p-4 shadow-sm sm:p-6">
+        <div className="mb-6">
+          <h2 className="text-lg font-semibold">{t("customers.profile")}</h2>
+          <p className="text-sm text-muted-foreground">{t("customers.formDescription")}</p>
+        </div>
+        {editor}
+      </section>
+    );
+  }
+  return (
+    <Sheet
+      open
+      onOpenChange={(open) => {
+        if (!open && !isSubmitting) onClose();
+      }}
+    >
+      <SheetContent className="w-full overflow-y-auto sm:max-w-xl">
+        <SheetHeader>
+          <SheetTitle>
+            {customer ? t("customers.edit") : t("customers.new")}
+          </SheetTitle>
+          <SheetDescription>
+            {t("customers.formDescription")}
+          </SheetDescription>
+        </SheetHeader>
+        <div className="mt-6">{editor}</div>
       </SheetContent>
     </Sheet>
   );

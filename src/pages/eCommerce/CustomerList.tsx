@@ -82,8 +82,7 @@ export default function CustomerList() {
       <SourceLinks kind="customers" />
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <OperationsWorkspace module="output-customers" />
-          <h1 className="text-2xl font-semibold">{t("nav.customers")}</h1>
+          <h1 className="text-2xl font-semibold">{t("nav.customerList")}</h1>
           <p className="text-muted-foreground">
             {t("customers.subtitle")}
           </p>
@@ -93,6 +92,7 @@ export default function CustomerList() {
             <Link to="/customer-imports">{t("nav.customerImports")}</Link>
           </Button>
         )}
+        <OperationsWorkspace module="output-customers" compact />
         {user?.permissions.includes("customers.write") && user.permissions.includes("customers.create") && (
           <Button onClick={() => setOpen(true)}>
             <Plus className="h-4 w-4" /> {t("customers.new")}

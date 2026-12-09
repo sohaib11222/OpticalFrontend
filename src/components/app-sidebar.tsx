@@ -38,7 +38,8 @@ export function AppSidebar({ onHoverChange, ...props }: Props) {
       { to: "/dashboard", label: "nav.dashboard", Icon: LayoutDashboard, show: can("reports.read") || can("operations.read") },
     ] },
     { label: "nav.groupCustomers", items: [
-      { to: "/customers", label: "nav.customers", Icon: Users, show: can("customers.read") },
+      { to: "/customer-workspace", label: "nav.customers", Icon: Users, show: can("customers.read") },
+      { to: "/customers", label: "nav.customerList", Icon: Users, show: can("customers.read") },
       { to: "/agenda", label: "nav.agenda", Icon: CalendarDays, show: can("agenda.read") },
       { to: "/reminders", label: "ops.reminders", Icon: AlarmClock, show: can("reminders.read") },
       { to: "/followups", label: "ops.followups", Icon: Workflow, show: can("followups.read") },

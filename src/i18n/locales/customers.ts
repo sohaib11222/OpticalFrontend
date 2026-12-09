@@ -22,6 +22,11 @@ const en: Record<string, string> = {
   "customers.colCityCap": "City / CAP",
   "customers.view": "View customer",
   "customers.noneMatching": "No matching customers found.",
+  "customers.workspaceSubtitle": "Search, select and manage a customer without leaving this workspace.",
+  "customers.workspaceSearchTitle": "Customer search and selection",
+  "customers.workspaceSelectHint": "Select a customer above to open their complete profile.",
+  "customers.select": "Select",
+  "customers.exportCsv": "Export CSV",
 
   /* ---- Customer details ---- */
   "customers.back": "Back to customers",
@@ -186,6 +191,11 @@ const it: Record<string, string> = {
   "customers.colCityCap": "Città / CAP",
   "customers.view": "Vedi cliente",
   "customers.noneMatching": "Nessun cliente corrispondente.",
+  "customers.workspaceSubtitle": "Cerca, seleziona e gestisci un cliente senza lasciare questa area di lavoro.",
+  "customers.workspaceSearchTitle": "Ricerca e selezione cliente",
+  "customers.workspaceSelectHint": "Seleziona un cliente qui sopra per aprire l'anagrafica completa.",
+  "customers.select": "Seleziona",
+  "customers.exportCsv": "Esporta CSV",
 
   /* ---- Dettaglio cliente ---- */
   "customers.back": "Torna ai clienti",

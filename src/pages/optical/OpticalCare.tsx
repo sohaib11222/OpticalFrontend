@@ -134,7 +134,7 @@ export default function OpticalCare({
         <CardTitle>{t("optical.care.title")}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
-        <OperationsWorkspace module="output-optical" customerId={customer.id} />
+        <OperationsWorkspace module="output-optical" customerId={customer.id} compact />
         <div className="flex flex-wrap gap-3">
           <select
             aria-label={t("optical.care.recordTypeAriaLabel")}

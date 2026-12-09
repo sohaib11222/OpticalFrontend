@@ -62,7 +62,16 @@ export function HorizontalNav() {
 
   const sections: NavSection[] = [
     { label: "nav.home", to: "/dashboard", Icon: LayoutDashboard, show: can("reports.read") || can("operations.read") },
-    { label: "nav.customers", to: "/customers", Icon: Users, show: can("customers.read") },
+    {
+      label: "nav.customers",
+      to: "/customer-workspace",
+      Icon: Users,
+      show: can("customers.read"),
+      items: [
+        { to: "/customers", label: "nav.customerList", Icon: Users, show: can("customers.read") },
+        { to: "/customer-imports", label: "nav.customerImports", Icon: FileSpreadsheet, show: can("imports.read") },
+      ],
+    },
     {
       label: "nav.sales",
       items: [
@@ -123,19 +132,38 @@ export function HorizontalNav() {
           {visible.map((section) => {
             if (section.to && section.Icon) {
               const Icon = section.Icon;
+              const sectionItems = section.items ?? [];
+              const sectionActive = isActive(pathname, section.to) || sectionItems.some((item) => isActive(pathname, item.to));
               return (
-                <NavLink
-                  key={section.label}
-                  to={section.to}
-                  className={({ isActive: activeLink }) => cn(
-                    buttonVariants({ variant: "ghost", size: "sm" }),
-                    "gap-2 rounded-none border-b-2 border-transparent px-3",
-                    (activeLink || isActive(pathname, section.to!)) && "border-primary bg-accent/60 text-foreground",
+                <div key={section.label} className="flex items-stretch">
+                  <NavLink
+                    to={section.to}
+                    className={({ isActive: activeLink }) => cn(
+                      buttonVariants({ variant: "ghost", size: "sm" }),
+                      "gap-2 rounded-none border-b-2 border-transparent px-3",
+                      (activeLink || sectionActive) && "border-primary bg-accent/60 text-foreground",
+                    )}
+                  >
+                    <Icon className="size-4" />
+                    {t(section.label)}
+                  </NavLink>
+                  {sectionItems.length > 0 && (
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="sm" aria-label={t(section.label)} className={cn("-ml-2 rounded-none border-b-2 border-transparent px-1.5", sectionActive && "border-primary bg-accent/60 text-foreground")}>
+                          <ChevronDown className="size-3.5" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="start" className="min-w-52">
+                        {sectionItems.map(({ to, label, Icon: ItemIcon }) => (
+                          <DropdownMenuItem key={to} asChild>
+                            <Link to={to} className={cn(isActive(pathname, to) && "bg-accent text-accent-foreground")}><ItemIcon />{t(label)}</Link>
+                          </DropdownMenuItem>
+                        ))}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   )}
-                >
-                  <Icon className="size-4" />
-                  {t(section.label)}
-                </NavLink>
+                </div>
               );
             }
 

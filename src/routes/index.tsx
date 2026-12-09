@@ -23,6 +23,7 @@ import FileManager from "@/pages/apps/FileManager";
 import CalendarPage from "@/pages/apps/CalendarPage";
 import OpticalSheet from "@/pages/optical/OpticalSheet";
 import CustomerList from "@/pages/eCommerce/CustomerList";
+import CustomerWorkspace from "@/pages/eCommerce/CustomerWorkspace";
 import CustomerDetails from "@/pages/eCommerce/CustomerDetails";
 import ActiveShopRoute from "@/auth/ActiveShopRoute";
 import RegisterPage from "@/auth/RegisterPage";
@@ -86,6 +87,7 @@ export const router = createBrowserRouter(
                 { path: "/integrations/vista", element: <VistaPage /> },
                 { path: "/inventory", element: <Inventory /> },
                 { path: "/shop/settings", element: <ShopSettings /> },
+                { path: "/customer-workspace", element: <CustomerWorkspace /> },
                 { path: "/customers", element: <CustomerList /> },
                 { path: "/customer-imports", element: <CustomerImports /> },
                 {
