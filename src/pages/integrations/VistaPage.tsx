@@ -6,6 +6,7 @@ import { api, useSession } from "@/auth/session";
 import { ApiError } from "../../../../contracts/session";
 import { useApiResource } from "@/hooks/use-api-resource";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -175,6 +176,7 @@ export default function VistaPage() {
         <div><p className="font-semibold">{c && c.status !== "disconnected" ? c.store_name : t("vista.notConnected")}</p><p className="text-sm text-muted-foreground">{c && c.status !== "disconnected" ? t("vista.connectedDescription") : t("vista.connectDescription")}</p></div>
         {q.data?.data.enabled && user?.permissions.includes("integrations.write") && (c && c.status !== "disconnected" ? <Button variant="outline" disabled={busy} onClick={() => { if (window.confirm(t("vista.disconnectConfirm"))) void action("disconnect"); }}>{busy ? <LoaderCircle className="size-4 animate-spin" /> : null}{t("vista.disconnect")}</Button> : <VistaSignIn connect />)}
       </CardContent></Card>
+      {c && c.status !== "disconnected" && <VistaInventoryHealth canWrite={Boolean(user?.permissions.includes("integrations.write") && user?.permissions.includes("stock.write"))} />}
       <Card>
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-3"><CardTitle>{t("vista.recordsTitle")}</CardTitle>{kind === "customers" && user?.permissions.includes("imports.write") && user.permissions.includes("customers.write") && <Button disabled={busy || !selectedCustomers.length} onClick={() => void importCustomers()}>{busy ? <LoaderCircle className="size-4 animate-spin" /> : <UsersRound className="size-4" />}{t("vista.importCustomers", { count: selectedCustomers.length })}</Button>}</div>
@@ -324,6 +326,15 @@ export default function VistaPage() {
       </Dialog>
     </div>
   );
+}
+
+function VistaInventoryHealth({ canWrite }: { canWrite: boolean }) {
+  const health = useApiResource<{ data: { mode: "allocated" | "synchronized"; synchronization_available: boolean; last_checked_at?: string | null; outbox_pending: number; idempotent_events: number; publications: { publication_id: number; sku?: string | null; name?: string | null; available_minor_units: number; allocated_to_marketplace: number; visible: boolean }[] } }>("/integrations/vista/inventory-health");
+  const [busy, setBusy] = useState(false); const [error, setError] = useState("");
+  const reconcile = async () => { setBusy(true); setError(""); try { await api.post("/integrations/vista/reconcile-inventory"); health.reload(); toast.success("Marketplace allocation check completed"); } catch (e) { setError(e instanceof Error ? e.message : "Could not reconcile inventory"); } finally { setBusy(false); } };
+  const mode = async () => { if (!health.data) return; setBusy(true); setError(""); try { await api.request("/integrations/vista/inventory-mode", { method: "PATCH", body: JSON.stringify({ mode: health.data.data.mode === "allocated" ? "synchronized" : "allocated" }) }); health.reload(); toast.success("Marketplace inventory mode updated"); } catch (e) { setError(e instanceof Error ? e.message : "Could not update inventory mode"); } finally { setBusy(false); } };
+  const data = health.data?.data;
+  return <Card><CardHeader><div className="flex flex-wrap items-center justify-between gap-3"><div><CardTitle>Marketplace inventory control</CardTitle><p className="mt-1 text-sm text-muted-foreground">Allocated stock remains the protected default. Reconciliation never changes local quantities without a verified provider event.</p></div><div className="flex gap-2"><Button variant="outline" disabled={busy || health.loading} onClick={() => void reconcile()}>Reconcile allocations</Button>{canWrite && <Button variant="outline" disabled={busy || !data?.synchronization_available} title={data?.synchronization_available ? "Switch inventory mode" : "Requires the approved provider event contract"} onClick={() => void mode()}>{data?.mode === "synchronized" ? "Use allocated mode" : "Enable synchronized mode"}</Button>}</div></div></CardHeader><CardContent className="space-y-3">{error && <p role="alert" className="text-destructive">{error}</p>}{data && <><div className="flex flex-wrap gap-2 text-sm"><Badge variant="secondary">Mode: {data.mode}</Badge><Badge variant="outline">Pending publications: {data.outbox_pending}</Badge><Badge variant="outline">Idempotent event ledger: {data.idempotent_events}</Badge>{!data.synchronization_available && <Badge variant="outline">Live synchronized mode requires approved provider activation</Badge>}</div><Table><TableHeader><TableRow><TableHead>Product</TableHead><TableHead>Available in shop</TableHead><TableHead>Allocated to marketplace</TableHead><TableHead>Publication</TableHead></TableRow></TableHeader><TableBody>{data.publications.map((publication) => <TableRow key={publication.publication_id}><TableCell>{publication.name || "Product"}<p className="text-xs text-muted-foreground">{publication.sku}</p></TableCell><TableCell>{publication.available_minor_units}</TableCell><TableCell>{publication.allocated_to_marketplace}</TableCell><TableCell>{publication.visible ? "Visible" : "Hidden"}</TableCell></TableRow>)}</TableBody></Table>{!data.publications.length && <p className="text-sm text-muted-foreground">No product is currently allocated to Vista Express.</p>}</>}</CardContent></Card>;
 }
 
 function IdentityEditor({ fix, onSave, onCancel, t }: { fix: IdentityFix; onSave: (fix: IdentityFix, first_name: string, last_name: string) => void; onCancel: () => void; t: (key: string, vars?: Record<string, string | number>) => string }) {

@@ -4,6 +4,7 @@ import VistaCallback from "@/pages/integrations/VistaAuth";
 import VistaPage from "@/pages/integrations/VistaPage";
 import EcommerceDashboard from "@/pages/dashboard/eCommerce/EcommerceDashboard";
 import SalesReport from "@/pages/reports/SalesReport";
+import AnalyticsReport from "@/pages/reports/AnalyticsReport";
 import OrderList from "@/pages/eCommerce/OrderList";
 import OrderDetails from "@/pages/eCommerce/OrderDetails";
 import OrderForm from "@/pages/eCommerce/OrderForm";
@@ -18,6 +19,7 @@ import Inventory from "@/pages/eCommerce/Inventory";
 import ProcurementHub from "@/pages/eCommerce/ProcurementHub";
 import LaboratoryPage from "@/pages/eCommerce/LaboratoryPage";
 import ShopSettings from "@/pages/account/ShopSettings";
+import FinancialAdministration from "@/pages/administration/FinancialAdministration";
 import CustomerImports, {
   CustomerImportDetails,
 } from "@/pages/imports/CustomerImports";
@@ -74,6 +76,8 @@ export const router = createBrowserRouter(
                 { path: "/support", element: <SupportTickets /> },
                 { path: "/dashboard", element: <EcommerceDashboard /> },
                 { path: "/reports/sales", element: <SalesReport /> },
+                { path: "/reports/analytics", element: <AnalyticsReport /> },
+                { path: "/administration", element: <FinancialAdministration /> },
                 { path: "/orders", element: <OrderList /> },
                 { path: "/orders/new", element: <OrderForm /> },
                 { path: "/orders/:id", element: <OrderDetails /> },

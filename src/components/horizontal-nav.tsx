@@ -96,6 +96,7 @@ export function HorizontalNav() {
       label: "nav.administration",
       items: [
         { to: "/employees", label: "ops.employees", Icon: UserCog, show: can("employees.read") },
+        { to: "/administration", label: "Administration", Icon: WalletCards, show: can("accounting.read") || can("fiscal.read") || can("compliance.read") },
         { to: "/shop/settings", label: "nav.shopSettings", Icon: Settings, show: can("shop.view") },
         { to: "/account/security", label: "nav.accountSecurity", Icon: ShieldCheck, show: true },
       ],
@@ -104,6 +105,7 @@ export function HorizontalNav() {
       label: "nav.reports",
       items: [
         { to: "/reports/sales", label: "nav.salesReport", Icon: BarChart3, show: can("reports.read") },
+        { to: "/reports/analytics", label: "Statistics", Icon: BarChart3, show: can("reports.advanced") },
       ],
     },
     {
