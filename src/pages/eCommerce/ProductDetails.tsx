@@ -21,6 +21,7 @@ export default function ProductDetails() {
   const r = useApiResource<{ data: Product }>("/products/" + id);
   const { user } = useSession();
   const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState("");
   const [target, setTarget] = useState("active");
   const [uploads, setUploads] = useState<
     Array<{
@@ -41,16 +42,18 @@ export default function ProductDetails() {
   }, [pending, r.reload]);
   const mutate = async (path: string, body?: object) => {
     setBusy(true);
+    setActionError("");
     try {
       await api.request(path, { method: "PATCH", body: JSON.stringify(body) });
       await r.reload();
       toast.success(t("products.actionSucceeded"));
     } catch (e) {
-      toast.error(
+      const message =
         e instanceof Error
           ? translateError(e.message)
-          : t("products.actionFailed"),
-      );
+          : t("products.actionFailed");
+      setActionError(message);
+      toast.error(message);
     } finally {
       setBusy(false);
     }
@@ -171,6 +174,11 @@ export default function ProductDetails() {
           {translateError(r.error)}
         </p>
       )}
+      {actionError && (
+        <p role="alert" className="text-destructive">
+          {actionError}
+        </p>
+      )}
       <OperationsWorkspace module="variations" product={p} />
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
@@ -190,6 +198,29 @@ export default function ProductDetails() {
               <p className="whitespace-pre-wrap break-words">
                 {p.description || t("products.noDescription")}
               </p>
+              <dl className="grid gap-3 text-sm sm:grid-cols-2">
+                {[
+                  ["Barcode", p.barcode],
+                  ["Product line", p.product_line],
+                  ["Material", p.material],
+                  ["Default supplier", p.supplier ? `${p.supplier.name} (${p.supplier.code})` : null],
+                  ["Warranty", p.warranty_months != null ? `${p.warranty_months} months` : null],
+                  ["Tags", p.tags?.join(", ")],
+                ].filter(([, value]) => value).map(([label, value]) => (
+                  <div key={label as string} className="rounded-md bg-muted/40 p-3">
+                    <dt className="text-muted-foreground">{label}</dt>
+                    <dd className="font-medium">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+              {p.optical_attributes && Object.keys(p.optical_attributes).length > 0 && (
+                <div className="rounded-md border p-4">
+                  <p className="mb-2 font-medium">Optical specifications</p>
+                  <dl className="grid gap-2 text-sm sm:grid-cols-2">
+                    {Object.entries(p.optical_attributes).map(([key, value]) => <div key={key}><dt className="text-muted-foreground">{key}</dt><dd>{value}</dd></div>)}
+                  </dl>
+                </div>
+              )}
               <div className="grid grid-cols-3 gap-3">
                 {[
                   [t("products.onHand"), p.balance.on_hand],
@@ -206,6 +237,9 @@ export default function ProductDetails() {
                 {t("products.lowStockThresholdValue", {
                   value: p.low_stock_threshold,
                 })}
+              </p>
+              <p className="text-sm text-muted-foreground">
+                Purchase cost: {p.currency} {((p.cost_minor ?? 0) / 10 ** p.price_decimals).toFixed(p.price_decimals)} · Average cost: {p.currency} {((p.average_cost_minor ?? 0) / 10 ** p.price_decimals).toFixed(p.price_decimals)}
               </p>
             </CardContent>
           </Card>

@@ -164,7 +164,7 @@ export default function OpticalCare({
             <option value="draft">{t("status.draft")}</option>
             <option value="finalized">{t("status.finalized")}</option>
           </select>
-          {canWrite && user?.permissions.includes("optical.create") && definition && (
+          {canWrite && definition && (
             <Button onClick={() => setEditor("new")}>
               {t("optical.care.newRecord", {
                 kind: kindLabel(definition.kind, definition.label),
@@ -410,7 +410,7 @@ export default function OpticalCare({
                     </Button>
                   )}
                 </div>
-                {canWrite && user?.permissions.includes("optical.create") &&
+                {canWrite &&
                   selected.status === "finalized" &&
                   !selected.amendment && (
                     <div className="space-y-2 border-t pt-4">

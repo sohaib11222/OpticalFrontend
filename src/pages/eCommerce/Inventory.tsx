@@ -93,6 +93,7 @@ export default function Inventory() {
               <TableRow>
                 {[
                   t("products.colProductSku"),
+                  "Location",
                   t("common.status"),
                   t("products.onHand"),
                   t("products.reserved"),
@@ -118,6 +119,7 @@ export default function Inventory() {
                       {b.product?.sku}
                     </p>
                   </TableCell>
+                  <TableCell>{b.location?.name ?? "—"}</TableCell>
                   <TableCell>
                     <Badge variant="outline">
                       {b.product ? t("status." + b.product.status) : null}

@@ -15,6 +15,7 @@ import ProductDetails from "@/pages/eCommerce/ProductDetails";
 import AddProduct from "@/pages/eCommerce/AddProduct";
 import CategoryList from "@/pages/eCommerce/CategoryList";
 import Inventory from "@/pages/eCommerce/Inventory";
+import ProcurementHub from "@/pages/eCommerce/ProcurementHub";
 import ShopSettings from "@/pages/account/ShopSettings";
 import CustomerImports, {
   CustomerImportDetails,
@@ -86,6 +87,7 @@ export const router = createBrowserRouter(
                 { path: "/product-categories", element: <CategoryList /> },
                 { path: "/integrations/vista", element: <VistaPage /> },
                 { path: "/inventory", element: <Inventory /> },
+                { path: "/inventory/operations", element: <ProcurementHub /> },
                 { path: "/shop/settings", element: <ShopSettings /> },
                 { path: "/customer-workspace", element: <CustomerWorkspace /> },
                 { path: "/customers", element: <CustomerList /> },

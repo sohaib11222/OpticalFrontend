@@ -18,11 +18,19 @@ import type { Page } from "../../../../contracts/customers";
 type Values = {
   name: string;
   sku: string;
+  barcode: string;
   brand: string;
+  product_line: string;
   model: string;
   color: string;
+  material: string;
+  optical_attributes: string;
+  warranty_months: number | null;
+  tags: string;
+  supplier_id: number | null;
   description: string;
   price: string;
+  cost: string;
   category_id: number | null;
   low_stock_threshold: number;
   initial_quantity: number;
@@ -51,6 +59,9 @@ function ProductEditor({ product }: { product?: Product }) {
   const navigate = useNavigate();
   const [key] = useState(() => crypto.randomUUID());
   const [checkingCategories, setCheckingCategories] = useState(!product);
+  const suppliers = useApiResource<Page<{ id: number; name: string; code: string }>>(
+    "/suppliers?active=1&page=1",
+  );
   useEffect(() => {
     if (product) {
       setCheckingCategories(false);
@@ -84,13 +95,21 @@ function ProductEditor({ product }: { product?: Product }) {
     defaultValues: {
       name: product?.name ?? "",
       sku: product?.sku ?? "",
+      barcode: product?.barcode ?? "",
       brand: product?.brand ?? "",
+      product_line: product?.product_line ?? "",
       model: product?.model ?? "",
       color: product?.color ?? "",
+      material: product?.material ?? "",
+      optical_attributes: Object.entries(product?.optical_attributes ?? {}).map(([key, value]) => `${key}: ${value}`).join("\n"),
+      warranty_months: product?.warranty_months ?? null,
+      tags: (product?.tags ?? []).join(", "),
+      supplier_id: product?.supplier_id ?? null,
       description: product?.description ?? "",
       price: product
         ? decimal(product.price_minor, product.price_decimals)
         : "",
+      cost: product ? decimal(product.cost_minor ?? 0, product.price_decimals) : "",
       category_id: product?.category_id ?? null,
       low_stock_threshold: product?.low_stock_threshold ?? 1,
       initial_quantity: 0,
@@ -155,13 +174,15 @@ function ProductEditor({ product }: { product?: Product }) {
       className="space-y-6"
       onSubmit={form.handleSubmit(async (values) => {
         try {
-          const { initial_quantity, ...v } = values;
+          const { initial_quantity, optical_attributes, tags, ...v } = values;
           const r = await api.request<{ data: Product }>(
             "/products" + (product ? "/" + product.id : ""),
             {
               method: product ? "PATCH" : "POST",
               body: JSON.stringify({
                 ...v,
+                optical_attributes: Object.fromEntries(optical_attributes.split("\n").map((line) => line.split(":")).filter(([key, value]) => key.trim() && value?.trim()).map(([key, value]) => [key.trim(), value.trim()])),
+                tags: tags.split(",").map((tag) => tag.trim()).filter(Boolean),
                 ...(product
                   ? { version: product.version }
                   : { initial_quantity, creation_key: key }),
@@ -225,9 +246,28 @@ function ProductEditor({ product }: { product?: Product }) {
             <CardContent className="grid gap-4 md:grid-cols-2">
               {field("name", t("products.productName"), { max: 200 })}
               {field("sku", t("products.skuLabel"), { max: 80 })}
+              {field("barcode", "Barcode", { max: 100 })}
               {field("brand", t("products.brand"), { max: 100 })}
+              {field("product_line", "Product line", { max: 100 })}
               {field("model", t("products.model"), { max: 100 })}
               {field("color", t("products.color"), { max: 80 })}
+              {field("material", "Material / lens index", { max: 100 })}
+              {field("warranty_months", "Warranty (months)", { number: true })}
+              <div className="space-y-2">
+                <Label htmlFor="product-supplier">Default supplier</Label>
+                <select
+                  id="product-supplier"
+                  className="flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+                  {...form.register("supplier_id", { valueAsNumber: true })}
+                >
+                  <option value="">No default supplier</option>
+                  {suppliers.data?.data.map((supplier) => (
+                    <option key={supplier.id} value={supplier.id}>
+                      {supplier.name} ({supplier.code})
+                    </option>
+                  ))}
+                </select>
+              </div>
               <Controller
                 control={form.control}
                 name="category_id"
@@ -268,6 +308,14 @@ function ProductEditor({ product }: { product?: Product }) {
                   </p>
                 )}
               </div>
+              <div className="md:col-span-2 space-y-2">
+                <Label htmlFor="product-optical-attributes">Optical specifications</Label>
+                <Textarea id="product-optical-attributes" rows={3} placeholder="diameter: 14.2&#10;base_curve: 8.6" {...form.register("optical_attributes")} />
+              </div>
+              <div className="md:col-span-2 space-y-2">
+                <Label htmlFor="product-tags">Tags</Label>
+                <Input id="product-tags" placeholder="contact lens, monthly" {...form.register("tags")} />
+              </div>
             </CardContent>
           </Card>
           <Card>
@@ -280,6 +328,11 @@ function ProductEditor({ product }: { product?: Product }) {
                 t("products.priceLabel", {
                   currency: currency ?? t("products.chooseCurrency"),
                 }),
+                { max: 24 },
+              )}
+              {field(
+                "cost",
+                "Purchase cost (" + (currency ?? "") + ")",
                 { max: 24 },
               )}
               <p className="text-sm text-muted-foreground">

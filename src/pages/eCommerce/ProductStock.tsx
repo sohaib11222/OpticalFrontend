@@ -80,6 +80,10 @@ export default function ProductStock({
               ["release", t("products.reservationReleases")],
               ["fulfilment", t("products.orderFulfilments")],
               ["sale_reversal", t("products.saleReversals")],
+              ["purchase_receipt", "Purchase receipts"],
+              ["purchase_return", "Supplier returns"],
+              ["transfer_out", "Transfer dispatched"],
+              ["transfer_in", "Transfer received"],
             ]}
             onChange={(v) => {
               setKind(v);
