@@ -1,5 +1,6 @@
 import OperationsWorkspace from "@/pages/operations/OperationsWorkspace";
 import CustomerSales from "./CustomerSales";
+import CustomerCart from "./CustomerCart";
 import ShadcnFullCalendar from "@/components/calendar/shadcn-full-calendar";
 import DocumentsPanel from "@/pages/documents/DocumentsPanel";
 import OpticalCare from "@/pages/optical/OpticalCare";
@@ -116,6 +117,7 @@ export default function CustomerDetails({ customerId, embedded = false }: { cust
           {[ ["communications", "communications.read"], ["reminders", "reminders.read"], ["payments", "payments.read"] ].map(([module, permission]) => user?.permissions.includes(permission) && <TabsTrigger key={module} value={module} className="shrink-0 px-3 py-2">{t("ops." + module)}</TabsTrigger>)}
           {user?.permissions.includes("agenda.read") && <TabsTrigger value="agenda" className="shrink-0 px-3 py-2">{t("nav.agenda")}</TabsTrigger>}
           <TabsTrigger value="history" className="shrink-0 px-3 py-2">{t("customers.tabHistory")}</TabsTrigger>
+          {user?.permissions.includes("orders.write") && <TabsTrigger value="cart" className="shrink-0 px-3 py-2">Cart</TabsTrigger>}
           {user?.permissions.includes("orders.read") && <TabsTrigger value="sales" className="shrink-0 px-3 py-2">{t("customers.tabSales")}</TabsTrigger>}
           {user?.permissions.includes("files.read") && <TabsTrigger value="documents" className="shrink-0 px-3 py-2">{t("nav.documents")}</TabsTrigger>}
           {user?.permissions.includes("optical.read") && <TabsTrigger value="optical" className="shrink-0 px-3 py-2">{t("customers.tabOptical")}</TabsTrigger>}
@@ -143,6 +145,7 @@ export default function CustomerDetails({ customerId, embedded = false }: { cust
           )}
         </TabsContent>
         {["communications", "reminders", "payments"].map((module) => <TabsContent key={module} value={module} className="mt-0"><OperationsWorkspace module={module} customerId={c.id} compact /></TabsContent>)}
+        <TabsContent value="cart" className="mt-0"><CustomerCart customerId={c.id} customerName={`${c.first_name} ${c.last_name}`} onCompleted={() => { record.reload(); history.reload(); }} /></TabsContent>
         <TabsContent value="sales" className="mt-0"><CustomerSales customerId={c.id} /></TabsContent>
         <TabsContent value="documents" className="mt-0"><DocumentsPanel customerId={c.id} onChange={history.reload} /></TabsContent>
         <TabsContent value="optical" className="mt-0"><OpticalCare customer={c} onChange={history.reload} /></TabsContent>
@@ -162,6 +165,7 @@ export default function CustomerDetails({ customerId, embedded = false }: { cust
                   {!!event.changed_fields?.length && <p className="text-sm">{t("customers.fieldsChanged", { list: event.changed_fields.map(fieldLabel).join(", ") })}</p>}
                   {event.reason && <p>{event.reason}</p>}
                   {event.subject_type === "order" && user?.permissions.includes("orders.read") && <Link className="text-sm underline" to={"/orders/" + event.subject_id}>{t("customers.openOrder")}</Link>}
+                  {event.subject_type === "laboratory_job" && user?.permissions.includes("laboratory.read") && <Link className="text-sm underline" to="/laboratory">Open laboratory job</Link>}
                   {event.subject_type === "customer_import" && user?.permissions.includes("imports.read") && <Link className="text-sm underline" to={"/customer-imports/" + event.subject_id}>{t("customers.openImport")}</Link>}
                   {event.subject_type === "optical_record" && user?.permissions.includes("optical.read") && <Link className="text-sm underline" to={"/customers/" + c.id + "/optical/" + event.subject_id + "/print"}>{t("customers.openCareSheet")}</Link>}
                 </li>)}

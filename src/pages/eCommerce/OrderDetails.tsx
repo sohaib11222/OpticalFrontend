@@ -106,6 +106,7 @@ export default function OrderDetails() {
                   <TableRow>
                     {[
                       t("orders.colProduct"),
+                      "Destination",
                       t("orders.colQuantity"),
                       t("orders.colUnitPrice"),
                       t("orders.colLineTotal"),
@@ -118,16 +119,12 @@ export default function OrderDetails() {
                   {o.items.map((i) => (
                     <TableRow key={i.id}>
                       <TableCell>
-                        <Link
-                          className="font-medium underline"
-                          to={"/products/" + i.product_id}
-                        >
-                          {i.name}
-                        </Link>
+                        {i.product_id ? <Link className="font-medium underline" to={"/products/" + i.product_id}>{i.name}</Link> : <span className="font-medium">{i.name}</span>}
                         <p className="text-sm text-muted-foreground">
                           {i.sku} · {i.brand} · {i.model} · {i.color}
                         </p>
                       </TableCell>
+                      <TableCell>{({ frame: "Frame", lens_od: "Right lens (OD)", lens_os: "Left lens (OS)", laboratory: "Laboratory", additional: "Additional service" } as Record<string, string>)[i.slot] ?? i.slot}</TableCell>
                       <TableCell>{i.quantity}</TableCell>
                       <TableCell className="whitespace-nowrap">
                         {amount(
@@ -143,13 +140,26 @@ export default function OrderDetails() {
                   ))}
                 </TableBody>
               </Table>
-              <p className="text-right border-t pt-4 text-lg font-semibold">
+              <div className="ml-auto mt-4 max-w-xs space-y-1 border-t pt-4 text-right text-sm">
+                <p>Subtotal: {amount(o.subtotal_minor ?? o.total_minor, o.currency, o.price_decimals)}</p>
+                {(o.discount_minor ?? 0) > 0 && <p>Discount ({o.discount_percent}%): −{amount(o.discount_minor, o.currency, o.price_decimals)}</p>}
+              <p className="text-lg font-semibold">
                 {t("orders.orderTotal", {
                   amount: amount(o.total_minor, o.currency, o.price_decimals),
                 })}
               </p>
+              </div>
             </CardContent>
           </Card>
+          {o.laboratory_job && (
+            <Card>
+              <CardHeader><CardTitle>Laboratory job</CardTitle></CardHeader>
+              <CardContent className="space-y-2">
+                <p><Link className="font-medium underline" to="/laboratory">{o.laboratory_job.number}</Link> · {o.laboratory_job.status.replace(/_/g, " ")}</p>
+                <p className="text-sm text-muted-foreground">{o.laboratory_job.laboratory?.name ?? "Laboratory assignment pending"}</p>
+              </CardContent>
+            </Card>
+          )}
           <Card>
             <CardHeader>
               <CardTitle>{t("orders.salesHistory")}</CardTitle>

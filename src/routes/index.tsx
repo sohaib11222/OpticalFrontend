@@ -16,6 +16,7 @@ import AddProduct from "@/pages/eCommerce/AddProduct";
 import CategoryList from "@/pages/eCommerce/CategoryList";
 import Inventory from "@/pages/eCommerce/Inventory";
 import ProcurementHub from "@/pages/eCommerce/ProcurementHub";
+import LaboratoryPage from "@/pages/eCommerce/LaboratoryPage";
 import ShopSettings from "@/pages/account/ShopSettings";
 import CustomerImports, {
   CustomerImportDetails,
@@ -88,6 +89,7 @@ export const router = createBrowserRouter(
                 { path: "/integrations/vista", element: <VistaPage /> },
                 { path: "/inventory", element: <Inventory /> },
                 { path: "/inventory/operations", element: <ProcurementHub /> },
+                { path: "/laboratory", element: <LaboratoryPage /> },
                 { path: "/shop/settings", element: <ShopSettings /> },
                 { path: "/customer-workspace", element: <CustomerWorkspace /> },
                 { path: "/customers", element: <CustomerList /> },

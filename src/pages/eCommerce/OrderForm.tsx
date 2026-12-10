@@ -33,7 +33,10 @@ import {
 import type { Page } from "../../../../contracts/customers";
 import { ApiError } from "../../../../contracts/session";
 type Line = {
-  product_id: number;
+  product_id: number | null;
+  line_type: "product" | "service";
+  slot: "frame" | "lens_od" | "lens_os" | "laboratory" | "additional";
+  service_code: string | null;
   name: string;
   sku: string;
   quantity: number;
@@ -79,6 +82,9 @@ function DraftEditor({ order }: { order?: Order }) {
       items:
         order?.items.map((i) => ({
           product_id: i.product_id,
+          line_type: i.line_type,
+          slot: i.slot,
+          service_code: i.service_code,
           name: i.name,
           sku: i.sku,
           quantity: i.quantity,
@@ -120,10 +126,11 @@ function DraftEditor({ order }: { order?: Order }) {
               method: order ? "PATCH" : "POST",
               body: JSON.stringify({
                 ...v,
-                items: v.items.map((i) => ({
-                  product_id: i.product_id,
-                  quantity: i.quantity,
-                })),
+                items: v.items.map((i) =>
+                  i.line_type === "product"
+                    ? { line_type: "product", product_id: i.product_id, slot: i.slot, quantity: i.quantity }
+                    : { line_type: "service", slot: i.slot, service_code: i.service_code, name: i.name, unit_price: String(i.price_minor ? i.price_minor / 10 ** (order?.price_decimals ?? 2) : 0), quantity: i.quantity },
+                ),
                 ...(order ? { version: order.version } : { creation_key: key }),
               }),
             },
@@ -181,10 +188,13 @@ function DraftEditor({ order }: { order?: Order }) {
             </CardHeader>
             <CardContent className="space-y-4">
               <ProductSearch
-                selected={items.map((i) => i.product_id)}
+                selected={items.map((i) => i.product_id ?? -1)}
                 onAdd={(p) =>
                   list.append({
                     product_id: p.id,
+                    line_type: "product",
+                    slot: "additional",
+                    service_code: null,
                     name: p.name,
                     sku: p.sku,
                     price_minor: p.price_minor,

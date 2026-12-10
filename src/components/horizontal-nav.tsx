@@ -31,6 +31,7 @@ import {
   WalletCards,
   Workflow,
   AlarmClock,
+  FlaskConical,
   ShieldCheck,
 } from "lucide-react";
 import { Link, NavLink, useLocation } from "react-router-dom";
@@ -77,6 +78,7 @@ export function HorizontalNav() {
       label: "nav.sales",
       items: [
         { to: "/orders", label: "nav.orders", Icon: ShoppingBag, show: can("orders.read") },
+        { to: "/laboratory", label: "nav.laboratory", Icon: FlaskConical, show: can("laboratory.read") },
         { to: "/payments", label: "ops.payments", Icon: WalletCards, show: can("payments.read") },
       ],
     },

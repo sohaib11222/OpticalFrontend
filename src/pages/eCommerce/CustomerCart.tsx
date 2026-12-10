@@ -1,0 +1,137 @@
+import { useMemo, useState } from "react";
+import { useFieldArray, useForm, useWatch } from "react-hook-form";
+import { Link } from "react-router-dom";
+import { api, useSession } from "@/auth/session";
+import { useApiResource } from "@/hooks/use-api-resource";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { amount, type Order, type Product } from "../../../../contracts/commerce";
+import type { Page } from "../../../../contracts/customers";
+
+type Slot = "frame" | "lens_od" | "lens_os" | "laboratory" | "additional";
+type Line = {
+  line_type: "product" | "service";
+  slot: Slot;
+  product_id?: number;
+  name: string;
+  sku?: string;
+  price_minor?: number;
+  unit_price: string;
+  service_code: string;
+  quantity: number;
+};
+type CartValues = { intended_uses: string[]; discount_percent: string; notes: string; items: Line[] };
+const uses = [
+  ["distance", "Distance"], ["near", "Near"], ["intermediate", "Intermediate"],
+  ["progressive", "Progressive"], ["occupational", "Occupational"], ["sunwear", "Sunwear"],
+  ["contact_lenses", "Contact lenses"], ["repair", "Repair"], ["other", "Other"],
+] as const;
+const slots: Array<[Slot, string]> = [["frame", "Frame"], ["lens_od", "Right lens (OD)"], ["lens_os", "Left lens (OS)"], ["laboratory", "Laboratory"], ["additional", "Additional service"]];
+const defaultServices = [
+  ["MOUNTING", "Mounting"], ["TINTING", "Tinting"], ["DRILLING", "Drilling"], ["GROOVING", "Grooving"],
+  ["POLISHING", "Polishing"], ["SHAPING", "Shaping"], ["REPAIR", "Repair"], ["CUSTOM", "Other service"],
+] as const;
+type OpticalService = { id: number; code: string; name: string; category: "laboratory" | "additional"; price_minor: number; currency: string; price_decimals: number; active: boolean; version: number };
+
+function minorFromText(value: string, decimals: number) {
+  const number = Number(value);
+  return Number.isFinite(number) && number > 0 ? Math.round(number * 10 ** decimals) : 0;
+}
+
+export default function CustomerCart({ customerId, customerName, onCompleted }: { customerId: number; customerName: string; onCompleted?: () => void }) {
+  const { user } = useSession();
+  const [order, setOrder] = useState<Order | null>(null);
+  const [error, setError] = useState("");
+  const [catalogSlot, setCatalogSlot] = useState<Slot>("frame");
+  const configuredServices = useApiResource<{ data: OpticalService[] }>("/optical-services?active=1");
+  const f = useForm<CartValues>({ defaultValues: { intended_uses: [], discount_percent: "0", notes: "", items: [] } });
+  const list = useFieldArray({ control: f.control, name: "items" });
+  const watched = useWatch({ control: f.control, name: "items" }) ?? [];
+  const discount = useWatch({ control: f.control, name: "discount_percent" }) ?? "0";
+  const decimals = watched.find((item) => item.price_minor !== undefined)?.price_minor !== undefined ? 2 : 2;
+  const currency = user?.shop?.currency ?? "EUR";
+  const subtotal = useMemo(() => watched.reduce((sum, item) => sum + (item.line_type === "product" ? (item.price_minor ?? 0) : minorFromText(item.unit_price, decimals)) * Math.max(0, Number(item.quantity) || 0), 0), [watched, decimals]);
+  const discountMinor = Math.round(subtotal * Math.min(100, Math.max(0, Number(discount) || 0)) / 100);
+  const canWrite = !!user?.permissions.includes("orders.write") && !!user.permissions.includes("orders.create");
+
+  const saveQuotation = async (values: CartValues) => {
+    if (!values.items.length) { setError("Add at least one product or service to the cart."); return; }
+    setError("");
+    try {
+      const response = await api.request<{ data: Order }>("/orders", {
+        method: "POST",
+        body: JSON.stringify({
+          customer_id: customerId,
+          intended_uses: values.intended_uses,
+          discount_percent: values.discount_percent || "0",
+          notes: values.notes || null,
+          creation_key: crypto.randomUUID(),
+          items: values.items.map((line) => line.line_type === "product"
+            ? { line_type: "product", slot: line.slot, product_id: line.product_id, quantity: Number(line.quantity) }
+            : { line_type: "service", slot: line.slot, service_code: line.service_code || null, name: line.name, unit_price: line.unit_price, quantity: Number(line.quantity) }),
+        }),
+      });
+      setOrder(response.data);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Unable to save this quotation.");
+    }
+  };
+
+  if (!canWrite) return <p className="text-muted-foreground">You do not have permission to create a customer sales cart.</p>;
+  if (order) return <Checkout order={order} customerName={customerName} onCompleted={onCompleted} />;
+
+  return <form className="space-y-5" onSubmit={f.handleSubmit(saveQuotation)}>
+    <Card>
+      <CardHeader className="gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div><CardTitle>Customer sales cart</CardTitle><p className="text-sm text-muted-foreground">{customerName} · save a quotation before confirming the sale.</p></div>
+        <Button type="submit" disabled={f.formState.isSubmitting}>{f.formState.isSubmitting ? "Saving…" : "Save quotation"}</Button>
+      </CardHeader>
+      <CardContent className="space-y-5">
+        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+        <section className="space-y-2"><Label>Intended use</Label><div className="flex flex-wrap gap-2">
+          {uses.map(([value, label]) => { const active = (f.watch("intended_uses") ?? []).includes(value); return <Button key={value} type="button" size="sm" variant={active ? "default" : "outline"} onClick={() => { const current = f.getValues("intended_uses") ?? []; f.setValue("intended_uses", active ? current.filter((entry) => entry !== value) : [...current, value], { shouldDirty: true }); }}>{label}</Button>; })}
+        </div></section>
+        <ProductFinder slot={catalogSlot} setSlot={setCatalogSlot} selected={watched.filter((line) => line.line_type === "product").map((line) => line.product_id)} onAdd={(product) => list.append({ line_type: "product", slot: catalogSlot, product_id: product.id, name: product.name, sku: product.sku, price_minor: product.price_minor, unit_price: "", service_code: "", quantity: 1 })} />
+        <ServiceAdder configured={configuredServices.data?.data ?? []} onAdd={(code, name, unitPrice, category) => list.append({ line_type: "service", slot: category === "laboratory" ? "laboratory" : "additional", name, service_code: code, unit_price: unitPrice, quantity: 1 })} />
+        <CartTable fields={list.fields} values={watched} control={f} remove={list.remove} currency={currency} decimals={decimals} />
+        <div className="grid gap-4 rounded-lg border bg-muted/20 p-4 sm:grid-cols-[1fr_12rem]">
+          <div><Label htmlFor="cart-notes">Cart notes</Label><Textarea id="cart-notes" className="mt-1" rows={3} maxLength={5000} {...f.register("notes")} /></div>
+          <div className="space-y-2"><Label htmlFor="cart-discount">Discount %</Label><Input id="cart-discount" type="number" min="0" max="100" step="0.01" {...f.register("discount_percent")} /><p className="text-sm">Subtotal: <b>{amount(subtotal, currency, decimals)}</b></p><p className="text-sm">Discount: <b>−{amount(discountMinor, currency, decimals)}</b></p><p className="text-base font-semibold">Total: {amount(subtotal - discountMinor, currency, decimals)}</p></div>
+        </div>
+      </CardContent>
+    </Card>
+  </form>;
+}
+
+function ProductFinder({ slot, setSlot, selected, onAdd }: { slot: Slot; setSlot: (slot: Slot) => void; selected: Array<number | undefined>; onAdd: (product: Product) => void }) {
+  const [search, setSearch] = useState("");
+  const products = useApiResource<Page<Product>>("/products?" + new URLSearchParams({ search, status: "active", per_page: "10" }));
+  return <section className="rounded-lg border p-4 space-y-3"><div className="flex flex-wrap gap-3 items-end"><div className="min-w-48 flex-1"><Label htmlFor="cart-product-search">Search inventory</Label><Input id="cart-product-search" className="mt-1" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Name, SKU or barcode" /></div><div className="w-52"><Label htmlFor="cart-slot">Add to</Label><select id="cart-slot" className="mt-1 h-9 w-full rounded-md border bg-background px-3 text-sm" value={slot} onChange={(event) => setSlot(event.target.value as Slot)}>{slots.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></div></div>
+    <div className="max-h-56 overflow-y-auto divide-y">{products.loading && <p className="py-2 text-sm text-muted-foreground">Searching inventory…</p>}{products.data?.data.map((product) => <div key={product.id} className="flex items-center justify-between gap-3 py-2"><div className="min-w-0"><p className="font-medium truncate">{product.name} <span className="text-muted-foreground">· {product.sku}</span></p><p className="text-sm text-muted-foreground">{amount(product.price_minor, product.currency, product.price_decimals)} · {product.balance.available} available</p></div><Button type="button" size="sm" variant="outline" disabled={selected.includes(product.id) && !["lens_od", "lens_os"].includes(slot)} onClick={() => onAdd(product)}>Add</Button></div>)}</div>
+  </section>;
+}
+
+function ServiceAdder({ configured, onAdd }: { configured: OpticalService[]; onAdd: (code: string, name: string, unitPrice: string, category: "laboratory" | "additional") => void }) {
+  const [code, setCode] = useState("MOUNTING");
+  const choices = [...defaultServices.filter(([serviceCode]) => !configured.some((service) => service.code === serviceCode)).map(([serviceCode, name]) => ({ code: serviceCode, name, unitPrice: "0.00", category: serviceCode === "MOUNTING" ? "laboratory" as const : "additional" as const })), ...configured.map((service) => ({ code: service.code, name: service.name, unitPrice: String(service.price_minor / 10 ** service.price_decimals), category: service.category }))];
+  const selected = choices.find((service) => service.code === code) ?? choices[0];
+  return <div className="flex flex-wrap items-end gap-3 rounded-lg border border-dashed p-4"><div><Label htmlFor="cart-service">Laboratory / additional service</Label><select id="cart-service" className="mt-1 h-9 min-w-52 rounded-md border bg-background px-3 text-sm" value={code} onChange={(event) => setCode(event.target.value)}>{choices.map((service) => <option key={service.code} value={service.code}>{service.name}{service.unitPrice !== "0.00" ? ` · ${service.unitPrice}` : ""}</option>)}</select></div><Button type="button" variant="outline" onClick={() => onAdd(selected.code, selected.name, selected.unitPrice, selected.category)}>Add service</Button><Link className="pb-2 text-sm underline text-muted-foreground" to="/laboratory#service-catalogue">Configure services</Link></div>;
+}
+
+function CartTable({ fields, values, control, remove, currency, decimals }: { fields: Array<{ id: string }>; values: Line[]; control: ReturnType<typeof useForm<CartValues>>; remove: (index: number) => void; currency: string; decimals: number }) {
+  return <div className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead>Item</TableHead><TableHead>Destination</TableHead><TableHead>Qty</TableHead><TableHead>Unit price</TableHead><TableHead>Total</TableHead><TableHead /></TableRow></TableHeader><TableBody>{fields.map((field, index) => { const line = values[index]; if (!line) return null; const unit = line.line_type === "product" ? line.price_minor ?? 0 : minorFromText(line.unit_price, decimals); return <TableRow key={field.id}><TableCell className="min-w-48"><p className="font-medium">{line.name}</p>{line.line_type === "product" ? <p className="text-xs text-muted-foreground">{line.sku}</p> : <><Input className="mt-1" aria-label="Service name" {...control.register(`items.${index}.name` as const)} /><Input className="mt-1" aria-label="Service code" placeholder="Service code" {...control.register(`items.${index}.service_code` as const)} /></>}</TableCell><TableCell><select className="h-9 min-w-36 rounded-md border bg-background px-2 text-sm" {...control.register(`items.${index}.slot` as const)}>{slots.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></TableCell><TableCell><Input className="w-20" type="number" min="1" max="1000000" {...control.register(`items.${index}.quantity` as const, { valueAsNumber: true })} /></TableCell><TableCell>{line.line_type === "product" ? amount(unit, currency, decimals) : <Input className="w-28" type="number" min="0" step="0.01" {...control.register(`items.${index}.unit_price` as const)} />}</TableCell><TableCell className="whitespace-nowrap">{amount(unit * Math.max(0, Number(line.quantity) || 0), currency, decimals)}</TableCell><TableCell><Button type="button" size="sm" variant="ghost" onClick={() => remove(index)}>Remove</Button></TableCell></TableRow>; })}</TableBody></Table>{!fields.length && <p className="py-4 text-sm text-muted-foreground">Search inventory or add a laboratory service to start this quotation.</p>}</div>;
+}
+
+function Checkout({ order, customerName, onCompleted }: { order: Order; customerName: string; onCompleted?: () => void }) {
+  const { user } = useSession();
+  const [deposit, setDeposit] = useState(""); const [method, setMethod] = useState("card"); const [dueOn, setDueOn] = useState(() => new Date().toISOString().slice(0, 10)); const [error, setError] = useState(""); const [complete, setComplete] = useState(false);
+  const currency = order.currency ?? user?.shop?.currency ?? "EUR";
+  const submit = async () => { setError(""); try { await api.post("/orders/" + order.id + "/checkout", { version: order.version, order_creation_key: crypto.randomUUID(), receivable_creation_key: crypto.randomUUID(), reference: "Order " + order.number, due_on: dueOn, ...(deposit ? { deposit, deposit_method: method, deposit_paid_on: new Date().toISOString().slice(0, 10), deposit_creation_key: crypto.randomUUID() } : {}) }); setComplete(true); onCompleted?.(); } catch (reason) { setError(reason instanceof Error ? reason.message : "Unable to confirm this sale."); } };
+  if (complete) return <Card><CardHeader><CardTitle>Sale confirmed</CardTitle></CardHeader><CardContent className="space-y-3"><p>{order.number} has been confirmed. Its balance and any deposit are recorded, and a laboratory job has been created where processing is required.</p><div className="flex gap-2"><Button asChild><Link to={'/orders/' + order.id}>Open order</Link></Button><Button variant="outline" asChild><Link to={'/orders/' + order.id + '/print'}>Print quotation</Link></Button></div></CardContent></Card>;
+  return <Card><CardHeader><CardTitle>Confirm sale · {order.number}</CardTitle><p className="text-sm text-muted-foreground">{customerName} · quotation total {amount(order.total_minor, currency, order.price_decimals)}</p></CardHeader><CardContent className="grid gap-4 md:grid-cols-3"><div><Label htmlFor="cart-deposit">Deposit (optional)</Label><Input id="cart-deposit" className="mt-1" type="number" min="0" step="0.01" value={deposit} onChange={(event) => setDeposit(event.target.value)} /></div><div><Label htmlFor="cart-method">Deposit method</Label><select id="cart-method" className="mt-1 h-9 w-full rounded-md border bg-background px-3 text-sm" value={method} onChange={(event) => setMethod(event.target.value)}><option value="cash">Cash</option><option value="card">Card</option><option value="bank_transfer">Bank transfer</option><option value="other">Other</option></select></div><div><Label htmlFor="cart-due">Balance due date</Label><Input id="cart-due" className="mt-1" type="date" value={dueOn} onChange={(event) => setDueOn(event.target.value)} /></div>{error && <p role="alert" className="md:col-span-3 text-sm text-destructive">{error}</p>}<div className="md:col-span-3 flex flex-wrap gap-2"><Button onClick={() => void submit()}>Confirm sale & create laboratory job</Button><Button variant="outline" asChild><Link to={'/orders/' + order.id + '/print'}>Print quotation</Link></Button><Badge variant="outline">Outstanding balance is created automatically</Badge></div></CardContent></Card>;
+}

@@ -48,7 +48,7 @@ export default function OrderSheet() {
             {user?.shop?.name} {t("orders.sheetSuffix")}
           </h1>
           <p>
-            {o.number} · {t("status." + o.status)}
+            {o.number} · {o.status === "draft" ? "Quotation" : t("status." + o.status)}
           </p>
           <p>
             {t("orders.createdLabel")}{" "}
@@ -80,6 +80,7 @@ export default function OrderSheet() {
           <TableHeader>
             <TableRow>
               <TableHead>{t("orders.colProductSku")}</TableHead>
+              <TableHead>Destination</TableHead>
               <TableHead>{t("orders.colQuantity")}</TableHead>
               <TableHead>{t("orders.colUnitPrice")}</TableHead>
               <TableHead>{t("common.total")}</TableHead>
@@ -94,6 +95,7 @@ export default function OrderSheet() {
                     {i.brand} · {i.model} · {i.color}
                   </p>
                 </TableCell>
+                <TableCell>{({ frame: "Frame", lens_od: "Right lens (OD)", lens_os: "Left lens (OS)", laboratory: "Laboratory", additional: "Additional service" } as Record<string, string>)[i.slot] ?? i.slot}</TableCell>
                 <TableCell>{i.quantity}</TableCell>
                 <TableCell>
                   {amount(i.unit_price_minor, o.currency, o.price_decimals)}
@@ -105,10 +107,11 @@ export default function OrderSheet() {
             ))}
           </TableBody>
         </Table>
-        <p className="text-right font-semibold">
-          {t("orders.orderTotalLabel")}{" "}
-          {amount(o.total_minor, o.currency, o.price_decimals)}
-        </p>
+        <div className="space-y-1 text-right">
+          <p>Subtotal: {amount(o.subtotal_minor ?? o.total_minor, o.currency, o.price_decimals)}</p>
+          {(o.discount_minor ?? 0) > 0 && <p>Discount ({o.discount_percent}%): −{amount(o.discount_minor, o.currency, o.price_decimals)}</p>}
+          <p className="font-semibold">{t("orders.orderTotalLabel")} {amount(o.total_minor, o.currency, o.price_decimals)}</p>
+        </div>
         {o.notes && <p className="whitespace-pre-wrap">{o.notes}</p>}
         {o.sales.map((s) => (
           <p key={s.id}>
