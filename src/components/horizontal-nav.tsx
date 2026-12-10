@@ -5,13 +5,17 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useTranslation } from "@/i18n";
 import { cn } from "@/lib/utils";
 import type { LucideIcon } from "lucide-react";
+import { Fragment } from "react";
 import {
   BarChart3,
+  LineChart,
   Box,
   CalendarDays,
   ChevronDown,
@@ -20,6 +24,7 @@ import {
   History,
   LayoutDashboard,
   LifeBuoy,
+  Menu,
   MessagesSquare,
   PackageSearch,
   Truck,
@@ -78,6 +83,7 @@ export function HorizontalNav() {
     },
     {
       label: "nav.sales",
+      Icon: ShoppingBag,
       items: [
         { to: "/orders", label: "nav.orders", Icon: ShoppingBag, show: can("orders.read") },
         { to: "/payments", label: "ops.payments", Icon: WalletCards, show: can("payments.read") },
@@ -86,6 +92,7 @@ export function HorizontalNav() {
     { label: "nav.laboratory", to: "/laboratory", Icon: FlaskConical, show: can("laboratory.read") },
     {
       label: "nav.inventory",
+      Icon: PackageSearch,
       items: [
         { to: "/products", label: "nav.products", Icon: Box, show: can("products.read") },
         { to: "/inventory", label: "nav.inventory", Icon: PackageSearch, show: can("stock.read") },
@@ -103,9 +110,8 @@ export function HorizontalNav() {
         { to: "/employees", label: "ops.employees", Icon: UserCog, show: can("employees.read") },
       ],
     },
-    { label: "nav.shopSettings", to: "/shop/settings", Icon: Settings, show: can("shop.view") },
     { label: "nav.reports", to: "/reports/sales", Icon: BarChart3, show: can("reports.read") },
-    { label: "nav.statistics", to: "/reports/analytics", Icon: BarChart3, show: can("reports.advanced") },
+    { label: "nav.statistics", to: "/reports/analytics", Icon: LineChart, show: can("reports.advanced") },
     {
       label: "nav.marketing",
       to: canOpenMarketing ? "/communications" : can("reminders.read") ? "/reminders" : "/followups",
@@ -119,12 +125,14 @@ export function HorizontalNav() {
     },
     {
       label: "nav.archive",
+      Icon: History,
       items: [
         { to: "/customer-imports", label: "nav.customerImports", Icon: FileSpreadsheet, show: can("imports.read") },
         { to: "/activity", label: "ops.audit", Icon: History, show: can("audit.read") },
         { to: "/support", label: "Support tickets", Icon: LifeBuoy, show: can("support.read") },
       ],
     },
+    { label: "nav.shopSettings", to: "/shop/settings", Icon: Settings, show: can("shop.view") },
     { label: "nav.vista", to: "/integrations/vista", Icon: PlugZap, show: can("integrations.read") },
   ];
 
@@ -133,9 +141,63 @@ export function HorizontalNav() {
     .filter((section) => section.to ? section.show : section.show || section.items?.length);
 
   return (
-    <nav aria-label={t("app.name")} className="border-t bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
-      <div className="overflow-x-auto px-3 sm:px-6">
-        <div className="flex h-12 min-w-max items-center gap-1">
+    <nav aria-label={t("app.name")} className="shrink-0 border-t bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
+      <div className="px-3 py-1 xl:hidden">
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="sm" className="w-full justify-between gap-2 px-3" aria-label={t("app.name")}>
+              <span className="flex items-center gap-2"><Menu className="size-4" />Menu</span>
+              <ChevronDown className="size-3.5" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-[min(22rem,calc(100vw-1.5rem))]">
+            {visible.map((section) => {
+              const items = section.items ?? [];
+              const SectionIcon = section.Icon;
+
+              if (items.length === 0 && section.to) {
+                return (
+                  <DropdownMenuItem key={section.label} asChild>
+                    <Link to={section.to} className={cn(isActive(pathname, section.to) && "bg-accent text-accent-foreground")}>
+                      {SectionIcon && <SectionIcon />}
+                      {t(section.label)}
+                    </Link>
+                  </DropdownMenuItem>
+                );
+              }
+
+              return (
+                <Fragment key={section.label}>
+                  <DropdownMenuLabel className="flex items-center gap-2 text-xs uppercase tracking-wide text-muted-foreground">
+                    {SectionIcon && <SectionIcon className="size-3.5" />}
+                    {t(section.label)}
+                  </DropdownMenuLabel>
+                  {section.to && (
+                    <DropdownMenuItem asChild>
+                      <Link to={section.to} className={cn(isActive(pathname, section.to) && "bg-accent text-accent-foreground")}>
+                        {SectionIcon && <SectionIcon />}
+                        {t(section.label)}
+                      </Link>
+                    </DropdownMenuItem>
+                  )}
+                  {items.map(({ to, label, Icon }) => (
+                    <DropdownMenuItem key={to} asChild>
+                      <Link to={to} className={cn(isActive(pathname, to) && "bg-accent text-accent-foreground")}>
+                        <Icon />
+                        {t(label)}
+                      </Link>
+                    </DropdownMenuItem>
+                  ))}
+                  <DropdownMenuSeparator />
+                </Fragment>
+              );
+            })}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+
+      <div className="hidden px-3 sm:px-6 xl:block">
+        <div className="flex min-h-12 flex-wrap items-center gap-1 py-1">
           {visible.map((section) => {
             if (section.to && section.Icon) {
               const Icon = section.Icon;
@@ -176,6 +238,7 @@ export function HorizontalNav() {
 
             const items = section.items ?? [];
             const activeSection = items.some((item) => isActive(pathname, item.to));
+            const SectionIcon = section.Icon;
             return (
               <DropdownMenu key={section.label}>
                 <DropdownMenuTrigger asChild>
@@ -183,10 +246,11 @@ export function HorizontalNav() {
                     variant="ghost"
                     size="sm"
                     className={cn(
-                      "gap-1 rounded-none border-b-2 border-transparent px-3",
+                      "gap-2 rounded-none border-b-2 border-transparent px-3",
                       activeSection && "border-primary bg-accent/60 text-foreground",
                     )}
                   >
+                    {SectionIcon && <SectionIcon className="size-4" />}
                     {t(section.label)}
                     <ChevronDown className="size-3.5" />
                   </Button>
