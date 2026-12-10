@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 
 type Stage = "start" | "code" | "verified";
 
-export default function AccountSecurity() {
+export function AccountSecurityPanel({ embedded = false }: { embedded?: boolean }) {
   const { user } = useSession();
   const { t, translateError } = useTranslation();
   const navigate = useNavigate();
@@ -75,7 +75,7 @@ export default function AccountSecurity() {
   }
 
   return <div className="space-y-6">
-    <h1 className="text-2xl font-semibold">{t("nav.accountSecurity")}</h1>
+    {!embedded && <h1 className="text-2xl font-semibold">{t("nav.accountSecurity")}</h1>}
     <Card>
       <CardHeader><CardTitle>{t("account.password.title")}</CardTitle></CardHeader>
       <CardContent className="grid max-w-lg gap-5">
@@ -87,4 +87,8 @@ export default function AccountSecurity() {
       </CardContent>
     </Card>
   </div>;
+}
+
+export default function AccountSecurity() {
+  return <AccountSecurityPanel />;
 }

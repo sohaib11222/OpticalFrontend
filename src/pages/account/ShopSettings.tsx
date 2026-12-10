@@ -11,6 +11,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Controller } from "react-hook-form";
 import type { ShopSettings as Settings } from "../../../../contracts/commerce";
 import { ApiError } from "../../../../contracts/session";
+import { AccountSecurityPanel } from "./AccountSecurity";
 type Values = {
   name: string;
   phone: string;
@@ -36,13 +37,10 @@ export default function ShopSettings() {
         </Button>
       </div>
       {r.error && <p role="alert">{r.error}</p>}
-      {r.data ? (
-        <SettingsForm
-          key={r.data.data.shop.settings_version}
-          settings={r.data}
-          saved={r.reload}
-        />
-      ) : (
+      {r.data ? (<>
+        <SettingsForm key={r.data.data.shop.settings_version} settings={r.data} saved={r.reload} />
+        <AccountSecurityPanel embedded />
+      </>) : (
         <p>{t("settings.loading")}</p>
       )}
     </div>

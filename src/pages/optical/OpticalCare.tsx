@@ -41,7 +41,7 @@ export default function OpticalCare({
 }) {
   const { user } = useSession();
   const { t, translateError, formatDate } = useTranslation();
-  const [kind, setKind] = useState("prescription");
+  const [kind, setKind] = useState("");
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState("");
   const [editor, setEditor] = useState<OpticalRecord | "new" | null>(null);
@@ -136,21 +136,13 @@ export default function OpticalCare({
       <CardContent className="space-y-4">
         <OperationsWorkspace module="output-optical" customerId={customer.id} compact />
         <div className="flex flex-wrap gap-3">
-          <select
-            aria-label={t("optical.care.recordTypeAriaLabel")}
-            value={kind}
-            className="h-9 rounded-md border border-input bg-background px-3"
-            onChange={(e) => {
-              setKind(e.target.value);
-              setPage(1);
-            }}
-          >
-            {definitions.data?.data.map((d) => (
-              <option key={d.kind} value={d.kind}>
-                {kindLabel(d.kind, d.label)}
-              </option>
-            ))}
-          </select>
+          {canWrite && ["optometry", "examination", "prescription", "contact_lens", "glasses"].map((recordKind) => {
+            const recordDefinition = definitions.data?.data.find((entry) => entry.kind === recordKind);
+            if (!recordDefinition) return null;
+            return <Button key={recordKind} variant={recordKind === kind ? "default" : "outline"} onClick={() => { setKind(recordKind); setPage(1); setEditor("new"); }}>
+              {kindLabel(recordDefinition.kind, recordDefinition.label)}
+            </Button>;
+          })}
           <select
             aria-label={t("optical.care.statusAriaLabel")}
             value={status}
@@ -164,13 +156,6 @@ export default function OpticalCare({
             <option value="draft">{t("status.draft")}</option>
             <option value="finalized">{t("status.finalized")}</option>
           </select>
-          {canWrite && definition && (
-            <Button onClick={() => setEditor("new")}>
-              {t("optical.care.newRecord", {
-                kind: kindLabel(definition.kind, definition.label),
-              })}
-            </Button>
-          )}
           <Button variant="outline" onClick={records.reload}>
             {t("optical.care.refreshRecords")}
           </Button>

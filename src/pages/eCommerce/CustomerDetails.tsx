@@ -113,16 +113,17 @@ export default function CustomerDetails({ customerId, embedded = false }: { cust
 
       <Tabs defaultValue="personal" className="space-y-4">
         <TabsList className="h-auto w-full justify-start gap-1 overflow-x-auto rounded-lg border bg-muted/30 p-1.5">
-          <TabsTrigger value="personal" className="shrink-0 px-3 py-2">{t("customers.tabPersonal")}</TabsTrigger>
-          {[ ["communications", "communications.read"], ["reminders", "reminders.read"], ["payments", "payments.read"] ].map(([module, permission]) => user?.permissions.includes(permission) && <TabsTrigger key={module} value={module} className="shrink-0 px-3 py-2">{t("ops." + module)}</TabsTrigger>)}
-          {user?.permissions.includes("agenda.read") && <TabsTrigger value="agenda" className="shrink-0 px-3 py-2">{t("nav.agenda")}</TabsTrigger>}
-          <TabsTrigger value="history" className="shrink-0 px-3 py-2">{t("customers.tabHistory")}</TabsTrigger>
-          {user?.permissions.includes("orders.write") && <TabsTrigger value="cart" className="shrink-0 px-3 py-2">Cart</TabsTrigger>}
-          {user?.permissions.includes("orders.read") && <TabsTrigger value="sales" className="shrink-0 px-3 py-2">{t("customers.tabSales")}</TabsTrigger>}
-          {user?.permissions.includes("files.read") && <TabsTrigger value="documents" className="shrink-0 px-3 py-2">{t("nav.documents")}</TabsTrigger>}
-          {user?.permissions.includes("optical.read") && <TabsTrigger value="optical" className="shrink-0 px-3 py-2">{t("customers.tabOptical")}</TabsTrigger>}
-          <TabsTrigger value="family" className="shrink-0 px-3 py-2">{t("customers.tabFamily")}</TabsTrigger>
-          <TabsTrigger value="privacy" className="shrink-0 px-3 py-2">{t("customers.tabPrivacy")}</TabsTrigger>
+          <TabsTrigger value="personal" className="shrink-0 border border-transparent px-3 py-2 font-semibold transition-colors hover:bg-accent data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md">{t("customers.tabPersonal")}</TabsTrigger>
+          {user?.permissions.includes("optical.read") && <TabsTrigger value="optical" className="shrink-0 border border-transparent px-3 py-2 font-semibold transition-colors hover:bg-accent data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md">{t("customers.tabOptical")}</TabsTrigger>}
+          {user?.permissions.includes("orders.write") && <TabsTrigger value="cart" className="shrink-0 border border-transparent px-3 py-2 font-semibold transition-colors hover:bg-accent data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md">{t("customers.tabCart")}</TabsTrigger>}
+          {user?.permissions.includes("agenda.read") && <TabsTrigger value="agenda" className="shrink-0 border border-transparent px-3 py-2 font-semibold transition-colors hover:bg-accent data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md">{t("nav.agenda")}</TabsTrigger>}
+          {user?.permissions.includes("payments.read") && <TabsTrigger value="payments" className="shrink-0 border border-transparent px-3 py-2 font-semibold transition-colors hover:bg-accent data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md">{t("customers.tabPayments")}</TabsTrigger>}
+          {user?.permissions.includes("communications.read") && <TabsTrigger value="communications" className="shrink-0 border border-transparent px-3 py-2 font-semibold transition-colors hover:bg-accent data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md">{t("customers.tabCommunications")}</TabsTrigger>}
+          {user?.permissions.includes("orders.read") && <TabsTrigger value="sales" className="shrink-0 border border-transparent px-3 py-2 font-semibold transition-colors hover:bg-accent data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md">{t("customers.tabSales")}</TabsTrigger>}
+          {user?.permissions.includes("reminders.read") && <TabsTrigger value="reminders" className="shrink-0 border border-transparent px-3 py-2 font-semibold transition-colors hover:bg-accent data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md">{t("customers.tabReminders")}</TabsTrigger>}
+          {user?.permissions.includes("files.read") && <TabsTrigger value="documents" className="shrink-0 border border-transparent px-3 py-2 font-semibold transition-colors hover:bg-accent data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md">{t("nav.documents")}</TabsTrigger>}
+          <TabsTrigger value="family-privacy" className="shrink-0 border border-transparent px-3 py-2 font-semibold transition-colors hover:bg-accent data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md">{t("customers.tabFamilyPrivacy")}</TabsTrigger>
+          <TabsTrigger value="history" className="shrink-0 border border-transparent px-3 py-2 font-semibold transition-colors hover:bg-accent data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md">{t("customers.tabHistory")}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="personal" className="mt-0">
@@ -149,8 +150,7 @@ export default function CustomerDetails({ customerId, embedded = false }: { cust
         <TabsContent value="sales" className="mt-0"><CustomerSales customerId={c.id} /></TabsContent>
         <TabsContent value="documents" className="mt-0"><DocumentsPanel customerId={c.id} onChange={history.reload} /></TabsContent>
         <TabsContent value="optical" className="mt-0"><OpticalCare customer={c} onChange={history.reload} /></TabsContent>
-        <TabsContent value="family" className="mt-0"><CustomerFamilyPanel customerId={c.id} canWrite={!!user?.permissions.includes("customers.edit")} /></TabsContent>
-        <TabsContent value="privacy" className="mt-0"><CustomerPrivacyPanel customerId={c.id} canWrite={!!user?.permissions.includes("customers.edit")} canManageCommunications={!!user?.permissions.includes("communications.manage")} /></TabsContent>
+        <TabsContent value="family-privacy" className="mt-0 space-y-4"><CustomerFamilyPanel customerId={c.id} canWrite={!!user?.permissions.includes("customers.edit")} /><CustomerPrivacyPanel customerId={c.id} canWrite={!!user?.permissions.includes("customers.edit")} canManageCommunications={!!user?.permissions.includes("communications.manage")} /></TabsContent>
         <TabsContent value="agenda" className="mt-0"><Card><CardContent className="pt-6"><ShadcnFullCalendar customerId={c.id} /></CardContent></Card></TabsContent>
         <TabsContent value="history" className="mt-0">
           <Card>

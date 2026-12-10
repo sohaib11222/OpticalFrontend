@@ -32,9 +32,8 @@ import {
   Workflow,
   AlarmClock,
   FlaskConical,
-  ShieldCheck,
 } from "lucide-react";
-import { Link, NavLink, useLocation } from "react-router-dom";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 
 type NavItem = {
   to: string;
@@ -59,8 +58,11 @@ export function HorizontalNav() {
   const { user } = useSession();
   const { t } = useTranslation();
   const { pathname } = useLocation();
+  const navigate = useNavigate();
   const active = canAccessVerifiedAccount(user) && user?.shop?.status === "active";
   const can = (permission: string) => !!active && Boolean(user?.permissions.includes(permission));
+  const canOpenAdministration = can("accounting.read") || can("fiscal.read") || can("compliance.read");
+  const canOpenMarketing = can("communications.read");
 
   const sections: NavSection[] = [
     { label: "nav.home", to: "/dashboard", Icon: LayoutDashboard, show: can("reports.read") || can("operations.read") },
@@ -78,10 +80,10 @@ export function HorizontalNav() {
       label: "nav.sales",
       items: [
         { to: "/orders", label: "nav.orders", Icon: ShoppingBag, show: can("orders.read") },
-        { to: "/laboratory", label: "nav.laboratory", Icon: FlaskConical, show: can("laboratory.read") },
         { to: "/payments", label: "ops.payments", Icon: WalletCards, show: can("payments.read") },
       ],
     },
+    { label: "nav.laboratory", to: "/laboratory", Icon: FlaskConical, show: can("laboratory.read") },
     {
       label: "nav.inventory",
       items: [
@@ -94,22 +96,21 @@ export function HorizontalNav() {
     { label: "nav.calendar", to: "/agenda", Icon: CalendarDays, show: can("agenda.read") },
     {
       label: "nav.administration",
+      to: canOpenAdministration ? "/administration" : "/employees",
+      Icon: WalletCards,
+      show: canOpenAdministration || can("employees.read"),
       items: [
         { to: "/employees", label: "ops.employees", Icon: UserCog, show: can("employees.read") },
-        { to: "/administration", label: "Administration", Icon: WalletCards, show: can("accounting.read") || can("fiscal.read") || can("compliance.read") },
-        { to: "/shop/settings", label: "nav.shopSettings", Icon: Settings, show: can("shop.view") },
-        { to: "/account/security", label: "nav.accountSecurity", Icon: ShieldCheck, show: true },
       ],
     },
-    {
-      label: "nav.reports",
-      items: [
-        { to: "/reports/sales", label: "nav.salesReport", Icon: BarChart3, show: can("reports.read") },
-        { to: "/reports/analytics", label: "Statistics", Icon: BarChart3, show: can("reports.advanced") },
-      ],
-    },
+    { label: "nav.shopSettings", to: "/shop/settings", Icon: Settings, show: can("shop.view") },
+    { label: "nav.reports", to: "/reports/sales", Icon: BarChart3, show: can("reports.read") },
+    { label: "nav.statistics", to: "/reports/analytics", Icon: BarChart3, show: can("reports.advanced") },
     {
       label: "nav.marketing",
+      to: canOpenMarketing ? "/communications" : can("reminders.read") ? "/reminders" : "/followups",
+      Icon: MessagesSquare,
+      show: canOpenMarketing || can("reminders.read") || can("followups.read"),
       items: [
         { to: "/communications", label: "ops.communications", Icon: MessagesSquare, show: can("communications.read") },
         { to: "/reminders", label: "ops.reminders", Icon: AlarmClock, show: can("reminders.read") },
@@ -129,7 +130,7 @@ export function HorizontalNav() {
 
   const visible = sections
     .map((section) => ({ ...section, items: section.items?.filter((item) => item.show) }))
-    .filter((section) => section.show || section.items?.length);
+    .filter((section) => section.to ? section.show : section.show || section.items?.length);
 
   return (
     <nav aria-label={t("app.name")} className="border-t bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
@@ -156,7 +157,7 @@ export function HorizontalNav() {
                   {sectionItems.length > 0 && (
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="sm" aria-label={t(section.label)} className={cn("-ml-2 rounded-none border-b-2 border-transparent px-1.5", sectionActive && "border-primary bg-accent/60 text-foreground")}>
+                        <Button variant="ghost" size="sm" aria-label={t(section.label)} onClick={() => navigate(section.to!)} className={cn("-ml-2 rounded-none border-b-2 border-transparent px-1.5", sectionActive && "border-primary bg-accent/60 text-foreground")}>
                           <ChevronDown className="size-3.5" />
                         </Button>
                       </DropdownMenuTrigger>
