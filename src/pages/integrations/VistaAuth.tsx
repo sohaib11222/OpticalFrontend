@@ -17,8 +17,6 @@ export function VistaSignIn({ connect = false }: { connect?: boolean }) {
 
   useEffect(() => {
     let active = true;
-    setChecking(true);
-    setError("");
     void api
       .request<{ data: { enabled: boolean } }>("/auth/vista/config")
       .then((r) => {
@@ -71,7 +69,7 @@ export function VistaSignIn({ connect = false }: { connect?: boolean }) {
       {!checking && !enabled && (
         <div className="text-sm text-muted-foreground" role="status">
           <p>{t("vista.signInUnavailable")}</p>
-          <Button type="button" variant="link" className="px-0" onClick={() => setAttempt((value) => value + 1)}>
+          <Button type="button" variant="link" className="px-0" onClick={() => { setChecking(true); setError(""); setAttempt((value) => value + 1); }}>
             {t("vista.retryAvailability")}
           </Button>
         </div>

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import OpticalRecordPicker from "@/components/optical-record-picker";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { api } from "@/auth/session";
 import { useApiResource } from "@/hooks/use-api-resource";
 import { useTranslation } from "@/i18n";
@@ -86,7 +86,6 @@ export default function OpticalForm({
     handleSubmit,
     setError,
     setValue,
-    watch,
     formState: { errors, isSubmitting },
   } = useForm<Values>({
     defaultValues: {
@@ -101,7 +100,7 @@ export default function OpticalForm({
       data: record?.data || {},
     },
   });
-  const data = watch("data") || {};
+  const data = useWatch({ control, name: "data" }) ?? {};
   const canUsePrescriptionTools = ["optometry", "examination", "prescription"].includes(definition.kind);
   const transposeEye = (eye: "od" | "os") => {
     const result = transposeCylinder(data[`${eye}_sphere`], data[`${eye}_cylinder`], data[`${eye}_axis`]);

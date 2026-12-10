@@ -26,6 +26,8 @@ type Line = {
   quantity: number;
 };
 type CartValues = { intended_uses: string[]; discount_percent: string; notes: string; items: Line[] };
+const EMPTY_LINES: Line[] = [];
+const EMPTY_USES: string[] = [];
 const uses = [
   ["distance", "Distance"], ["near", "Near"], ["intermediate", "Intermediate"],
   ["progressive", "Progressive"], ["occupational", "Occupational"], ["sunwear", "Sunwear"],
@@ -51,7 +53,8 @@ export default function CustomerCart({ customerId, customerName, onCompleted }: 
   const configuredServices = useApiResource<{ data: OpticalService[] }>("/optical-services?active=1");
   const f = useForm<CartValues>({ defaultValues: { intended_uses: [], discount_percent: "0", notes: "", items: [] } });
   const list = useFieldArray({ control: f.control, name: "items" });
-  const watched = useWatch({ control: f.control, name: "items" }) ?? [];
+  const watched = useWatch({ control: f.control, name: "items" }) ?? EMPTY_LINES;
+  const intendedUses = useWatch({ control: f.control, name: "intended_uses" }) ?? EMPTY_USES;
   const discount = useWatch({ control: f.control, name: "discount_percent" }) ?? "0";
   const decimals = watched.find((item) => item.price_minor !== undefined)?.price_minor !== undefined ? 2 : 2;
   const currency = user?.shop?.currency ?? "EUR";
@@ -94,7 +97,7 @@ export default function CustomerCart({ customerId, customerName, onCompleted }: 
       <CardContent className="space-y-5">
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         <section className="space-y-2"><Label>Intended use</Label><div className="flex flex-wrap gap-2">
-          {uses.map(([value, label]) => { const active = (f.watch("intended_uses") ?? []).includes(value); return <Button key={value} type="button" size="sm" variant={active ? "default" : "outline"} onClick={() => { const current = f.getValues("intended_uses") ?? []; f.setValue("intended_uses", active ? current.filter((entry) => entry !== value) : [...current, value], { shouldDirty: true }); }}>{label}</Button>; })}
+          {uses.map(([value, label]) => { const active = intendedUses.includes(value); return <Button key={value} type="button" size="sm" variant={active ? "default" : "outline"} onClick={() => { const current = f.getValues("intended_uses") ?? []; f.setValue("intended_uses", active ? current.filter((entry) => entry !== value) : [...current, value], { shouldDirty: true }); }}>{label}</Button>; })}
         </div></section>
         <ProductFinder slot={catalogSlot} setSlot={setCatalogSlot} selected={watched.filter((line) => line.line_type === "product").map((line) => line.product_id)} onAdd={(product) => list.append({ line_type: "product", slot: catalogSlot, product_id: product.id, name: product.name, sku: product.sku, price_minor: product.price_minor, unit_price: "", service_code: "", quantity: 1 })} />
         <ServiceAdder configured={configuredServices.data?.data ?? []} onAdd={(code, name, unitPrice, category) => list.append({ line_type: "service", slot: category === "laboratory" ? "laboratory" : "additional", name, service_code: code, unit_price: unitPrice, quantity: 1 })} />

@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { api } from "@/auth/session";
@@ -165,13 +165,13 @@ export default function CustomerForm({
     setError,
     setValue,
     reset,
-    watch,
+    control,
     formState: { errors, isSubmitting },
   } = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: defaults,
   });
-  const formValues = watch();
+  const formValues = useWatch({ control }) ?? defaults;
   const labelFor = (key: keyof Values) => labels[key];
   const inputType = (key: keyof Values) =>
     key === "date_of_birth"

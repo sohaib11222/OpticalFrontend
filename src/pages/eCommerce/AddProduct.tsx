@@ -63,10 +63,7 @@ function ProductEditor({ product }: { product?: Product }) {
     "/suppliers?active=1&page=1",
   );
   useEffect(() => {
-    if (product) {
-      setCheckingCategories(false);
-      return;
-    }
+    if (product) return;
     let current = true;
     void api
       .request<Page<Category>>("/product-categories?status=active&page=1")
