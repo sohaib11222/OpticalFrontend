@@ -21,6 +21,7 @@ import agenda from "./locales/agenda";
 import documents from "./locales/documents";
 import imports_ from "./locales/imports";
 import vista from "./locales/vista";
+import workflows from "./locales/workflows";
 
 import {
   DEFAULT_LANGUAGE,
@@ -44,6 +45,7 @@ const MODULES: LocaleModule[] = [
   documents,
   imports_,
   vista,
+  workflows,
 ];
 
 const DICTIONARIES: Record<Language, Record<string, string>> = MODULES.reduce(
