@@ -7,7 +7,7 @@ import interactionPlugin from "@fullcalendar/interaction";
 import itLocale from "@fullcalendar/core/locales/it";
 import enGbLocale from "@fullcalendar/core/locales/en-gb";
 import { useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { api, useSession } from "@/auth/session";
 import { useApiResource } from "@/hooks/use-api-resource";
@@ -114,7 +114,7 @@ export default function ShadcnFullCalendar({
   };
   return (
     <>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-4 rounded-lg border bg-muted/20 p-3 sm:p-4">
         <div className="flex items-center gap-2">
           <Button
             variant="outline"
@@ -139,8 +139,11 @@ export default function ShadcnFullCalendar({
             {t("agenda.calendar.today")}
           </Button>
         </div>
-        <div>
-          <h2 className="text-lg font-semibold">{title}</h2>
+        <div className="min-w-44 flex-1 text-center sm:text-left">
+          <div className="flex items-center justify-center gap-2 sm:justify-start">
+            <CalendarDays className="size-4 text-primary" />
+            <h2 className="text-lg font-semibold">{title}</h2>
+          </div>
           <p className="text-sm text-muted-foreground">
             {t("agenda.calendar.zoneHint", { zone })}
           </p>
@@ -169,7 +172,7 @@ export default function ShadcnFullCalendar({
         </div>
       </div>
       {!customerId && (
-        <div className="mb-4 max-w-lg">
+        <div className="mb-4 max-w-xl rounded-lg border bg-background p-3">
           <CustomerPicker
             id="calendar-customer-filter"
             value={customerFilter}
@@ -177,7 +180,7 @@ export default function ShadcnFullCalendar({
           />
         </div>
       )}
-      <div className="mb-4 flex flex-wrap gap-4 items-center">
+      <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border bg-background p-3">
         <select
           aria-label={t("agenda.filter.statusAria")}
           className="h-9 rounded-md border bg-background px-3"
@@ -199,10 +202,10 @@ export default function ShadcnFullCalendar({
           {t("agenda.calendar.refresh")}
         </Button>
         {records.loading && (
-          <span role="status">{t("agenda.calendar.loading")}</span>
+          <span role="status" className="text-sm text-muted-foreground">{t("agenda.calendar.loading")}</span>
         )}
         {Object.entries(colors).map(([name, color]) => (
-          <span key={name} className="text-sm">
+          <span key={name} className="rounded-full border bg-muted/30 px-2 py-1 text-xs font-medium">
             <span style={{ color }}>●</span> {t("status." + name)}
           </span>
         ))}
@@ -212,8 +215,9 @@ export default function ShadcnFullCalendar({
           {translateError(records.error || error)}
         </p>
       )}
-      <FullCalendar
-        ref={calendarRef}
+      <div className="overflow-x-auto rounded-lg border bg-background p-2 sm:p-3">
+        <FullCalendar
+          ref={calendarRef}
         locale={calendarLocale}
         plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin]}
         initialView="dayGridMonth"
@@ -247,10 +251,11 @@ export default function ShadcnFullCalendar({
         dateClick={(info) => {
           if (canWrite) setEditor({ date: info.dateStr });
         }}
-        eventClick={(info) => {
-          if (!busy) void open(Number(info.event.id));
-        }}
-      />
+          eventClick={(info) => {
+            if (!busy) void open(Number(info.event.id));
+          }}
+        />
+      </div>
       {editor && (
         <EventDialog
           key={editor.event?.id || "new"}

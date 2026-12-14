@@ -44,12 +44,12 @@ export default function OrderList({ customerId }: { customerId?: number }) {
       <SourceLinks kind="orders" />
       <div className="flex justify-between flex-wrap gap-4">
         <div>
-          <OperationsWorkspace module="output-orders" />
           <h1 className="text-2xl font-semibold">{t("nav.orders")}</h1>
           <p className="text-muted-foreground">{t("orders.flow")}</p>
         </div>
-        {user?.permissions.includes("orders.write") && user.permissions.includes("orders.create") && (
-          <Button asChild>
+        <div className="flex flex-wrap gap-2">
+          <OperationsWorkspace module="output-orders" compact />
+          {user?.permissions.includes("orders.write") && user.permissions.includes("orders.create") && <Button asChild>
             <Link
               to={
                 "/orders/new" + (customerId ? "?customer_id=" + customerId : "")
@@ -58,8 +58,8 @@ export default function OrderList({ customerId }: { customerId?: number }) {
               <Plus className="h-4 w-4" />
               {t("orders.newOrder")}
             </Link>
-          </Button>
-        )}
+          </Button>}
+        </div>
       </div>
       <Card>
         <CardHeader>

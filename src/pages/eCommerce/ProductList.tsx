@@ -161,11 +161,6 @@ export default function ProductList({ grid = false }: { grid?: boolean }) {
           <Button asChild variant="outline">
             <Link to="/product-categories">{t("nav.categories")}</Link>
           </Button>
-          {user?.permissions.includes("stock.read") && (
-            <Button asChild variant="outline">
-              <Link to="/inventory">{t("nav.inventory")}</Link>
-            </Button>
-          )}
           {user?.permissions.includes("products.write") && user.permissions.includes("products.create") && (
             <Button disabled={checkingCategories} onClick={() => void beginProduct()}>
                 <Plus className="h-4 w-4" />

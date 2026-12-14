@@ -97,7 +97,6 @@ export function HorizontalNav() {
       show: can("products.read") || can("stock.read"),
       items: [
         { to: "/products", label: "nav.products", Icon: Box, show: can("products.read") },
-        { to: "/inventory", label: "nav.inventory", Icon: PackageSearch, show: can("stock.read") },
         { to: "/inventory/operations", label: "Inventory operations", Icon: Truck, show: can("stock.read") || can("procurement.read") || can("suppliers.read") },
       ],
     },

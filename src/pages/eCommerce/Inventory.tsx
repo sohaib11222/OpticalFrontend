@@ -39,15 +39,12 @@ export default function Inventory() {
       <SourceLinks kind="products" />
       <div className="flex justify-between gap-4">
         <div>
-          <OperationsWorkspace module="output-stock" />
           <h1 className="text-2xl font-semibold">{t("nav.inventory")}</h1>
           <p className="text-muted-foreground">
             {t("products.availableEquals")}
           </p>
         </div>
-        <Button asChild variant="outline">
-          <Link to="/products">{t("nav.products")}</Link>
-        </Button>
+        <OperationsWorkspace module="output-stock" compact />
       </div>
       <Card>
         <CardHeader>

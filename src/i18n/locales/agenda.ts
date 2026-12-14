@@ -15,6 +15,9 @@ const en: Record<string, string> = {
   "agenda.calendar.new": "New appointment",
   "agenda.calendar.refresh": "Refresh calendar",
   "agenda.calendar.loading": "Loading appointments…",
+  "agenda.calendar.pageHint": "Plan appointments, filter the diary and open a customer visit in one place.",
+  "agenda.calendar.workspaceTitle": "Appointment diary",
+  "agenda.calendar.workspaceDescription": "Choose a view, filter the schedule and select a time or appointment to work with it.",
 
   "agenda.filter.statusAria": "Filter appointments",
   "agenda.filter.allOutcomes": "All outcomes",
@@ -74,6 +77,9 @@ const it: Record<string, string> = {
   "agenda.calendar.new": "Nuovo appuntamento",
   "agenda.calendar.refresh": "Aggiorna il calendario",
   "agenda.calendar.loading": "Caricamento appuntamenti…",
+  "agenda.calendar.pageHint": "Pianifica gli appuntamenti, filtra il diario e apri una visita cliente in un unico punto.",
+  "agenda.calendar.workspaceTitle": "Agenda appuntamenti",
+  "agenda.calendar.workspaceDescription": "Scegli una vista, filtra l'agenda e seleziona un orario o un appuntamento per lavorarci.",
 
   "agenda.filter.statusAria": "Filtra gli appuntamenti",
   "agenda.filter.allOutcomes": "Tutti gli esiti",

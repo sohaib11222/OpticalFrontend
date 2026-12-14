@@ -5,8 +5,10 @@ export default function FileManager() {
   const { t } = useTranslation();
   return (
     <div className="space-y-6">
-      <OperationsWorkspace module="output-files" />
-          <h1 className="text-2xl font-semibold">{t("nav.documents")}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-semibold">{t("nav.documents")}</h1>
+        <OperationsWorkspace module="output-files" compact />
+      </div>
       <DocumentsPanel />
     </div>
   );
