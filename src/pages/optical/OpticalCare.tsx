@@ -35,13 +35,19 @@ import OpticalForm from "./OpticalForm";
 export default function OpticalCare({
   customer,
   onChange,
+  hiddenKinds = [],
+  initialKind,
 }: {
   customer: Customer;
   onChange: () => void;
+  /** Keep clinical quick-entry actions in the customer tabs without duplicating records. */
+  hiddenKinds?: string[];
+  /** A customer-tab shortcut can focus an existing Optical Care record type. */
+  initialKind?: string;
 }) {
   const { user } = useSession();
   const { t, translateError, formatDate } = useTranslation();
-  const [kind, setKind] = useState("");
+  const [kind, setKind] = useState(initialKind ?? "");
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState("");
   const [editor, setEditor] = useState<OpticalRecord | "new" | null>(null);
@@ -136,7 +142,7 @@ export default function OpticalCare({
       <CardContent className="space-y-4">
         <OperationsWorkspace module="output-optical" customerId={customer.id} compact />
         <div className="flex flex-wrap gap-3">
-          {canWrite && ["optometry", "examination", "prescription", "contact_lens", "glasses"].map((recordKind) => {
+          {canWrite && ["optometry", "examination", "prescription", "contact_lens", "glasses"].filter((recordKind) => !hiddenKinds.includes(recordKind)).map((recordKind) => {
             const recordDefinition = definitions.data?.data.find((entry) => entry.kind === recordKind);
             if (!recordDefinition) return null;
             return <Button key={recordKind} variant={recordKind === kind ? "default" : "outline"} onClick={() => { setKind(recordKind); setPage(1); setEditor("new"); }}>
@@ -427,5 +433,37 @@ export default function OpticalCare({
         </Dialog>
       </CardContent>
     </Card>
+  );
+}
+
+/**
+ * Opens the existing versioned optical form from the prototype-aligned
+ * customer shortcuts. It deliberately reuses the same dictionary, Sheet,
+ * validation and save workflow as Optical Care.
+ */
+export function OpticalQuickRecord({
+  customer,
+  kind,
+  onClose,
+  onSaved,
+}: {
+  customer: Customer;
+  kind: OpticalDefinition["kind"];
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const definitions = useApiResource<{ data: OpticalDefinition[] }>("/optical/dictionary");
+  const definition = definitions.data?.data.find((entry) => entry.kind === kind);
+
+  if (!definition) return null;
+
+  return (
+    <OpticalForm
+      key={kind}
+      customerId={customer.id}
+      definition={definition}
+      onClose={onClose}
+      onSaved={() => onSaved()}
+    />
   );
 }

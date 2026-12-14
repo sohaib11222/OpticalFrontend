@@ -85,9 +85,8 @@ export default function CustomerCart({ customerId, customerName, onCompleted }: 
 
   return <form className="space-y-5" onSubmit={f.handleSubmit(saveQuotation)}>
     <Card>
-      <CardHeader className="gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <CardHeader>
         <div><CardTitle>{t("cart.title")}</CardTitle><p className="text-sm text-muted-foreground">{t("cart.subtitle", { customer: customerName })}</p></div>
-        <Button type="submit" disabled={f.formState.isSubmitting}>{f.formState.isSubmitting ? t("common.saving") : t("cart.saveQuotation")}</Button>
       </CardHeader>
       <CardContent className="space-y-5">
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
@@ -101,6 +100,7 @@ export default function CustomerCart({ customerId, customerName, onCompleted }: 
           <div><Label htmlFor="cart-notes">{t("cart.notes")}</Label><Textarea id="cart-notes" className="mt-1" rows={3} maxLength={5000} {...f.register("notes")} /></div>
           <div className="space-y-2"><Label htmlFor="cart-discount">{t("cart.discount")}</Label><Input id="cart-discount" type="number" min="0" max="100" step="0.01" {...f.register("discount_percent")} /><p className="text-sm">{t("cart.subtotal")}: <b>{amount(subtotal, currency, decimals)}</b></p><p className="text-sm">{t("cart.discount")}: <b>−{amount(discountMinor, currency, decimals)}</b></p><p className="text-base font-semibold">{t("cart.total")}: {amount(subtotal - discountMinor, currency, decimals)}</p></div>
         </div>
+        <div className="flex justify-end"><Button type="submit" disabled={f.formState.isSubmitting}>{f.formState.isSubmitting ? t("common.saving") : t("cart.saveQuotation")}</Button></div>
       </CardContent>
     </Card>
   </form>;
@@ -109,9 +109,12 @@ export default function CustomerCart({ customerId, customerName, onCompleted }: 
 function ProductFinder({ slot, setSlot, selected, onAdd }: { slot: Slot; setSlot: (slot: Slot) => void; selected: Array<number | undefined>; onAdd: (product: Product) => void }) {
   const t = useT();
   const [search, setSearch] = useState("");
+  const [open, setOpen] = useState(false);
   const products = useApiResource<Page<Product>>("/products?" + new URLSearchParams({ search, status: "active", per_page: "10" }));
-  return <section className="rounded-lg border p-4 space-y-3"><div className="flex flex-wrap gap-3 items-end"><div className="min-w-48 flex-1"><Label htmlFor="cart-product-search">{t("cart.searchInventory")}</Label><Input id="cart-product-search" className="mt-1" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t("cart.searchPlaceholder")} /></div><div className="w-52"><Label htmlFor="cart-slot">{t("cart.addTo")}</Label><select id="cart-slot" className="mt-1 h-9 w-full rounded-md border bg-background px-3 text-sm" value={slot} onChange={(event) => setSlot(event.target.value as Slot)}>{slots.map((value) => <option key={value} value={value}>{slotLabel(t, value)}</option>)}</select></div></div>
-    <div className="max-h-56 overflow-y-auto divide-y">{products.loading && <p className="py-2 text-sm text-muted-foreground">{t("cart.searching")}</p>}{products.data?.data.map((product) => <div key={product.id} className="flex items-center justify-between gap-3 py-2"><div className="min-w-0"><p className="font-medium truncate">{product.name} <span className="text-muted-foreground">· {product.sku}</span></p><p className="text-sm text-muted-foreground">{amount(product.price_minor, product.currency, product.price_decimals)} · {t("cart.available", { count: product.balance.available })}</p></div><Button type="button" size="sm" variant="outline" disabled={selected.includes(product.id) && !["lens_od", "lens_os"].includes(slot)} onClick={() => onAdd(product)}>{t("cart.add")}</Button></div>)}</div>
+  return <section className="space-y-3 rounded-lg border p-4"><div className="space-y-2"><Label>{t("cart.addTo")}</Label><div className="flex flex-wrap gap-2">{slots.map((value) => <Button key={value} type="button" size="sm" variant={open && slot === value ? "default" : "outline"} aria-pressed={open && slot === value} onClick={() => { setSlot(value); setOpen(true); }}>{slotLabel(t, value)}</Button>)}</div></div>
+    {open && <div className="space-y-3 rounded-md border bg-muted/10 p-3"><div className="flex flex-wrap items-end gap-3"><div className="min-w-56 flex-1"><Label htmlFor="cart-product-search">{t("cart.searchInventory")}</Label><Input id="cart-product-search" className="mt-1" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t("cart.searchPlaceholder")} /></div><Button type="button" size="sm" variant="outline" onClick={() => setOpen(false)}>{t("common.close")}</Button></div>
+      <div className="max-h-72 overflow-auto rounded-md border"><Table><TableHeader><TableRow><TableHead>{t("cart.skuProduct")}</TableHead><TableHead>{t("cart.brandSupplier")}</TableHead><TableHead>{t("cart.onHand")}</TableHead><TableHead>{t("cart.reserved")}</TableHead><TableHead>{t("cart.availableLabel")}</TableHead><TableHead>{t("cart.unitPrice")}</TableHead><TableHead /></TableRow></TableHeader><TableBody>{products.loading && <TableRow><TableCell colSpan={7} className="text-muted-foreground">{t("cart.searching")}</TableCell></TableRow>}{products.data?.data.map((product) => <TableRow key={product.id}><TableCell className="min-w-48"><p className="font-medium">{product.name}</p><p className="text-xs text-muted-foreground">{product.sku}</p></TableCell><TableCell>{[product.brand, product.supplier?.name].filter(Boolean).join(" · ") || "—"}</TableCell><TableCell>{product.balance.on_hand}</TableCell><TableCell>{product.balance.reserved}</TableCell><TableCell>{product.balance.available}</TableCell><TableCell className="whitespace-nowrap">{amount(product.price_minor, product.currency, product.price_decimals)}</TableCell><TableCell><Button type="button" size="sm" variant="outline" disabled={selected.includes(product.id) && !["lens_od", "lens_os"].includes(slot)} onClick={() => onAdd(product)}>{t("cart.add")}</Button></TableCell></TableRow>)}</TableBody></Table></div>
+    </div>}
   </section>;
 }
 

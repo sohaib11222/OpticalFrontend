@@ -178,6 +178,66 @@ export default function OpticalForm({
           });
     }
   });
+  const eyeForField = (name: string): "od" | "os" | null => {
+    if (name.startsWith("od_") || name.includes("_od_") || name.endsWith("_od")) return "od";
+    if (name.startsWith("os_") || name.includes("_os_") || name.endsWith("_os")) return "os";
+    return null;
+  };
+  const fields = Object.entries(definition.fields);
+  const usesEyePanels = ["optometry", "examination", "contact_lens"].includes(definition.kind);
+  const odFields = fields.filter(([name]) => eyeForField(name) === "od");
+  const osFields = fields.filter(([name]) => eyeForField(name) === "os");
+  const sharedFields = fields.filter(([name]) => !eyeForField(name));
+  const renderFields = (entries: Array<[string, OpticalField]>, columns = "sm:grid-cols-2", includeGoniometers = true) => (
+    <div className={"grid gap-3 " + columns}>
+      {entries.map(([name, field]) => {
+        const path = ("data." + name) as `data.${string}`;
+        const props = register(path, {
+          setValueAs: (value) =>
+            value === "" || value == null
+              ? null
+              : field.type === "number"
+                ? Number(value)
+                : value,
+        });
+        const label = fieldLabel(name, field) + (field.unit ? " (" + unitLabel(field.unit) + ")" : "");
+        const error = errors.data?.[name]?.message;
+        const showGoniometer = includeGoniometers && definition.kind === "optometry" && field.type === "number" && name.endsWith("_axis");
+        return (
+          <div key={name} className={field.type === "textarea" ? columns.includes("grid-cols-3") ? "sm:col-span-3" : "sm:col-span-2" : ""}>
+            <Label htmlFor={"optical-" + name}>{label}</Label>
+            {field.type === "select" ? (
+              <select id={"optical-" + name} className={selectStyle} {...props}>
+                <option value="">{t("optical.notRecorded")}</option>
+                {field.options?.map((value) => <option key={value} value={value}>{optionLabel(value)}</option>)}
+              </select>
+            ) : field.type === "textarea" ? (
+              <Textarea id={"optical-" + name} maxLength={field.maxLength} placeholder={t("optical.form.placeholderTextarea")} {...props} />
+            ) : (
+              <Input
+                id={"optical-" + name}
+                type={field.type}
+                min={field.min}
+                max={field.max}
+                step={field.step}
+                maxLength={field.maxLength}
+                placeholder={field.type === "number" ? t("optical.form.placeholderNumber") : field.type === "date" ? t("optical.form.placeholderDate") : t("optical.form.placeholderText")}
+                {...props}
+              />
+            )}
+            {showGoniometer && <OpticalAxisGoniometer id={`optical-${name}-goniometer`} value={data[name]} disabled={isSubmitting} onChange={(axis) => setValue(path, axis, { shouldDirty: true })} />}
+            {error && <p role="alert" className="text-sm text-destructive">{translateError(String(error))}</p>}
+          </div>
+        );
+      })}
+    </div>
+  );
+  const renderEyeGoniometer = (eye: "od" | "os") => {
+    const name = `${eye}_axis`;
+    if (definition.kind !== "optometry" || !definition.fields[name]) return null;
+    const path = (`data.${name}`) as `data.${string}`;
+    return <div className="mb-4 flex justify-center"><OpticalAxisGoniometer id={`optical-${name}-goniometer`} value={data[name]} disabled={isSubmitting} onChange={(axis) => setValue(path, axis, { shouldDirty: true })} /></div>;
+  };
   return (
     <Sheet
       open
@@ -317,6 +377,28 @@ export default function OpticalForm({
                 </div>
               </div>
             )}
+            {usesEyePanels ? (
+              <section className="space-y-4" aria-label={t("optical.form.clinicalMeasurements")}>
+                <div className="grid gap-4 xl:grid-cols-2">
+                  <section className="rounded-lg border bg-card p-4">
+                    <h3 className="mb-4 font-semibold">{t("optical.form.rightEye")}</h3>
+                    {renderEyeGoniometer("od")}
+                    {renderFields(odFields, "sm:grid-cols-3", false)}
+                  </section>
+                  <section className="rounded-lg border bg-card p-4">
+                    <h3 className="mb-4 font-semibold">{t("optical.form.leftEye")}</h3>
+                    {renderEyeGoniometer("os")}
+                    {renderFields(osFields, "sm:grid-cols-3", false)}
+                  </section>
+                </div>
+                {!!sharedFields.length && (
+                  <section className="rounded-lg border bg-muted/20 p-4">
+                    <h3 className="mb-4 font-semibold">{t("optical.form.sharedMeasurements")}</h3>
+                    {renderFields(sharedFields, "sm:grid-cols-2")}
+                  </section>
+                )}
+              </section>
+            ) : renderFields(fields)}
             {canUsePrescriptionTools && (
               <section className="space-y-3 rounded-lg border bg-muted/20 p-4" aria-label={t("optical.tools.title")}>
                 <div><h3 className="font-medium">{t("optical.tools.title")}</h3><p className="text-sm text-muted-foreground">{t("optical.tools.description")}</p></div>
@@ -335,82 +417,6 @@ export default function OpticalForm({
                 <Button type="button" variant="outline" size="sm" onClick={calculateVertexConversion}>{t("optical.tools.convertVertex")}</Button>
               </section>
             )}
-            <div className="grid sm:grid-cols-2 gap-4">
-              {Object.entries(definition.fields).map(([name, field]) => {
-                const path = ("data." + name) as `data.${string}`;
-                const props = register(path, {
-                  setValueAs: (v) =>
-                    v === "" || v == null
-                      ? null
-                      : field.type === "number"
-                        ? Number(v)
-                        : v,
-                });
-                const label =
-                  fieldLabel(name, field) +
-                  (field.unit ? " (" + unitLabel(field.unit) + ")" : "");
-                const error = errors.data?.[name]?.message;
-                return (
-                  <div
-                    key={name}
-                    className={field.type === "textarea" ? "sm:col-span-2" : ""}
-                  >
-                    <Label htmlFor={"optical-" + name}>{label}</Label>
-                    {field.type === "select" ? (
-                      <select
-                        id={"optical-" + name}
-                        className={selectStyle}
-                        {...props}
-                      >
-                        <option value="">{t("optical.notRecorded")}</option>
-                        {field.options?.map((value) => (
-                          <option key={value} value={value}>
-                            {optionLabel(value)}
-                          </option>
-                        ))}
-                      </select>
-                    ) : field.type === "textarea" ? (
-                      <Textarea
-                        id={"optical-" + name}
-                        maxLength={field.maxLength}
-                        placeholder={t("optical.form.placeholderTextarea")}
-                        {...props}
-                      />
-                    ) : (
-                      <Input
-                        id={"optical-" + name}
-                        type={field.type}
-                        min={field.min}
-                        max={field.max}
-                        step={field.step}
-                        maxLength={field.maxLength}
-                        placeholder={
-                          field.type === "number"
-                            ? t("optical.form.placeholderNumber")
-                            : field.type === "date"
-                              ? t("optical.form.placeholderDate")
-                              : t("optical.form.placeholderText")
-                        }
-                        {...props}
-                      />
-                    )}{" "}
-                    {field.type === "number" && name.endsWith("_axis") && (
-                      <OpticalAxisGoniometer
-                        id={`optical-${name}-goniometer`}
-                        value={data[name]}
-                        disabled={isSubmitting}
-                        onChange={(axis) => setValue(path, axis, { shouldDirty: true })}
-                      />
-                    )}
-                    {error && (
-                      <p role="alert" className="text-sm text-destructive">
-                        {translateError(String(error))}
-                      </p>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
           </fieldset>
           {message && (
             <p role="alert" className="text-destructive">

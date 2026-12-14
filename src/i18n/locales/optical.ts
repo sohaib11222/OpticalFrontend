@@ -143,6 +143,10 @@ const en: Record<string, string> = {
   "optical.form.newRecord": "New {kind}",
   "optical.form.description":
     "Leave unknown measurements blank. Saving a draft does not finalize it.",
+  "optical.form.clinicalMeasurements": "Clinical measurements",
+  "optical.form.rightEye": "Right eye · OD",
+  "optical.form.leftEye": "Left eye · OS",
+  "optical.form.sharedMeasurements": "Shared measurements",
   "optical.form.recordedOn": "Recorded on",
   "optical.form.practitioner": "Practitioner",
   "optical.form.errors.recordedOnRequired": "The recorded date is required.",
@@ -347,6 +351,10 @@ const it: Record<string, string> = {
   "optical.form.newRecord": "Nuovo referto ottico: {kind}",
   "optical.form.description":
     "Lascia vuote le misurazioni non note. Il salvataggio della bozza non la rende definitiva.",
+  "optical.form.clinicalMeasurements": "Misurazioni cliniche",
+  "optical.form.rightEye": "Occhio destro · OD",
+  "optical.form.leftEye": "Occhio sinistro · OS",
+  "optical.form.sharedMeasurements": "Misurazioni condivise",
   "optical.form.recordedOn": "Data",
   "optical.form.practitioner": "Pratica",
   "optical.form.errors.recordedOnRequired": "La data è obbligatoria.",
