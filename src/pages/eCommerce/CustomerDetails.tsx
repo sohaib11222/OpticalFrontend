@@ -41,7 +41,6 @@ export default function CustomerDetails({ customerId, embedded = false }: { cust
   const [historyPage, setHistoryPage] = useState(1);
   const [activeTab, setActiveTab] = useState("personal");
   const [quickKind, setQuickKind] = useState<OpticalDefinition["kind"] | null>(null);
-  const [opticalKind, setOpticalKind] = useState<string | undefined>();
   const record = useApiResource<{ data: Customer }>("/customers/" + id);
   const history = useApiResource<Page<CustomerEvent>>("/customers/" + id + "/history?page=" + historyPage);
   const c = record.data?.data;
@@ -49,6 +48,10 @@ export default function CustomerDetails({ customerId, embedded = false }: { cust
   const canEdit = c?.status === "active" && !!user?.permissions.includes("customers.edit");
   const canReadOptical = !!user?.permissions.includes("optical.read");
   const canWriteOptical = c?.status === "active" && !!user?.permissions.includes("optical.write");
+  // These workspaces remain implemented below. They are intentionally hidden
+  // from the customer tab strip until their final prototype placement is approved.
+  const showDeferredCustomerTabs = false;
+  const customerTabClass = "shrink-0 border border-border bg-background px-3 py-2 font-semibold transition-colors hover:bg-accent data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md";
   const sourceLabel = (value: string) => {
     const key = "customers.source." + value;
     const translated = t(key);
@@ -117,25 +120,24 @@ export default function CustomerDetails({ customerId, embedded = false }: { cust
       </div>
       {record.error && <p role="alert">{record.error}</p>}
 
-      <Tabs value={activeTab} onValueChange={(tab) => { setActiveTab(tab); if (tab === "optical") setOpticalKind(undefined); }} className="space-y-4">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
         <TabsList className="h-auto w-full justify-start gap-1 overflow-x-auto rounded-lg border bg-muted/30 p-1.5">
-          <TabsTrigger value="personal" className="shrink-0 border border-transparent px-3 py-2 font-semibold transition-colors hover:bg-accent data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md">{t("customers.tabPersonal")}</TabsTrigger>
+          <TabsTrigger value="personal" className={customerTabClass}>{t("customers.tabPersonal")}</TabsTrigger>
           {canReadOptical && <>
-            <Button type="button" variant={quickKind === "optometry" ? "default" : "outline"} size="sm" className="shrink-0 font-semibold" disabled={!canWriteOptical} onClick={() => setQuickKind("optometry")}>{t("customers.tabOptometry")}</Button>
-            <Button type="button" variant={quickKind === "contact_lens" ? "default" : "outline"} size="sm" className="shrink-0 font-semibold" disabled={!canWriteOptical} onClick={() => setQuickKind("contact_lens")}>{t("customers.tabContactLenses")}</Button>
-            <Button type="button" variant={quickKind === "examination" ? "default" : "outline"} size="sm" className="shrink-0 font-semibold" disabled={!canWriteOptical} onClick={() => setQuickKind("examination")}>{t("customers.tabVisualAnalysis")}</Button>
-            <TabsTrigger value="optical" className="shrink-0 border border-transparent px-3 py-2 font-semibold transition-colors hover:bg-accent data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md">{t("customers.tabOptical")}</TabsTrigger>
+            <Button type="button" variant={quickKind === "optometry" ? "default" : "outline"} size="sm" className="shrink-0 border-border font-semibold" disabled={!canWriteOptical} onClick={() => setQuickKind("optometry")}>{t("customers.tabOptometry")}</Button>
+            <Button type="button" variant={quickKind === "contact_lens" ? "default" : "outline"} size="sm" className="shrink-0 border-border font-semibold" disabled={!canWriteOptical} onClick={() => setQuickKind("contact_lens")}>{t("customers.tabContactLenses")}</Button>
+            <Button type="button" variant={quickKind === "examination" ? "default" : "outline"} size="sm" className="shrink-0 border-border font-semibold" disabled={!canWriteOptical} onClick={() => setQuickKind("examination")}>{t("customers.tabVisualAnalysis")}</Button>
+            <TabsTrigger value="optical" className={customerTabClass}>{t("customers.tabOptical")}</TabsTrigger>
           </>}
-          {user?.permissions.includes("files.read") && <TabsTrigger value="documents" className="shrink-0 border border-transparent px-3 py-2 font-semibold transition-colors hover:bg-accent data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md">{t("customers.tabImagesReports")}</TabsTrigger>}
-          {canReadOptical && <Button type="button" variant={activeTab === "optical" && opticalKind === "glasses" ? "default" : "outline"} size="sm" className="shrink-0 font-semibold" onClick={() => { setOpticalKind("glasses"); setActiveTab("optical"); }}>{t("customers.tabGlasses")}</Button>}
-          {user?.permissions.includes("orders.write") && <TabsTrigger value="cart" className="shrink-0 border border-transparent px-3 py-2 font-semibold transition-colors hover:bg-accent data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md">{t("customers.tabCart")}</TabsTrigger>}
-          <TabsTrigger value="history" className="shrink-0 border border-transparent px-3 py-2 font-semibold transition-colors hover:bg-accent data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md">{t("customers.tabHistory")}</TabsTrigger>
-          {user?.permissions.includes("agenda.read") && <TabsTrigger value="agenda" className="shrink-0 border border-transparent px-3 py-2 font-semibold transition-colors hover:bg-accent data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md">{t("nav.agenda")}</TabsTrigger>}
-          {user?.permissions.includes("payments.read") && <TabsTrigger value="payments" className="shrink-0 border border-transparent px-3 py-2 font-semibold transition-colors hover:bg-accent data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md">{t("customers.tabPayments")}</TabsTrigger>}
-          {user?.permissions.includes("communications.read") && <TabsTrigger value="communications" className="shrink-0 border border-transparent px-3 py-2 font-semibold transition-colors hover:bg-accent data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md">{t("customers.tabCommunications")}</TabsTrigger>}
-          {user?.permissions.includes("orders.read") && <TabsTrigger value="sales" className="shrink-0 border border-transparent px-3 py-2 font-semibold transition-colors hover:bg-accent data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md">{t("customers.tabSales")}</TabsTrigger>}
-          {user?.permissions.includes("reminders.read") && <TabsTrigger value="reminders" className="shrink-0 border border-transparent px-3 py-2 font-semibold transition-colors hover:bg-accent data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md">{t("customers.tabReminders")}</TabsTrigger>}
-          <TabsTrigger value="family-privacy" className="shrink-0 border border-transparent px-3 py-2 font-semibold transition-colors hover:bg-accent data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md">{t("customers.tabFamilyPrivacy")}</TabsTrigger>
+          {user?.permissions.includes("files.read") && <TabsTrigger value="documents" className={customerTabClass}>{t("customers.tabImagesReports")}</TabsTrigger>}
+          {user?.permissions.includes("orders.write") && <TabsTrigger value="cart" className={customerTabClass}>{t("customers.tabCart")}</TabsTrigger>}
+          <TabsTrigger value="history" className={customerTabClass}>{t("customers.tabHistory")}</TabsTrigger>
+          {user?.permissions.includes("agenda.read") && <TabsTrigger value="agenda" className={customerTabClass}>{t("nav.agenda")}</TabsTrigger>}
+          {user?.permissions.includes("payments.read") && <TabsTrigger value="payments" className={customerTabClass}>{t("customers.tabPayments")}</TabsTrigger>}
+          {user?.permissions.includes("communications.read") && <TabsTrigger value="communications" className={customerTabClass}>{t("customers.tabCommunications")}</TabsTrigger>}
+          {showDeferredCustomerTabs && user?.permissions.includes("orders.read") && <TabsTrigger value="sales" className={customerTabClass}>{t("customers.tabSales")}</TabsTrigger>}
+          {user?.permissions.includes("reminders.read") && <TabsTrigger value="reminders" className={customerTabClass}>{t("customers.tabReminders")}</TabsTrigger>}
+          {showDeferredCustomerTabs && <TabsTrigger value="family-privacy" className={customerTabClass}>{t("customers.tabFamilyPrivacy")}</TabsTrigger>}
         </TabsList>
 
         <TabsContent value="personal" className="mt-0">
@@ -159,10 +161,10 @@ export default function CustomerDetails({ customerId, embedded = false }: { cust
         </TabsContent>
         {["communications", "reminders", "payments"].map((module) => <TabsContent key={module} value={module} className="mt-0"><OperationsWorkspace module={module} customerId={c.id} compact /></TabsContent>)}
         <TabsContent value="cart" className="mt-0"><CustomerCart customerId={c.id} customerName={`${c.first_name} ${c.last_name}`} onCompleted={() => { record.reload(); history.reload(); }} /></TabsContent>
-        <TabsContent value="sales" className="mt-0"><CustomerSales customerId={c.id} /></TabsContent>
+        {showDeferredCustomerTabs && <TabsContent value="sales" className="mt-0"><CustomerSales customerId={c.id} /></TabsContent>}
         <TabsContent value="documents" className="mt-0"><DocumentsPanel customerId={c.id} onChange={history.reload} /></TabsContent>
-        <TabsContent value="optical" className="mt-0"><OpticalCare key={opticalKind ?? "all"} customer={c} onChange={history.reload} hiddenKinds={["optometry", "examination", "contact_lens"]} initialKind={opticalKind} /></TabsContent>
-        <TabsContent value="family-privacy" className="mt-0 space-y-4"><CustomerFamilyPanel customerId={c.id} canWrite={!!user?.permissions.includes("customers.edit")} /><CustomerPrivacyPanel customerId={c.id} canWrite={!!user?.permissions.includes("customers.edit")} canManageCommunications={!!user?.permissions.includes("communications.manage")} /></TabsContent>
+        <TabsContent value="optical" className="mt-0"><OpticalCare customer={c} onChange={history.reload} hiddenKinds={["optometry", "examination", "contact_lens"]} /></TabsContent>
+        {showDeferredCustomerTabs && <TabsContent value="family-privacy" className="mt-0 space-y-4"><CustomerFamilyPanel customerId={c.id} canWrite={!!user?.permissions.includes("customers.edit")} /><CustomerPrivacyPanel customerId={c.id} canWrite={!!user?.permissions.includes("customers.edit")} canManageCommunications={!!user?.permissions.includes("communications.manage")} /></TabsContent>}
         <TabsContent value="agenda" className="mt-0"><Card><CardContent className="pt-6"><ShadcnFullCalendar customerId={c.id} /></CardContent></Card></TabsContent>
         <TabsContent value="history" className="mt-0">
           <Card>

@@ -1,9 +1,8 @@
-import OperationsWorkspace from "@/pages/operations/OperationsWorkspace";
 import type { VistaStatus } from "../../../../contracts/vista";
 import SourceLinks from "@/pages/integrations/SourceLinks";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Plus, Search, Grid2X2, List } from "lucide-react";
+import { Download, Minus, Plus, Search, Grid2X2, List } from "lucide-react";
 import { api, useSession } from "@/auth/session";
 import { toast } from "sonner";
 import { useTranslation } from "@/i18n";
@@ -20,6 +19,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
   Table,
   TableHeader,
   TableHead,
@@ -30,6 +37,19 @@ import {
 import { CategoryPicker, Choice, Paging, ProductPhoto } from "./catalog-shared";
 import { money, type Category, type Product } from "../../../../contracts/commerce";
 import type { Page } from "../../../../contracts/customers";
+
+function productStock(product: Product) {
+  const balances = product.balances?.length ? product.balances : product.balance ? [product.balance] : [];
+  return {
+    onHand: balances.reduce((total, balance) => total + balance.on_hand, 0),
+    reserved: balances.reduce((total, balance) => total + balance.reserved, 0),
+    available: balances.reduce((total, balance) => total + balance.available, 0),
+    locations: balances.map((balance) => balance.location?.name || balance.location?.code).filter(Boolean).join(", "),
+  };
+}
+
+const inputDateToday = () => new Date().toISOString().slice(0, 10);
+
 export default function ProductList({ grid = false }: { grid?: boolean }) {
   const { t, translateError } = useTranslation();
   const { user } = useSession();
@@ -41,6 +61,11 @@ export default function ProductList({ grid = false }: { grid?: boolean }) {
   const [category, setCategory] = useState<number | null>(null);
   const [page, setPage] = useState(1);
   const [checkingCategories, setCheckingCategories] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [exportFrom, setExportFrom] = useState(inputDateToday);
+  const [exportTo, setExportTo] = useState(inputDateToday);
+  const [adjustingProduct, setAdjustingProduct] = useState<number | null>(null);
   const q = new URLSearchParams({ search, sort, page: String(page) });
   if (status !== "all") q.set("status", status);
   if (stock !== "all") q.set("stock", stock);
@@ -55,6 +80,8 @@ export default function ProductList({ grid = false }: { grid?: boolean }) {
     user?.permissions.includes("integrations.publish") &&
     vista.data?.data.connection &&
     vista.data.data.connection.status !== "disconnected";
+  const canExport = !!user?.permissions.includes("products.export");
+  const canQuickStock = !!user?.permissions.includes("stock.write");
   const beginProduct = async () => {
     setCheckingCategories(true);
     try {
@@ -76,18 +103,61 @@ export default function ProductList({ grid = false }: { grid?: boolean }) {
       setCheckingCategories(false);
     }
   };
+  const exportProducts = async () => {
+    if (!exportFrom || !exportTo || exportFrom > exportTo) {
+      toast.error(t("products.exportDateInvalid"));
+      return;
+    }
+    setExporting(true);
+    try {
+      const result = await api.request<{ filename: string; csv: string }>(
+        "/record-output/products?" + new URLSearchParams({ purpose: "export", from: exportFrom, to: exportTo }),
+      );
+      const url = URL.createObjectURL(new Blob([result.csv], { type: "text/csv;charset=utf-8" }));
+      const download = document.createElement("a");
+      download.href = url;
+      download.download = result.filename;
+      download.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setExportOpen(false);
+    } catch (cause) {
+      toast.error(cause instanceof Error ? translateError(cause.message) : t("products.exportFailed"));
+    } finally {
+      setExporting(false);
+    }
+  };
+  const adjustStock = async (product: Product, quantity: 1 | -1) => {
+    if (!product.balance) return;
+    setAdjustingProduct(product.id);
+    try {
+      await api.post("/products/" + product.id + "/movements", {
+        kind: "adjustment",
+        quantity,
+        reason: t("products.quickStockReason", { quantity }),
+        location_id: product.balance.location_id,
+        version: product.balance.version,
+        creation_key: crypto.randomUUID(),
+      });
+      toast.success(t("products.quickStockUpdated"));
+      r.reload();
+    } catch (cause) {
+      toast.error(cause instanceof Error ? translateError(cause.message) : t("products.unableToRecordMovement"));
+    } finally {
+      setAdjustingProduct(null);
+    }
+  };
   return (
     <div className="space-y-6">
       <SourceLinks kind="products" />
       <div className="flex flex-wrap justify-between gap-4">
         <div>
-          <OperationsWorkspace module="output-products" />
           <h1 className="text-2xl font-semibold">{t("nav.products")}</h1>
           <p className="text-muted-foreground">
             {t("products.pageSubtitle")}
           </p>
         </div>
         <div className="flex gap-2 flex-wrap">
+          {canExport && <Button variant="outline" onClick={() => setExportOpen(true)}><Download className="size-4" />{t("products.exportCsv")}</Button>}
           <Button asChild variant="outline">
             <Link to="/product-categories">{t("nav.categories")}</Link>
           </Button>
@@ -262,16 +332,22 @@ export default function ProductList({ grid = false }: { grid?: boolean }) {
               ))}
             </div>
           ) : (
-            <Table>
+            <div className="overflow-x-auto">
+            <Table className="min-w-[1220px]">
               <TableHeader>
                 <TableRow>
                   {[
                     t("products.colProduct"),
-                    t("products.colCategory"),
-                    t("products.colStock"),
                     t("products.colSku"),
+                    t("products.colCategory"),
+                    t("products.locations"),
+                    t("products.onHand"),
+                    t("products.reserved"),
+                    t("products.availableLabel"),
+                    t("products.threshold"),
                     t("products.colPrice"),
                     t("common.status"),
+                    t("products.quickStock"),
                     t("common.actions"),
                   ].map((h) => (
                     <TableHead key={h}>{h}</TableHead>
@@ -279,69 +355,27 @@ export default function ProductList({ grid = false }: { grid?: boolean }) {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {r.data?.data.map((p) => (
-                  <TableRow key={p.id}>
-                    <TableCell>
-                      <div className="flex items-center gap-3">
-                        <ProductPhoto product={p} />
-                        <div className="min-w-36">
-                          <Link
-                            className="font-medium underline"
-                            to={"/products/" + p.id}
-                          >
-                            {p.name}
-                          </Link>
-                          <p className="text-xs text-muted-foreground">
-                            {p.brand} · {p.model} · {p.color}
-                            {p.parent_product_id && <> · {t("ops.variant.variation")} · {Object.values(p.variation_attributes ?? {}).join(" / ")}</>}
-                          </p>
-                        </div>
-                      </div>
-                    </TableCell>
+                {r.data?.data.map((p) => {
+                  const stockTotals = productStock(p);
+                  const adjusting = adjustingProduct === p.id;
+                  return <TableRow key={p.id}>
+                    <TableCell className="min-w-48"><Link className="font-medium underline" to={"/products/" + p.id}>{p.name}</Link></TableCell>
+                    <TableCell className="whitespace-nowrap">{p.sku}</TableCell>
                     <TableCell>{p.category.name}</TableCell>
-                    <TableCell>
-                      <p>
-                        {t("products.availableCount", {
-                          available: p.balance.available,
-                        })}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {t("products.reservedOnHand", {
-                          reserved: p.balance.reserved,
-                          onHand: p.balance.on_hand,
-                        })}
-                      </p>
-                      {p.balance.available <= p.low_stock_threshold && (
-                        <Badge variant="outline">{t("products.lowStock")}</Badge>
-                      )}
-                    </TableCell>
-                    <TableCell>{p.sku}</TableCell>
-                    <TableCell className="whitespace-nowrap">
-                      {money(p)}
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant="outline">
-                        {t("status." + p.status)}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>
-                      <Button asChild variant="outline" size="sm">
-                        <Link to={"/products/" + p.id}>
-                          {t("products.viewManage")}
-                        </Link>
-                      </Button>
-                      {canPublish && (
-                        <Button asChild variant="outline" size="sm">
-                          <Link to={"/products/" + p.id + "#vista-publication"}>
-                            {t("products.uploadToVista")}
-                          </Link>
-                        </Button>
-                      )}
-                    </TableCell>
-                  </TableRow>
-                ))}
+                    <TableCell className="max-w-44 truncate" title={stockTotals.locations}>{stockTotals.locations || "—"}</TableCell>
+                    <TableCell>{stockTotals.onHand}</TableCell>
+                    <TableCell>{stockTotals.reserved}</TableCell>
+                    <TableCell>{stockTotals.available}</TableCell>
+                    <TableCell>{p.low_stock_threshold}</TableCell>
+                    <TableCell className="whitespace-nowrap">{money(p)}</TableCell>
+                    <TableCell className="space-y-1"><Badge variant="outline">{t("status." + p.status)}</Badge>{stockTotals.available <= p.low_stock_threshold && <Badge variant="outline" className="block w-fit">{t("products.lowStock")}</Badge>}</TableCell>
+                    <TableCell><div className="flex gap-1"><Button type="button" variant="outline" size="sm" className="px-2" aria-label={t("products.quickStockMinus")} title={t("products.quickStockMinus")} disabled={!canQuickStock || adjusting || p.balance.available <= 0} onClick={() => void adjustStock(p, -1)}><Minus className="size-3.5" /></Button><Button type="button" variant="outline" size="sm" className="px-2" aria-label={t("products.quickStockPlus")} title={t("products.quickStockPlus")} disabled={!canQuickStock || adjusting} onClick={() => void adjustStock(p, 1)}><Plus className="size-3.5" /></Button></div></TableCell>
+                    <TableCell><div className="flex flex-wrap gap-1"><Button asChild variant="outline" size="sm"><Link to={"/products/" + p.id}>{t("products.details")}</Link></Button>{canPublish && <Button asChild variant="outline" size="sm"><Link to={"/products/" + p.id + "#vista-publication"}>{t("products.uploadToVista")}</Link></Button>}</div></TableCell>
+                  </TableRow>;
+                })}
               </TableBody>
             </Table>
+            </div>
           )}
           {!r.loading && r.data?.data.length === 0 && (
             <p className="py-6 text-center text-muted-foreground">
@@ -356,6 +390,22 @@ export default function ProductList({ grid = false }: { grid?: boolean }) {
           />
         </CardContent>
       </Card>
+      <Dialog open={exportOpen} onOpenChange={(open) => { if (!exporting) setExportOpen(open); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("products.exportProducts")}</DialogTitle>
+            <DialogDescription>{t("products.exportDescription")}</DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-2"><Label htmlFor="products-export-from">{t("products.exportFrom")}</Label><Input id="products-export-from" type="date" value={exportFrom} max={exportTo || undefined} onChange={(event) => setExportFrom(event.target.value)} /></div>
+            <div className="space-y-2"><Label htmlFor="products-export-to">{t("products.exportTo")}</Label><Input id="products-export-to" type="date" value={exportTo} min={exportFrom || undefined} onChange={(event) => setExportTo(event.target.value)} /></div>
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" disabled={exporting} onClick={() => setExportOpen(false)}>{t("common.cancel")}</Button>
+            <Button type="button" disabled={exporting} onClick={() => void exportProducts()}><Download className="size-4" />{exporting ? t("common.loading") : t("products.exportCsv")}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

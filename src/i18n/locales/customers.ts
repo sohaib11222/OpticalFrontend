@@ -93,6 +93,8 @@ const en: Record<string, string> = {
   "customers.generateFiscalCode": "Generate tax code",
   "customers.healthCardHint": "Use the health-card scanner to prefill the tax code. The scanned barcode is not retained.",
   "customers.billingHint": "Complete this section only when billing details differ from the customer profile.",
+  "customers.addBillingDetails": "Add billing details",
+  "customers.hideBillingDetails": "Hide billing details",
 
   /* ---- Customer sales sheet ---- */
   "customers.salesTitle": "Customer sales sheet",
@@ -275,6 +277,8 @@ const it: Record<string, string> = {
   "customers.generateFiscalCode": "Genera codice fiscale",
   "customers.healthCardHint": "Usa il lettore della tessera sanitaria per compilare il codice fiscale. Il codice a barre acquisito non viene conservato.",
   "customers.billingHint": "Compila questa sezione solo se i dati di fatturazione sono diversi da quelli dell'anagrafica.",
+  "customers.addBillingDetails": "Aggiungi dati di fatturazione",
+  "customers.hideBillingDetails": "Nascondi dati di fatturazione",
 
   /* ---- Registro vendite del cliente ---- */
   "customers.salesTitle": "Registro vendite del cliente",

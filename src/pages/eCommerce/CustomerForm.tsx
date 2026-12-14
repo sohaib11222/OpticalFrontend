@@ -100,6 +100,15 @@ export default function CustomerForm({
   const [messageKey, setMessageKey] = useState<string | null>(null);
   const [duplicates, setDuplicates] = useState<Customer[]>([]);
   const [distinct, setDistinct] = useState(false);
+  const [billingOpen, setBillingOpen] = useState(() => Boolean(customer && [
+    customer.billing_name,
+    customer.billing_fiscal_code,
+    customer.billing_vat_number,
+    customer.billing_pec,
+    customer.billing_recipient_code,
+    customer.billing_street_address,
+    customer.billing_city,
+  ].some(Boolean)));
   const schema = useMemo(
     () =>
       z.object({
@@ -353,35 +362,42 @@ export default function CustomerForm({
             </section>
 
             <section className="space-y-3 border-t pt-5">
-              <h3 className="font-medium">{t("customers.section.billing")}</h3>
-              <p className="text-sm text-muted-foreground">{t("customers.billingHint")}</p>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                {formInput("billing_name", "sm:col-span-2")}
-                {formInput("billing_fiscal_code")}
-                {formInput("billing_vat_number")}
-                {formInput("billing_pec")}
-                {formInput("billing_recipient_code")}
-                {formInput("billing_street_address", "sm:col-span-2")}
-                {formInput("billing_city")}
-                {formInput("billing_postal_code")}
-                <TerritoryAutocomplete
-                  kind="country"
-                  label={labelFor("billing_country_code")}
-                  value={formValues.billing_country_code}
-                  initial={customer?.billing_country_code === "IT" ? "Italy" : customer?.billing_country_code}
-                  disabled={isSubmitting}
-                  onChange={(value) => setValue("billing_country_code", String(value ?? ""), { shouldDirty: true })}
-                />
-                <TerritoryAutocomplete
-                  kind="municipality"
-                  label={labelFor("billing_municipality_id")}
-                  value={formValues.billing_municipality_id}
-                  initial={customer?.billing_municipality?.name}
-                  disabled={isSubmitting}
-                  onChange={(value) => setValue("billing_municipality_id", value ? String(value) : "", { shouldDirty: true })}
-                />
-                {formInput("billing_province_code")}
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h3 className="font-medium">{t("customers.section.billing")}</h3>
+                  <p className="text-sm text-muted-foreground">{t("customers.billingHint")}</p>
+                </div>
+                <Button type="button" variant="outline" onClick={() => setBillingOpen((open) => !open)}>
+                  {billingOpen ? t("customers.hideBillingDetails") : t("customers.addBillingDetails")}
+                </Button>
               </div>
+              {billingOpen && <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  {formInput("billing_name", "sm:col-span-2")}
+                  {formInput("billing_fiscal_code")}
+                  {formInput("billing_vat_number")}
+                  {formInput("billing_pec")}
+                  {formInput("billing_recipient_code")}
+                  {formInput("billing_street_address", "sm:col-span-2")}
+                  {formInput("billing_city")}
+                  {formInput("billing_postal_code")}
+                  <TerritoryAutocomplete
+                    kind="country"
+                    label={labelFor("billing_country_code")}
+                    value={formValues.billing_country_code}
+                    initial={customer?.billing_country_code === "IT" ? "Italy" : customer?.billing_country_code}
+                    disabled={isSubmitting}
+                    onChange={(value) => setValue("billing_country_code", String(value ?? ""), { shouldDirty: true })}
+                  />
+                  <TerritoryAutocomplete
+                    kind="municipality"
+                    label={labelFor("billing_municipality_id")}
+                    value={formValues.billing_municipality_id}
+                    initial={customer?.billing_municipality?.name}
+                    disabled={isSubmitting}
+                    onChange={(value) => setValue("billing_municipality_id", value ? String(value) : "", { shouldDirty: true })}
+                  />
+                  {formInput("billing_province_code")}
+                </div>}
             </section>
           </fieldset>
           {duplicates.length > 0 && (

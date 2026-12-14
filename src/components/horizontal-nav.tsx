@@ -92,7 +92,9 @@ export function HorizontalNav() {
     { label: "nav.laboratory", to: "/laboratory", Icon: FlaskConical, show: can("laboratory.read") },
     {
       label: "nav.inventory",
+      to: "/products",
       Icon: PackageSearch,
+      show: can("products.read") || can("stock.read"),
       items: [
         { to: "/products", label: "nav.products", Icon: Box, show: can("products.read") },
         { to: "/inventory", label: "nav.inventory", Icon: PackageSearch, show: can("stock.read") },
