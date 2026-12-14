@@ -47,7 +47,7 @@ export function AppSidebar({ onHoverChange, ...props }: Props) {
     ] },
     { label: "nav.groupCommerce", items: [
       { to: "/products", label: "nav.products", Icon: Box, show: can("products.read") },
-      { to: "/inventory/operations", label: "Inventory operations", Icon: PackageSearch, show: can("stock.read") || can("procurement.read") || can("suppliers.read") },
+      { to: "/inventory/operations", label: "inventoryOps.title", Icon: PackageSearch, show: can("stock.read") || can("procurement.read") || can("suppliers.read") },
       { to: "/orders", label: "nav.orders", Icon: ShoppingBag, show: can("orders.read") },
       { to: "/payments", label: "ops.payments", Icon: WalletCards, show: can("payments.read") },
       { to: "/reports/sales", label: "nav.salesReport", Icon: ChartNoAxesCombined, show: can("reports.read") },
