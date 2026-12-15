@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { ChevronDown } from "lucide-react";
 import { api } from "@/auth/session";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -30,6 +31,7 @@ export function TerritoryAutocomplete({
   value,
   initial,
   onChange,
+  onSelected,
   disabled,
 }: {
   kind: Kind;
@@ -37,6 +39,8 @@ export function TerritoryAutocomplete({
   value: string | number | null | undefined;
   initial?: string | null;
   onChange: (value: string | number | null) => void;
+  /** Provides the selected record when related profile fields need updating. */
+  onSelected?: (option: Option | null) => void;
   disabled?: boolean;
 }) {
   const [text, setText] = useState(() => initial || "");
@@ -44,8 +48,12 @@ export function TerritoryAutocomplete({
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    const query = text.trim();
-    if (query.length < 2 || (initial && query === initial)) return;
+    if (!open) return;
+    // Opening the control intentionally loads an initial short list.  This
+    // matches the source workflow: staff can browse a place list, then narrow
+    // it by typing, instead of having to enter two characters before a list
+    // appears.
+    const query = initial && text === initial ? "" : text.trim();
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
       void api
@@ -62,31 +70,46 @@ export function TerritoryAutocomplete({
       controller.abort();
       window.clearTimeout(timer);
     };
-  }, [kind, text, initial]);
+  }, [kind, text, initial, open]);
 
-  const visibleOptions = text.trim().length >= 2 && (!initial || text !== initial) ? options : [];
+  const visibleOptions = open ? options : [];
 
   const id = "territory-" + kind + "-" + fieldLabel.replace(/\W+/g, "-").toLowerCase();
   return (
     <div className="relative space-y-1">
       <Label htmlFor={id}>{fieldLabel}</Label>
-      <Input
-        id={id}
-        value={text}
-        disabled={disabled}
-        autoComplete="off"
-        onFocus={() => setOpen(true)}
-        onBlur={() => window.setTimeout(() => setOpen(false), 150)}
-        onChange={(event) => {
-          setText(event.target.value);
-          onChange(null);
-          setOpen(true);
-        }}
-        placeholder={kind === "country" ? "Search country" : "Search municipality or province"}
-        role="combobox"
-        aria-expanded={open && visibleOptions.length > 0}
-        aria-controls={id + "-options"}
-      />
+      <div className="relative">
+        <Input
+          id={id}
+          value={text}
+          disabled={disabled}
+          autoComplete="off"
+          onFocus={() => setOpen(true)}
+          onBlur={() => window.setTimeout(() => setOpen(false), 150)}
+          onChange={(event) => {
+            setText(event.target.value);
+            onChange(null);
+            onSelected?.(null);
+            setOpen(true);
+          }}
+          placeholder={kind === "country" ? "Search country" : "Search municipality or province"}
+          className="pr-9"
+          role="combobox"
+          aria-expanded={open && visibleOptions.length > 0}
+          aria-controls={id + "-options"}
+        />
+        <button
+          type="button"
+          tabIndex={-1}
+          aria-label={kind === "country" ? "Show countries" : "Show municipalities"}
+          disabled={disabled}
+          className="absolute inset-y-0 right-0 flex w-9 items-center justify-center text-muted-foreground hover:text-foreground disabled:pointer-events-none"
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => setOpen((value) => !value)}
+        >
+          <ChevronDown className="h-4 w-4" aria-hidden="true" />
+        </button>
+      </div>
       {open && visibleOptions.length > 0 && (
         <ul
           id={id + "-options"}
@@ -104,6 +127,7 @@ export function TerritoryAutocomplete({
                 onClick={() => {
                   setText(label(option));
                   onChange(kind === "country" ? (option as Country).code : (option as Municipality).id);
+                  onSelected?.(option);
                   setOptions([]);
                   setOpen(false);
                 }}
