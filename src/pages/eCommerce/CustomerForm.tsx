@@ -268,6 +268,7 @@ export default function CustomerForm({
         id={"customer-form-" + key}
         type={inputType(key)}
         readOnly={key === "fiscal_code"}
+        maxLength={key === "birth_province_code" || key === "residence_province_code" || key === "billing_province_code" ? 3 : undefined}
         {...register(key)}
         aria-invalid={!!errors[key]}
         aria-describedby={errors[key] ? key + "-error" : undefined}
@@ -362,13 +363,31 @@ export default function CustomerForm({
     }
     return combined;
   };
+  const customerPayload = (values: Values) => {
+    const profile = Object.fromEntries(
+      Object.entries(values)
+        .filter(([key]) => !PROFILE_EXTRA_FIELDS.includes(key as ProfileExtraField))
+        .map(([key, value]) => [key, value === "" ? null : value]),
+    );
+
+    return {
+      ...profile,
+      fiscal_code: values.fiscal_code || null,
+      billing_fiscal_code: values.billing_fiscal_code || null,
+      birth_municipality_id: values.birth_municipality_id ? Number(values.birth_municipality_id) : null,
+      residence_municipality_id: values.residence_municipality_id ? Number(values.residence_municipality_id) : null,
+      billing_municipality_id: values.billing_municipality_id ? Number(values.billing_municipality_id) : null,
+      custom_fields: profileCustomFields(values),
+      replace_custom_fields: true,
+    };
+  };
   const save = handleSubmit(async (values) => {
     setMessage("");
     setMessageKey(null);
     try {
       const matches = await api.post<{ data: Customer[] }>(
         "/customers/duplicate-check",
-        { ...values, exclude_id: customer?.id },
+        { ...customerPayload(values), exclude_id: customer?.id },
       );
       setDuplicates(matches.data);
       if (matches.data.length && !distinct) {
@@ -380,20 +399,10 @@ export default function CustomerForm({
         {
           method: customer ? "PATCH" : "POST",
           body: JSON.stringify({
-            ...Object.fromEntries(Object.entries(values).filter(([key]) => !PROFILE_EXTRA_FIELDS.includes(key as ProfileExtraField))),
-            // The API derives this server-side from the identity fields.  It is
-            // retained here only for health-card scans where no full identity is
-            // available yet.
-            fiscal_code: values.fiscal_code || null,
-            billing_fiscal_code: values.billing_fiscal_code || null,
-            birth_municipality_id: values.birth_municipality_id ? Number(values.birth_municipality_id) : null,
-            residence_municipality_id: values.residence_municipality_id ? Number(values.residence_municipality_id) : null,
-            billing_municipality_id: values.billing_municipality_id ? Number(values.billing_municipality_id) : null,
+            ...customerPayload(values),
             creation_key: creationKey,
             version: customer?.version,
             confirm_distinct: distinct,
-            custom_fields: { ...(customer?.custom_fields ?? {}), ...profileCustomFields(values) },
-            replace_custom_fields: true,
           }),
         },
       );

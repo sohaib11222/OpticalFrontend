@@ -46,6 +46,7 @@ export function TerritoryAutocomplete({
   const [text, setText] = useState(() => initial || "");
   const [options, setOptions] = useState<Option[]>([]);
   const [open, setOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -56,6 +57,7 @@ export function TerritoryAutocomplete({
     const query = initial && text === initial ? "" : text.trim();
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
+      setLoading(true);
       void api
         .request<{ data: Option[] }>(
           "/territories/" + (kind === "country" ? "countries" : "municipalities") + "?" + new URLSearchParams({ query, limit: "12" }),
@@ -64,6 +66,9 @@ export function TerritoryAutocomplete({
         .then((response) => setOptions(response.data))
         .catch(() => {
           if (!controller.signal.aborted) setOptions([]);
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) setLoading(false);
         });
     }, 180);
     return () => {
@@ -95,8 +100,9 @@ export function TerritoryAutocomplete({
           placeholder={kind === "country" ? "Search country" : "Search municipality or province"}
           className="pr-9"
           role="combobox"
-          aria-expanded={open && visibleOptions.length > 0}
+          aria-expanded={open}
           aria-controls={id + "-options"}
+          aria-autocomplete="list"
         />
         <button
           type="button"
@@ -105,18 +111,23 @@ export function TerritoryAutocomplete({
           disabled={disabled}
           className="absolute inset-y-0 right-0 flex w-9 items-center justify-center text-muted-foreground hover:text-foreground disabled:pointer-events-none"
           onMouseDown={(event) => event.preventDefault()}
-          onClick={() => setOpen((value) => !value)}
+          // Never toggle here.  A focused input has already opened its list,
+          // and toggling could close it immediately when staff click the
+          // visible chevron to browse countries/municipalities.
+          onClick={() => setOpen(true)}
         >
           <ChevronDown className="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
-      {open && visibleOptions.length > 0 && (
+      {open && (
         <ul
           id={id + "-options"}
           role="listbox"
           className="absolute z-50 mt-1 max-h-56 w-full overflow-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md"
         >
-          {visibleOptions.map((option) => (
+          {loading && <li className="px-3 py-2 text-sm text-muted-foreground">Loading…</li>}
+          {!loading && visibleOptions.length === 0 && <li className="px-3 py-2 text-sm text-muted-foreground">No matching options.</li>}
+          {!loading && visibleOptions.map((option) => (
             <li key={key(kind, option)} role="presentation">
               <button
                 type="button"
