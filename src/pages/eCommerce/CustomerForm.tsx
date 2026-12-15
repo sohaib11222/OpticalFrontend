@@ -271,7 +271,7 @@ export default function CustomerForm({
   const formInput = (key: keyof Values, className = "") => {
     const provinceCode = key === "birth_province_code" || key === "residence_province_code" || key === "billing_province_code";
     return <div className={className} key={key}>
-      <Label htmlFor={"customer-form-" + key}>{labelFor(key)}{provinceCode && <span className="ml-1 text-xs font-normal text-muted-foreground">{t("customers.provinceCodeLabel")}</span>}</Label>
+      <Label htmlFor={"customer-form-" + key}>{labelFor(key)}</Label>
       <Input
         id={"customer-form-" + key}
         type={inputType(key)}
@@ -282,7 +282,6 @@ export default function CustomerForm({
         aria-invalid={!!errors[key]}
         aria-describedby={errors[key] ? key + "-error" : undefined}
       />
-      {provinceCode && !errors[key] && <p className="text-xs text-muted-foreground">{t("customers.provinceCodeHint")}</p>}
       {errors[key] && (
         <p id={key + "-error"} role="alert" className="text-sm text-destructive">
           {errors[key]?.message}
@@ -557,7 +556,6 @@ export default function CustomerForm({
                   /> : formInput("birth_place")}
                 </div>
                 {formInput("birth_province_code", "xl:col-span-1")}
-                <p className="self-end pb-2 text-xs text-muted-foreground xl:col-span-2">{t("customers.territory.countryMunicipalityHint")}</p>
 
                 {formInput("phone", "xl:col-span-2")}
                 {formInput("secondary_phone", "xl:col-span-2")}
