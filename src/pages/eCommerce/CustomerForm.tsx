@@ -143,7 +143,14 @@ function formValuesFor(customer?: Customer): Values {
     PROFILE_EXTRA_FIELDS.map((field) => [field, customer?.custom_fields?.[PROFILE_EXTRA_STORAGE_KEYS[field]] ?? ""]),
   );
 
-  return { ...standard, ...extras } as Values;
+  return {
+    ...standard,
+    ...extras,
+    // The reference workflow is Italy-first. Keeping the country explicit
+    // makes the municipality selector predictable for a new customer.
+    residence_country_code: standard.residence_country_code || "IT",
+    birth_country_code: standard.birth_country_code || "IT",
+  } as Values;
 }
 export default function CustomerForm({
   customer,
@@ -261,25 +268,28 @@ export default function CustomerForm({
         : key === "phone"
           ? "tel"
           : "text";
-  const formInput = (key: keyof Values, className = "") => (
-    <div className={className} key={key}>
-      <Label htmlFor={"customer-form-" + key}>{labelFor(key)}</Label>
+  const formInput = (key: keyof Values, className = "") => {
+    const provinceCode = key === "birth_province_code" || key === "residence_province_code" || key === "billing_province_code";
+    return <div className={className} key={key}>
+      <Label htmlFor={"customer-form-" + key}>{labelFor(key)}{provinceCode && <span className="ml-1 text-xs font-normal text-muted-foreground">{t("customers.provinceCodeLabel")}</span>}</Label>
       <Input
         id={"customer-form-" + key}
         type={inputType(key)}
         readOnly={key === "fiscal_code"}
         maxLength={key === "birth_province_code" || key === "residence_province_code" || key === "billing_province_code" ? 3 : undefined}
+        placeholder={provinceCode ? t("customers.provinceCodePlaceholder") : undefined}
         {...register(key)}
         aria-invalid={!!errors[key]}
         aria-describedby={errors[key] ? key + "-error" : undefined}
       />
+      {provinceCode && !errors[key] && <p className="text-xs text-muted-foreground">{t("customers.provinceCodeHint")}</p>}
       {errors[key] && (
         <p id={key + "-error"} role="alert" className="text-sm text-destructive">
           {errors[key]?.message}
         </p>
       )}
-    </div>
-  );
+    </div>;
+  };
 
   const formSelect = (key: keyof Values, options: Array<[string, string]>, className = "") => (
     <div className={className} key={key}>
@@ -444,12 +454,42 @@ export default function CustomerForm({
                 {formInput("street_address", "xl:col-span-3")}
                 <div className="xl:col-span-3">
                   <TerritoryAutocomplete
+                    kind="country"
+                    label={labelFor("residence_country_code")}
+                    value={formValues.residence_country_code}
+                    initial={formValues.residence_country_code === "IT" ? "Italy" : formValues.residence_country_code}
+                    loadAllOnOpen
+                    placeholder={t("customers.placeholder.residenceCountry")}
+                    emptyMessage={t("customers.territory.noCountries")}
+                    loadErrorMessage={t("customers.territory.loadError")}
+                    disabled={isSubmitting}
+                    onChange={(value) => setValue("residence_country_code", String(value ?? ""), { shouldDirty: true })}
+                    onSelected={(option) => {
+                      if (!option) return;
+                      const country = option as { code: string };
+                      setValue("residence_country_code", country.code, { shouldDirty: true });
+                      setValue("city", "", { shouldDirty: true });
+                      setValue("residence_municipality_id", "", { shouldDirty: true });
+                      setValue("residence_province_code", "", { shouldDirty: true });
+                    }}
+                  />
+                </div>
+                <div className="xl:col-span-3">
+                  {formValues.residence_country_code === "IT" ? <TerritoryAutocomplete
+                    key={"residence-city-" + formValues.residence_country_code}
                     kind="municipality"
                     label={labelFor("city")}
                     value={formValues.residence_municipality_id}
                     initial={customer?.residence_municipality?.name ?? formValues.city}
+                    countryCode="IT"
+                    placeholder={t("customers.placeholder.italianCity")}
+                    emptyMessage={t("customers.territory.noItalianCities")}
+                    loadErrorMessage={t("customers.territory.loadError")}
                     disabled={isSubmitting}
-                    onChange={(value) => setValue("residence_municipality_id", value ? String(value) : "", { shouldDirty: true })}
+                    onChange={(value) => {
+                      setValue("residence_municipality_id", value ? String(value) : "", { shouldDirty: true });
+                      if (!value) setValue("city", "", { shouldDirty: true });
+                    }}
                     onSelected={(option) => {
                       if (!option) return;
                       const municipality = option as Municipality;
@@ -458,36 +498,53 @@ export default function CustomerForm({
                       setValue("residence_province_code", municipality.province_code ?? "", { shouldDirty: true });
                       setValue("residence_country_code", "IT", { shouldDirty: true });
                     }}
-                  />
+                  /> : <div className="space-y-1"><Label htmlFor="customer-form-city">{labelFor("city")}</Label><Input id="customer-form-city" placeholder={t("customers.placeholder.foreignCity")} {...register("city")} /></div>}
                 </div>
                 {formInput("postal_code", "xl:col-span-1")}
                 {formInput("residence_province_code", "xl:col-span-1")}
-                <div className="xl:col-span-3">
-                  <TerritoryAutocomplete
-                    kind="country"
-                    label={labelFor("residence_country_code")}
-                    value={formValues.residence_country_code}
-                    initial={customer?.residence_country_code === "IT" ? "Italy" : customer?.residence_country_code}
-                    disabled={isSubmitting}
-                    onChange={(value) => setValue("residence_country_code", String(value ?? ""), { shouldDirty: true })}
-                  />
-                </div>
 
                 {formInput("date_of_birth", "xl:col-span-2")}
                 <div className="xl:col-span-1">
                   <Label htmlFor="customer-form-age">{t("customers.field.age")}</Label>
                   <Input id="customer-form-age" readOnly value={age} />
                 </div>
-                <div className="xl:col-span-4">
+                <div className="xl:col-span-2">
                   <TerritoryAutocomplete
+                    kind="country"
+                    label={labelFor("birth_country_code")}
+                    value={formValues.birth_country_code}
+                    initial={formValues.birth_country_code === "IT" ? "Italy" : formValues.birth_country_code}
+                    loadAllOnOpen
+                    placeholder={t("customers.placeholder.birthCountry")}
+                    emptyMessage={t("customers.territory.noCountries")}
+                    loadErrorMessage={t("customers.territory.loadError")}
+                    disabled={isSubmitting}
+                    onChange={(value) => setValue("birth_country_code", String(value ?? ""), { shouldDirty: true })}
+                    onSelected={(option) => {
+                      if (!option) return;
+                      const country = option as { code: string };
+                      setValue("birth_country_code", country.code, { shouldDirty: true });
+                      setValue("birth_municipality_id", "", { shouldDirty: true });
+                      setValue("birth_place", "", { shouldDirty: true });
+                      setValue("birth_province_code", "", { shouldDirty: true });
+                    }}
+                  />
+                </div>
+                <div className="xl:col-span-4">
+                  {formValues.birth_country_code === "IT" ? <TerritoryAutocomplete
+                    key={"birth-municipality-" + formValues.birth_country_code}
                     kind="municipality"
                     label={labelFor("birth_municipality_id")}
                     value={formValues.birth_municipality_id}
                     initial={customer?.birth_municipality?.name ?? formValues.birth_place}
+                    countryCode="IT"
+                    placeholder={t("customers.placeholder.italianBirthMunicipality")}
+                    emptyMessage={t("customers.territory.noItalianCities")}
+                    loadErrorMessage={t("customers.territory.loadError")}
                     disabled={isSubmitting}
                     onChange={(value) => {
                       setValue("birth_municipality_id", value ? String(value) : "", { shouldDirty: true });
-                      if (value) setValue("birth_country_code", "", { shouldDirty: true });
+                      if (!value) setValue("birth_place", "", { shouldDirty: true });
                     }}
                     onSelected={(option) => {
                       if (!option) return;
@@ -495,25 +552,12 @@ export default function CustomerForm({
                       setValue("birth_municipality_id", String(municipality.id), { shouldDirty: true });
                       setValue("birth_place", municipality.name, { shouldDirty: true });
                       setValue("birth_province_code", municipality.province_code ?? "", { shouldDirty: true });
-                      setValue("birth_country_code", "", { shouldDirty: true });
+                      setValue("birth_country_code", "IT", { shouldDirty: true });
                     }}
-                  />
+                  /> : formInput("birth_place")}
                 </div>
                 {formInput("birth_province_code", "xl:col-span-1")}
-                <div className="xl:col-span-2">
-                  <TerritoryAutocomplete
-                    kind="country"
-                    label={labelFor("birth_country_code")}
-                    value={formValues.birth_country_code}
-                    initial={customer?.birth_country_code === "IT" ? "Italy" : customer?.birth_country_code}
-                    disabled={isSubmitting}
-                    onChange={(value) => {
-                      setValue("birth_country_code", String(value ?? ""), { shouldDirty: true });
-                      if (value) setValue("birth_municipality_id", "", { shouldDirty: true });
-                    }}
-                  />
-                </div>
-                {formInput("birth_place", "xl:col-span-2")}
+                <p className="self-end pb-2 text-xs text-muted-foreground xl:col-span-2">{t("customers.territory.countryMunicipalityHint")}</p>
 
                 {formInput("phone", "xl:col-span-2")}
                 {formInput("secondary_phone", "xl:col-span-2")}

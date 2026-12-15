@@ -32,6 +32,11 @@ export function TerritoryAutocomplete({
   initial,
   onChange,
   onSelected,
+  countryCode,
+  loadAllOnOpen = false,
+  placeholder,
+  emptyMessage = "No matching options.",
+  loadErrorMessage = "Unable to load options. Check the territory reference data.",
   disabled,
 }: {
   kind: Kind;
@@ -41,12 +46,20 @@ export function TerritoryAutocomplete({
   onChange: (value: string | number | null) => void;
   /** Provides the selected record when related profile fields need updating. */
   onSelected?: (option: Option | null) => void;
+  /** Country that scopes a municipality request. */
+  countryCode?: string | null;
+  /** Browse the full list when opening a populated selector. */
+  loadAllOnOpen?: boolean;
+  placeholder?: string;
+  emptyMessage?: string;
+  loadErrorMessage?: string;
   disabled?: boolean;
 }) {
   const [text, setText] = useState(() => initial || "");
   const [options, setOptions] = useState<Option[]>([]);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -54,18 +67,24 @@ export function TerritoryAutocomplete({
     // matches the source workflow: staff can browse a place list, then narrow
     // it by typing, instead of having to enter two characters before a list
     // appears.
-    const query = initial && text === initial ? "" : text.trim();
+    const query = loadAllOnOpen && initial && text === initial ? "" : text.trim();
+    const params = new URLSearchParams({ query, limit: "12" });
+    if (countryCode) params.set("country", countryCode);
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
       setLoading(true);
+      setLoadFailed(false);
       void api
         .request<{ data: Option[] }>(
-          "/territories/" + (kind === "country" ? "countries" : "municipalities") + "?" + new URLSearchParams({ query, limit: "12" }),
+          "/territories/" + (kind === "country" ? "countries" : "municipalities") + "?" + params,
           { signal: controller.signal },
         )
         .then((response) => setOptions(response.data))
         .catch(() => {
-          if (!controller.signal.aborted) setOptions([]);
+          if (!controller.signal.aborted) {
+            setOptions([]);
+            setLoadFailed(true);
+          }
         })
         .finally(() => {
           if (!controller.signal.aborted) setLoading(false);
@@ -75,7 +94,7 @@ export function TerritoryAutocomplete({
       controller.abort();
       window.clearTimeout(timer);
     };
-  }, [kind, text, initial, open]);
+  }, [kind, text, initial, open, loadAllOnOpen, countryCode]);
 
   const visibleOptions = open ? options : [];
 
@@ -97,7 +116,7 @@ export function TerritoryAutocomplete({
             onSelected?.(null);
             setOpen(true);
           }}
-          placeholder={kind === "country" ? "Search country" : "Search municipality or province"}
+          placeholder={placeholder ?? (kind === "country" ? "Search country" : "Search municipality or province")}
           className="pr-9"
           role="combobox"
           aria-expanded={open}
@@ -126,8 +145,9 @@ export function TerritoryAutocomplete({
           className="absolute z-50 mt-1 max-h-56 w-full overflow-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md"
         >
           {loading && <li className="px-3 py-2 text-sm text-muted-foreground">Loading…</li>}
-          {!loading && visibleOptions.length === 0 && <li className="px-3 py-2 text-sm text-muted-foreground">No matching options.</li>}
-          {!loading && visibleOptions.map((option) => (
+          {!loading && loadFailed && <li className="px-3 py-2 text-sm text-destructive">{loadErrorMessage}</li>}
+          {!loading && !loadFailed && visibleOptions.length === 0 && <li className="px-3 py-2 text-sm text-muted-foreground">{emptyMessage}</li>}
+          {!loading && !loadFailed && visibleOptions.map((option) => (
             <li key={key(kind, option)} role="presentation">
               <button
                 type="button"
