@@ -121,6 +121,10 @@ export default function CustomerDetails({ customerId, embedded = false }: { cust
       {record.error && <p role="alert">{record.error}</p>}
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
+        <div
+          className="sticky z-30 -mx-4 border-y bg-background/95 px-4 py-2 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-background/85 sm:-mx-6 sm:px-6"
+          style={{ top: "var(--app-header-height, 7rem)" }}
+        >
         <TabsList className="h-auto w-full justify-start gap-1 overflow-x-auto rounded-lg border bg-muted/30 p-1.5">
           <TabsTrigger value="personal" className={customerTabClass}>{t("customers.tabPersonal")}</TabsTrigger>
           {canReadOptical && <>
@@ -139,6 +143,7 @@ export default function CustomerDetails({ customerId, embedded = false }: { cust
           {user?.permissions.includes("reminders.read") && <TabsTrigger value="reminders" className={customerTabClass}>{t("customers.tabReminders")}</TabsTrigger>}
           {showDeferredCustomerTabs && <TabsTrigger value="family-privacy" className={customerTabClass}>{t("customers.tabFamilyPrivacy")}</TabsTrigger>}
         </TabsList>
+        </div>
 
         <TabsContent value="personal" className="mt-0">
           {canEdit ? (

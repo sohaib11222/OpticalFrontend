@@ -1,7 +1,7 @@
 import { canAccessVerifiedAccount } from "../../../contracts/session";
 import { useSession } from "@/auth/session";
 import { NotificationDropdown } from "@/components/notification-dropdown";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, Outlet } from "react-router-dom";
 import { Glasses } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -27,6 +27,24 @@ export default function AppLayout() {
         }
       : null;
   });
+  const headerRef = useRef<HTMLElement>(null);
+
+  // Customer workspace tabs need the true header height rather than a fixed
+  // pixel guess: the horizontal navigation can grow on narrower screens or
+  // when translated labels wrap. Expose it as a CSS variable for sticky
+  // workspace controls without changing document scroll behaviour.
+  useEffect(() => {
+    const header = headerRef.current;
+    if (!header) return;
+    const updateHeight = () => document.documentElement.style.setProperty("--app-header-height", `${header.getBoundingClientRect().height}px`);
+    updateHeight();
+    const observer = new ResizeObserver(updateHeight);
+    observer.observe(header);
+    return () => {
+      observer.disconnect();
+      document.documentElement.style.removeProperty("--app-header-height");
+    };
+  }, []);
 
   // A paid Vista connection is re-checked by the backend for every protected
   // workspace API.  Turn an expiry/suspension response into a clear, blocking
@@ -48,7 +66,7 @@ export default function AppLayout() {
   }, []);
   return (
     <div className="flex min-h-screen flex-col bg-background">
-      <header className="sticky top-0 z-40 border-b bg-background/80 backdrop-blur">
+      <header ref={headerRef} className="sticky top-0 z-40 border-b bg-background/80 backdrop-blur">
         <div className="flex h-16 w-full items-center gap-3 px-4 sm:px-6">
           <Link to="/" className="flex shrink-0 items-center gap-2 rounded-md text-sm font-semibold focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring">
             <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
