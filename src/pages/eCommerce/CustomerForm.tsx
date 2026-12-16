@@ -305,12 +305,19 @@ export default function CustomerForm({
   );
   const [taxCodeError, setTaxCodeError] = useState("");
   const taxCodeRequest = useRef(0);
+  // Italy is the default country in the form, not a fiscal place by itself.
+  // A valid Italian Codice Fiscale can only be calculated once a mapped birth
+  // municipality has been selected. Foreign fiscal-place mappings are not
+  // currently part of the approved catalogue, so do not send a request that
+  // the server must reject.
+  const hasMappedItalianBirthPlace = formValues.birth_country_code === "IT"
+    && Boolean(formValues.birth_municipality_id);
   const canGenerateFiscalCode = Boolean(
     (formValues.first_name ?? "").trim()
     && (formValues.last_name ?? "").trim()
     && formValues.date_of_birth
     && ["female", "f", "male", "m"].includes((formValues.sex ?? "").toLowerCase())
-    && (formValues.birth_country_code || formValues.birth_municipality_id),
+    && hasMappedItalianBirthPlace,
   );
   const generateFiscalCode = useCallback(async (requestId: number) => {
     try {
@@ -563,7 +570,7 @@ export default function CustomerForm({
                 {formInput("email", "xl:col-span-3")}
                 <p id="customer-fiscal-code-help" className="self-end pb-2 text-xs text-muted-foreground xl:col-span-3">{t("customers.taxCodeAutomaticHint")}</p>
               </div>
-              {taxCodeError && <p role="alert" className="mt-2 text-sm text-destructive">{taxCodeError}</p>}
+              {canGenerateFiscalCode && taxCodeError && <p role="alert" className="mt-2 text-sm text-destructive">{taxCodeError}</p>}
             </section>
 
             <details className="rounded-md border bg-card p-3">
