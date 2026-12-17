@@ -29,7 +29,7 @@ interface Values {
   practitioner: string;
   prescription_id: string;
   source_record_id: number | null;
-  data: Record<string, string | number | null>;
+  data: Record<string, string | number | boolean | null>;
 }
 const selectStyle =
   "flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm shadow-sm";
@@ -37,18 +37,21 @@ export default function OpticalForm({
   customerId,
   definition,
   record,
+  customerName,
   onClose,
   onSaved,
 }: {
   customerId: number;
   definition: OpticalDefinition;
   record?: OpticalRecord;
+  customerName?: string;
   onClose: () => void;
   onSaved: (record: OpticalRecord) => void;
 }) {
   const [key] = useState(() => crypto.randomUUID());
   const { t, translateError, formatDate } = useTranslation();
   const [message, setMessage] = useState("");
+  const [activeUsage, setActiveUsage] = useState<"distance" | "intermediate" | "near">("distance");
   const [rxPage, setRxPage] = useState(1);
   const [keratometryDiopters, setKeratometryDiopters] = useState("");
   const links =
@@ -84,6 +87,7 @@ export default function OpticalForm({
     register,
     control,
     handleSubmit,
+    reset,
     setError,
     setValue,
     formState: { errors, isSubmitting },
@@ -137,6 +141,24 @@ export default function OpticalForm({
   const save = handleSubmit(async (values) => {
     setMessage("");
     try {
+      const clinicalData = Object.fromEntries(
+        Object.entries(values.data || {}).map(([field, value]) => [
+          field,
+          value === "" || value === undefined ? null : value,
+        ]),
+      ) as Values["data"];
+      if (definition.kind === "optometry") {
+        const pairedPd = (right: string, left: string) => {
+          const a = Number(clinicalData[right]);
+          const b = Number(clinicalData[left]);
+          return Number.isFinite(a) && Number.isFinite(b) && a > 0 && b > 0 ? Number((a + b).toFixed(2)) : null;
+        };
+        // Preserve the legacy binocular PD fields used by existing documents
+        // and integrations while deriving them from the prototype's half-PD
+        // table at save time.
+        clinicalData.pd_binocular = pairedPd("pd_monocular_od", "pd_monocular_os") ?? clinicalData.pd_binocular ?? null;
+        clinicalData.pd_near = pairedPd("near_pd_od", "near_pd_os") ?? clinicalData.pd_near ?? null;
+      }
       const result = await api.request<{ data: OpticalRecord }>(
         "/customers/" +
           customerId +
@@ -153,12 +175,7 @@ export default function OpticalForm({
               ? Number(values.prescription_id)
               : null,
             source_record_id: values.source_record_id || null,
-            data: Object.fromEntries(
-              Object.entries(values.data || {}).map(([field, value]) => [
-                field,
-                value === "" || value === undefined ? null : value,
-              ]),
-            ),
+            data: clinicalData,
             creation_key: record ? undefined : key,
             version: record?.version,
           }),
@@ -211,6 +228,11 @@ export default function OpticalForm({
                 <option value="">{t("optical.notRecorded")}</option>
                 {field.options?.map((value) => <option key={value} value={value}>{optionLabel(value)}</option>)}
               </select>
+            ) : field.type === "boolean" ? (
+              <label className="mt-2 flex min-h-9 items-center gap-2 rounded-md border border-input px-3 text-sm">
+                <input id={"optical-" + name} type="checkbox" {...props} />
+                {t("common.yes")}
+              </label>
             ) : field.type === "textarea" ? (
               <Textarea id={"optical-" + name} maxLength={field.maxLength} placeholder={t("optical.form.placeholderTextarea")} {...props} />
             ) : (
@@ -238,6 +260,142 @@ export default function OpticalForm({
     const path = (`data.${name}`) as `data.${string}`;
     return <div className="mb-4 flex justify-center"><OpticalAxisGoniometer id={`optical-${name}-goniometer`} value={data[name]} disabled={isSubmitting} onChange={(axis) => setValue(path, axis, { shouldDirty: true })} /></div>;
   };
+  const optometryText = (key: string, fallback: string) => {
+    const translated = t("optical.optometry." + key);
+    return translated === "optical.optometry." + key ? fallback : translated;
+  };
+  const renderOptometrySheet = () => {
+    const usage = [
+      { id: "distance", label: optometryText("distance", "Distance"), od: "od", os: "os", odPd: "pd_monocular_od", osPd: "pd_monocular_os" },
+      { id: "intermediate", label: optometryText("intermediate", "Intermediate"), od: "intermediate_od", os: "intermediate_os", odPd: "intermediate_pd_od", osPd: "intermediate_pd_os" },
+      { id: "near", label: optometryText("near", "Near"), od: "near_od", os: "near_os", odPd: "near_pd_od", osPd: "near_pd_os" },
+    ] as const;
+    const input = (name: string, type: "number" | "text" | "date" = "number", label = name) => (
+      <Input
+        aria-label={label}
+        type={type}
+        min={type === "number" ? (name.endsWith("axis") ? 0 : undefined) : undefined}
+        max={type === "number" && name.endsWith("axis") ? 180 : undefined}
+        step={type === "number" ? (name.endsWith("axis") ? 1 : 0.25) : undefined}
+        className="h-9 min-w-0 rounded-none border-0 bg-transparent px-2 text-center shadow-none focus-visible:ring-1"
+        {...register(("data." + name) as `data.${string}`, {
+          setValueAs: (value) => value === "" || value == null ? null : type === "number" ? Number(value) : value,
+        })}
+        onFocus={() => {
+          const match = usage.find((row) => name === `${row.od}_axis` || name === `${row.os}_axis`);
+          if (match) setActiveUsage(match.id);
+        }}
+      />
+    );
+    const select = (name: string, options: Array<[string, string]>, label = name) => (
+      <select
+        aria-label={label}
+        className="h-9 w-full min-w-0 appearance-none bg-transparent px-2 text-center text-sm outline-none focus-visible:ring-1 focus-visible:ring-ring"
+        {...register(("data." + name) as `data.${string}`)}
+      >
+        <option value="">—</option>
+        {options.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
+      </select>
+    );
+    const value = (name: string) => {
+      const raw = data[name];
+      if (raw === "" || raw === null || raw === undefined || typeof raw === "boolean") return null;
+      const parsed = Number(raw);
+      return Number.isFinite(parsed) ? parsed : null;
+    };
+    const totalPd = (od: string, os: string) => {
+      const right = value(od);
+      const left = value(os);
+      return right === null || left === null ? "—" : (right + left).toFixed(1);
+    };
+    const active = usage.find((row) => row.id === activeUsage) ?? usage[0];
+    const axisConvention = data.axis_convention === "international" ? "international" : "tabo";
+    const toggleConvention = () => {
+      const next = axisConvention === "tabo" ? "international" : "tabo";
+      usage.forEach((row) => {
+        const name = `${row.os}_axis`;
+        const axis = value(name);
+        if (axis !== null) setValue(("data." + name) as `data.${string}`, axis === 0 ? 180 : 180 - axis, { shouldDirty: true });
+      });
+      setValue("data.axis_convention", next, { shouldDirty: true });
+    };
+    const transposeAll = () => {
+      let incomplete = false;
+      let changed = false;
+      usage.forEach((row) => ([row.od, row.os] as const).forEach((eye) => {
+        const sphere = value(`${eye}_sphere`);
+        const cylinder = value(`${eye}_cylinder`);
+        const axis = value(`${eye}_axis`);
+        if (cylinder === null || cylinder === 0) return;
+        if (sphere === null || axis === null) { incomplete = true; return; }
+        const result = transposeCylinder(sphere, cylinder, axis);
+        if (!result) { incomplete = true; return; }
+        setValue(("data." + eye + "_sphere") as `data.${string}`, result.sphere, { shouldDirty: true });
+        setValue(("data." + eye + "_cylinder") as `data.${string}`, result.cylinder, { shouldDirty: true });
+        setValue(("data." + eye + "_axis") as `data.${string}`, result.axis, { shouldDirty: true });
+        changed = true;
+      }));
+      setMessage(incomplete ? t("optical.tools.transposeMissing") : changed ? optometryText("transposeComplete", "Transposition applied.") : optometryText("nothingToTranspose", "No cylinders to transpose."));
+    };
+    const baseHorizontal: Array<[string, string]> = [["in", optometryText("baseIn", "In")], ["out", optometryText("baseOut", "Out")]];
+    const baseVertical: Array<[string, string]> = [["up", optometryText("baseUp", "Up")], ["down", optometryText("baseDown", "Down")]];
+    const dominance: Array<[string, string]> = [["od", "OD"], ["os", "OS"], ["balanced", optometryText("notDefined", "Not defined")]];
+    const source: Array<[string, string]> = [["in_house", optometryText("sourceInHouse", "In-house")], ["eye_doctor", optometryText("sourceEyeDoctor", "Eye doctor")], ["previous_glasses", optometryText("sourcePreviousGlasses", "Previous glasses")]];
+    return <section className="mx-auto max-w-[1120px] space-y-5 text-foreground" aria-label={t("optical.form.clinicalMeasurements")}>
+      <header className="border-b pb-4">
+        <h2 className="text-xl font-semibold tracking-tight">VistaExpress <span className="text-muted-foreground">360</span></h2>
+        <p className="text-sm text-muted-foreground">{optometryText("singlePrescription", "OPTOMETRIC RECORD · SINGLE PRESCRIPTION")}</p>
+      </header>
+      <div className="grid gap-3 sm:grid-cols-[1fr_1fr]">
+        <div className="space-y-1"><Label htmlFor="optical-customer">{optometryText("customer", "Customer")}</Label><Input id="optical-customer" readOnly value={customerName || `${optometryText("customer", "Customer")} #${customerId}`} /></div>
+        <div className="space-y-1"><Label htmlFor="optical-date">{optometryText("date", "Date")}</Label><Input id="optical-date" type="date" {...register("recorded_on", { required: t("optical.form.errors.recordedOnRequired") })} /></div>
+      </div>
+      <div className="flex flex-wrap items-end justify-end gap-2">
+        <Label htmlFor="optical-active-axis" className="pb-2">{optometryText("editAxisFor", "Edit axis for")}</Label>
+        <select id="optical-active-axis" value={activeUsage} onChange={(event) => setActiveUsage(event.target.value as (typeof usage)[number]["id"])} className={selectStyle + " w-40"}>
+          {usage.map((row) => <option key={row.id} value={row.id}>{row.label}</option>)}
+        </select>
+      </div>
+      <section className="grid gap-6 xl:grid-cols-2">
+        {(["od", "os"] as const).map((eye) => {
+          const field = eye === "od" ? active.od : active.os;
+          const isLeft = eye === "os";
+          return <section key={eye} className={"relative flex flex-col items-center px-2 " + (eye === "od" ? "xl:border-r xl:pr-8" : "xl:pl-2")}>
+            <div className="w-full max-w-[320px]">
+              <OpticalAxisGoniometer
+                id={`optometry-${eye}-${active.id}-axis-dial`}
+                value={data[`${field}_axis`]}
+                disabled={isSubmitting}
+                mirrored={isLeft && axisConvention === "international"}
+                onChange={(axis) => setValue(("data." + field + "_axis") as `data.${string}`, axis, { shouldDirty: true })}
+              />
+            </div>
+            <h3 className="mt-1 text-base font-bold uppercase">{eye === "od" ? optometryText("rightEye", "RIGHT EYE") : optometryText("leftEye", "LEFT EYE")}</h3>
+            {isLeft && <div className="absolute right-0 top-1 flex flex-col gap-1"><Button type="button" size="sm" className="h-auto min-h-0 px-2 py-1 text-[11px]" onClick={toggleConvention}>{axisConvention === "tabo" ? "TABO / International" : "International / TABO"}</Button><Button type="button" size="sm" className="h-auto min-h-0 px-2 py-1 text-[11px]" onClick={transposeAll}>{optometryText("transpose", "TRANSPOSE")}</Button></div>}
+          </section>;
+        })}
+      </section>
+      <div className="overflow-x-auto border">
+        <table className="w-full min-w-[850px] border-collapse text-sm">
+          <thead><tr className="bg-muted/30"><th rowSpan={2} className="border p-2">{optometryText("use", "Use")}</th><th colSpan={4} className="border p-2">{optometryText("rightEye", "RIGHT EYE")}</th><th colSpan={4} className="border p-2">{optometryText("leftEye", "LEFT EYE")}</th><th rowSpan={2} className="border p-2">PD<br />mm</th></tr><tr className="bg-muted/30">{["SPH", "CYL", "AXIS", "½ PD", "SPH", "CYL", "AXIS", "½ PD"].map((label, index) => <th key={index} className="border p-2">{label}</th>)}</tr></thead>
+          <tbody>{usage.map((row) => <tr key={row.id} className={row.id === activeUsage ? "bg-primary/5" : ""}><th className="border p-2 text-left">{row.label}</th>{[row.od, row.os].flatMap((eye) => ["sphere", "cylinder", "axis"].map((metric) => <td key={`${eye}-${metric}`} className="border p-0">{input(`${eye}_${metric}`, "number", `${row.label} ${eye} ${metric}`)}</td>).concat([<td key={`${eye}-pd`} className="border p-0">{input(eye === row.od ? row.odPd : row.osPd, "number", `${row.label} ${eye} half PD`)}</td>]))}<td className="border p-2 text-center font-medium">{totalPd(row.odPd, row.osPd)}</td></tr>)}</tbody>
+        </table>
+      </div>
+      <section className="space-y-2"><h3 className="text-sm font-bold uppercase">{optometryText("prisms", "PRISMS")}</h3><div className="grid gap-5 lg:grid-cols-2">{(["od", "os"] as const).map((eye) => <div key={eye} className="overflow-hidden border"><div className="border-b bg-muted/30 p-2 text-center text-sm font-semibold">{eye === "od" ? optometryText("rightEye", "RIGHT EYE") : optometryText("leftEye", "LEFT EYE")}</div><div className="grid grid-cols-4"><Label className="border-b border-r p-2 text-center text-xs">{optometryText("prismHorizontal", "PRISM H (Δ)")}</Label><Label className="border-b border-r p-2 text-center text-xs">{optometryText("baseHorizontal", "Base H")}</Label><Label className="border-b border-r p-2 text-center text-xs">{optometryText("prismVertical", "PRISM V (Δ)")}</Label><Label className="border-b p-2 text-center text-xs">{optometryText("baseVertical", "Base V")}</Label><div className="border-r">{input(`ph_${eye}`, "number")}</div><div className="border-r">{select(`ph_base_${eye}`, baseHorizontal)}</div><div className="border-r">{input(`pv_${eye}`, "number")}</div><div>{select(`pv_base_${eye}`, baseVertical)}</div></div></div>)}</div></section>
+      <section className="grid gap-4 xl:grid-cols-[1.55fr_1.45fr_1fr]">
+        <div className="overflow-hidden border"><table className="w-full text-sm"><thead><tr className="bg-muted/30"><th className="border p-2">{optometryText("visualAcuity", "Visual acuity")}</th><th className="border p-2">OD</th><th className="border p-2">{optometryText("binocular", "Binocular")}</th><th className="border p-2">OS</th></tr></thead><tbody>{[["natural", optometryText("uncorrected", "Uncorrected"), "va_natural_od", "va_natural_binocular", "va_natural_os"], ["corrected", optometryText("corrected", "Corrected"), "va_corrected_od", "va_corrected_binocular", "va_corrected_os"]].map((row) => <tr key={row[0]}><th className="border p-2 text-left">{row[1]}</th>{row.slice(2).map((name) => <td key={name} className="border p-0">{input(name, "number")}</td>)}</tr>)}</tbody></table></div>
+        <div className="overflow-hidden border"><table className="w-full text-sm"><thead><tr className="bg-muted/30"><th className="border p-2">{optometryText("phorias", "Phorias")}</th><th className="border p-2">{optometryText("uncorrected", "Uncorrected")}</th><th className="border p-2">{optometryText("corrected", "Corrected")}</th></tr></thead><tbody>{[["distance", optometryText("distance", "Distance")], ["near", optometryText("near", "Near")]].map(([range, label]) => <tr key={range}><th className="border p-2 text-left">{label}</th><td className="border p-0">{input(`${range}_phoria_natural`, "text")}</td><td className="border p-0">{input(`${range}_phoria_corrected`, "text")}</td></tr>)}</tbody></table></div>
+        <div className="overflow-hidden border"><table className="w-full text-sm"><thead><tr className="bg-muted/30"><th className="border p-2">{optometryText("dominance", "Dominance")}</th><th className="border p-2">{optometryText("eye", "Eye")}</th></tr></thead><tbody>{[["distance", optometryText("distance", "Distance")], ["near", optometryText("near", "Near")]].map(([range, label]) => <tr key={range}><th className="border p-2 text-left">{label}</th><td className="border p-0">{select(`${range}_dominance`, dominance)}</td></tr>)}</tbody></table></div>
+      </section>
+      <section className="grid gap-4 xl:grid-cols-[1fr_1.85fr]">
+        <div className="space-y-3"><label className="flex items-center gap-2 border-b pb-2 text-sm font-medium"><input type="checkbox" checked={data.current_glasses === true || data.current_glasses === 1 || data.current_glasses === "1"} onChange={(event) => setValue("data.current_glasses", event.target.checked, { shouldDirty: true })} />{optometryText("currentGlasses", "Current glasses")}</label><div className="grid grid-cols-2 gap-3"><div className="space-y-1"><Label>{optometryText("prescribedBy", "Prescribed by")}</Label>{input("prescribed_by", "text")}</div><div className="space-y-1"><Label>{optometryText("date", "Date")}</Label>{input("prescription_date", "date")}</div></div><div className="space-y-1"><Label>{optometryText("checkedBy", "Checked by")}</Label>{input("checked_by", "text")}</div><div className="grid grid-cols-2 gap-3"><div className="space-y-1"><Label>{optometryText("nextRecall", "Next recall")}</Label>{input("next_recall_1", "date")}</div><div className="space-y-1"><Label>{optometryText("reason", "Reason")}</Label>{input("next_recall_reason_1", "text")}</div><div className="space-y-1"><Label>{optometryText("nextRecall", "Next recall")}</Label>{input("next_recall_2", "date")}</div><div className="space-y-1"><Label>{optometryText("reason", "Reason")}</Label>{input("next_recall_reason_2", "text")}</div></div><div className="grid gap-3 sm:grid-cols-2"><div className="space-y-1"><Label>{t("optical.form.practitioner")}</Label><Input className="h-9" {...register("practitioner", { required: t("optical.form.errors.practitionerRequired") })} /></div><div className="space-y-1"><Label>{optometryText("measurementContext", "Measurement context")}</Label><Input className="h-9" {...register("data.measurement_context")} /></div></div></div>
+        <div className="space-y-1"><Label>{optometryText("notes", "Notes")}</Label><Textarea className="min-h-64 resize-y rounded-none" {...register("data.notes")} /></div>
+      </section>
+      <p className="text-xs text-muted-foreground">{optometryText("instruction", "Select Distance, Intermediate or Near to link the axis dials to the corresponding row. Total PD is calculated from both half-PDs. Transposition applies to all complete rows.")}</p>
+      <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" size="sm" onClick={calculateAdditions}>{t("optical.tools.calculateAdditions")}</Button><Button type="button" variant="outline" size="sm" onClick={copyOdToOs}>{t("optical.tools.copyOdToOs")}</Button></div>
+      <fieldset className="flex flex-wrap items-center gap-4 border-t pt-4"><legend className="pr-3 text-sm font-semibold">{optometryText("source", "Source")}</legend>{source.map(([sourceValue, label]) => <label key={sourceValue} className="flex items-center gap-2 text-sm"><input type="radio" value={sourceValue} {...register("data.source")} />{label}</label>)}</fieldset>
+    </section>;
+  };
   return (
     <Sheet
       open
@@ -245,8 +403,8 @@ export default function OpticalForm({
         if (!open && !isSubmitting) onClose();
       }}
     >
-      <SheetContent className="h-dvh w-screen max-w-none overflow-y-auto rounded-none border-l p-6 sm:max-w-none">
-        <SheetHeader>
+      <SheetContent className="h-dvh w-screen max-w-none overflow-y-auto rounded-none border-l p-4 sm:max-w-none sm:p-6">
+        <SheetHeader className={definition.kind === "optometry" ? "sr-only" : undefined}>
           <SheetTitle>
             {record
               ? t("optical.form.editDraft")
@@ -256,8 +414,9 @@ export default function OpticalForm({
             {t("optical.form.description")}
           </SheetDescription>
         </SheetHeader>
-        <form onSubmit={save} className="mt-6 space-y-6">
+        <form onSubmit={save} className={definition.kind === "optometry" ? "space-y-6" : "mt-6 space-y-6"}>
           <fieldset disabled={isSubmitting} className="space-y-5">
+            {definition.kind === "optometry" ? renderOptometrySheet() : <>
             <div className="grid sm:grid-cols-2 gap-4">
               <div>
                 <Label htmlFor="optical-date">
@@ -417,16 +576,23 @@ export default function OpticalForm({
                 <Button type="button" variant="outline" size="sm" onClick={calculateVertexConversion}>{t("optical.tools.convertVertex")}</Button>
               </section>
             )}
+            </>}
           </fieldset>
           {message && (
             <p role="alert" className="text-destructive">
               {message}
             </p>
           )}
-          <div className="flex gap-3">
+          <div className="flex flex-wrap gap-3">
+            {definition.kind === "optometry" && <Button type="button" variant="outline" onClick={() => window.print()}>{optometryText("printPdf", "Print / PDF")}</Button>}
             <Button type="submit" disabled={isSubmitting}>
               {isSubmitting ? t("common.saving") : t("optical.form.saveDraft")}
             </Button>
+            {definition.kind === "optometry" && !record && <Button type="button" variant="secondary" disabled={isSubmitting} onClick={() => {
+              reset({ recorded_on: new Date().toLocaleDateString("en-CA"), practitioner: "", prescription_id: "", source_record_id: null, data: {} });
+              setActiveUsage("distance");
+              setMessage("");
+            }}>{optometryText("newPrescription", "New prescription")}</Button>}
             <Button
               type="button"
               variant="outline"

@@ -707,7 +707,7 @@ export default function CustomerForm({
         if (!open && !isSubmitting) onClose();
       }}
     >
-      <SheetContent className="w-full overflow-y-auto sm:max-w-xl">
+      <SheetContent className="w-[calc(100vw-1.5rem)] overflow-y-auto sm:w-[94vw] sm:max-w-[1280px]">
         <SheetHeader>
           <SheetTitle>
             {customer ? t("customers.edit") : t("customers.new")}

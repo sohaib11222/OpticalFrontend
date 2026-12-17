@@ -1,4 +1,4 @@
-export type OpticalData = Record<string, string | number | null>;
+export type OpticalData = Record<string, string | number | boolean | null>;
 
 const number = (value: unknown) => {
   const parsed = typeof value === "number" ? value : Number(value);
@@ -37,7 +37,13 @@ export function vertexConvertedPower(spectaclePower: unknown, vertexDistanceMm: 
 export function copyEyeData(data: OpticalData, from: "od", to: "os"): OpticalData {
   const copied: OpticalData = { ...data };
   for (const [key, value] of Object.entries(data)) {
-    if (key.startsWith(from + "_")) copied[to + key.slice(from.length)] = value;
+    if (key.startsWith(from + "_")) {
+      copied[to + key.slice(from.length)] = value;
+    } else if (key.includes("_" + from + "_")) {
+      copied[key.replace("_" + from + "_", "_" + to + "_")] = value;
+    } else if (key.endsWith("_" + from)) {
+      copied[key.slice(0, -from.length) + to] = value;
+    }
   }
   return copied;
 }

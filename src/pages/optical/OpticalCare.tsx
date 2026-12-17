@@ -261,6 +261,7 @@ export default function OpticalCare({
           <OpticalForm
             key={typeof editor === "string" ? "new" : editor.id}
             customerId={customer.id}
+            customerName={`${customer.first_name} ${customer.last_name}`}
             definition={definition}
             record={editor === "new" ? undefined : editor}
             onClose={() => setEditor(null)}
@@ -461,6 +462,7 @@ export function OpticalQuickRecord({
     <OpticalForm
       key={kind}
       customerId={customer.id}
+      customerName={`${customer.first_name} ${customer.last_name}`}
       definition={definition}
       onClose={onClose}
       onSaved={() => onSaved()}
