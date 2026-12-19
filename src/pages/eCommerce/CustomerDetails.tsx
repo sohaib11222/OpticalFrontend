@@ -19,14 +19,10 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { Customer, CustomerEvent, Page } from "../../../../contracts/customers";
 import type { OpticalDefinition } from "../../../../contracts/optical";
-import { openWhatsAppWeb, whatsappWebUrl } from "../../../../contracts/operations/shared";
+import CustomerWhatsApp from "./CustomerWhatsApp";
 import CustomerForm from "./CustomerForm";
 import CustomerFamilyPanel from "./CustomerFamilyPanel";
 import CustomerPrivacyPanel from "./CustomerPrivacyPanel";
-
-function openCustomerWhatsApp(phone: string, name: string) {
-  openWhatsAppWeb(whatsappWebUrl(phone, `Hello ${name},`));
-}
 
 /** Reused by the standalone customer URL and the new selection workspace. */
 export default function CustomerDetails({ customerId, embedded = false }: { customerId?: number; embedded?: boolean }) {
@@ -113,7 +109,7 @@ export default function CustomerDetails({ customerId, embedded = false }: { cust
         <div className="flex flex-wrap gap-2">
           {c.status === "active" && user?.permissions.includes("communications.send") && user.permissions.includes("communications.read") && <>
             {c.email && <Button variant="outline" asChild><Link to={'/communications?' + new URLSearchParams({ customer: String(c.id), compose: "email" })}>{t("ops.email")}</Link></Button>}
-            {c.phone && <Button variant="outline" onClick={() => openCustomerWhatsApp(c.phone!, `${c.first_name} ${c.last_name}`)}>{t("ops.whatsapp")}</Button>}
+            {c.phone && <CustomerWhatsApp customer={c} shopCountry={user?.shop?.country} label={t("ops.whatsapp")} clickToChat={embedded} />}
           </>}
           {canWrite && user?.permissions.includes("customers.archive") && <Button variant="outline" onClick={() => { setMessage(""); setStatusOpen(true); }}>{c.status === "active" ? t("customers.archive") : t("customers.restore")}</Button>}
         </div>

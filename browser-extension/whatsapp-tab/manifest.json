@@ -1,0 +1,25 @@
+{
+  "manifest_version": 3,
+  "name": "Optical Shop WhatsApp Tab",
+  "version": "1.0.0",
+  "description": "Open Optical Shop customer chats in the WhatsApp Web tab already in this browser profile.",
+  "host_permissions": [
+    "https://web.whatsapp.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://vistaexpressbusiness.com/*",
+        "http://localhost/*",
+        "http://127.0.0.1/*"
+      ],
+      "js": [
+        "customer-click.js"
+      ],
+      "run_at": "document_start"
+    }
+  ]
+}

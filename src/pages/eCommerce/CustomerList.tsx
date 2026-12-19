@@ -29,11 +29,7 @@ import {
 } from "@/components/ui/table";
 import CustomerForm from "./CustomerForm";
 import type { Customer, ResourcePage } from "../../../../contracts/customers";
-import { openWhatsAppWeb, whatsappWebUrl } from "../../../../contracts/operations/shared";
-
-function openCustomerWhatsApp(phone: string, name: string) {
-  openWhatsAppWeb(whatsappWebUrl(phone, `Hello ${name},`));
-}
+import CustomerWhatsApp from "./CustomerWhatsApp";
 
 export default function CustomerList() {
   const { user } = useSession();
@@ -260,7 +256,7 @@ export default function CustomerList() {
                     </Button>
                     {canMessage && c.status === 'active' && <div className="flex flex-wrap gap-1 mt-2">
                       {c.email && <Button variant="outline" size="sm" onClick={() => navigate('/communications?' + new URLSearchParams({ customer: String(c.id), compose: 'email' }))}>{t('ops.email')}</Button>}
-                      {c.phone && <Button variant="outline" size="sm" onClick={() => openCustomerWhatsApp(c.phone!, `${c.first_name} ${c.last_name}`)}>{t('ops.whatsapp')}</Button>}
+                      {c.phone && <CustomerWhatsApp customer={c} shopCountry={user?.shop?.country} label={t('ops.whatsapp')} size="sm" />}
                     </div>}
                   </TableCell>
                 </TableRow>
