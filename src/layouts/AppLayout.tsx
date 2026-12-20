@@ -16,7 +16,7 @@ import "./desktop-crm.css";
 import { HorizontalNav } from "@/components/horizontal-nav";
 export default function AppLayout() {
   const { user } = useSession();
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const { pathname } = useLocation();
   const isCustomerWorkspace = pathname.replace(/\/$/, "") === "/customer-workspace";
   const isCustomerModule = /^\/(?:customer-workspace|customers|customer-imports)(?:\/|$)/.test(pathname);
@@ -73,15 +73,16 @@ export default function AppLayout() {
   return (
     <div className="crm-desktop flex min-h-screen flex-col bg-background">
       <header ref={headerRef} className="crm-app-header sticky top-0 z-40 border-b">
-        <div className="crm-app-titlebar flex min-h-10 w-full items-center gap-2 px-2 sm:px-3">
+        <div className="crm-app-titlebar">
           <Link to="/" className="flex shrink-0 items-center gap-2 text-sm font-semibold focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring">
-            <span className="flex size-7 items-center justify-center">
-              <Glasses className="size-4" />
-            </span>
-            <span className="hidden sm:inline">{t("app.name")}</span>
+            <Glasses className="size-4" aria-hidden="true" />
+            <span>{t("app.name")}</span>
           </Link>
-          {canSearchCustomers && !isCustomerModule && <CustomerQuickSearch />}
-          <div className="ml-auto flex shrink-0 items-center gap-1">
+          {user?.shop?.name && <span className="crm-app-shop">{user.shop.name}</span>}
+          <span className="crm-app-language-tag">{language.toUpperCase()}</span>
+        </div>
+        <div className="crm-app-utilities">
+          <div className="crm-app-utility-controls">
             {canAccessVerifiedAccount(user) &&
               user.shop?.status === "active" &&
               user.permissions.includes("notices.read") && (
@@ -92,7 +93,7 @@ export default function AppLayout() {
             <UserDropdown />
           </div>
         </div>
-        <HorizontalNav>{canSearchCustomers && isCustomerWorkspace && <CustomerSelectionBand />}</HorizontalNav>
+        <HorizontalNav toolbarEnd={canSearchCustomers && !isCustomerModule ? <CustomerQuickSearch /> : undefined}>{canSearchCustomers && isCustomerWorkspace && <CustomerSelectionBand />}</HorizontalNav>
       </header>
       <main className="flex-1 p-4 sm:p-6">
         <Outlet />

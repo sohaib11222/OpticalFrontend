@@ -75,17 +75,18 @@ export function CustomerQuickSearch() {
   const showResults = open && query.trim().length >= MINIMUM_QUERY_LENGTH;
 
   return (
-    <div className="relative hidden min-w-0 flex-1 sm:block sm:max-w-sm lg:max-w-md">
-      <label className="sr-only" htmlFor="customer-quick-search">
+    <div className="crm-quick-search relative min-w-0 flex-1">
+      <label className="crm-quick-search-label" htmlFor="customer-quick-search">
         {t("customers.quickSearchLabel")}
       </label>
-      <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+      <Search className="crm-quick-search-icon pointer-events-none absolute text-muted-foreground" />
       <Input
         id="customer-quick-search"
         type="search"
         autoComplete="off"
         value={query}
-        placeholder={t("customers.searchPlaceholder")}
+        placeholder={t("desktop.quickSearchPlaceholder")}
+        title={t("customers.searchPlaceholder")}
         className="h-9 bg-background pl-9 pr-9"
         role="combobox"
         aria-autocomplete="list"

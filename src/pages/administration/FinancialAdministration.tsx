@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { api, useSession } from "@/auth/session";
 import { useApiResource } from "@/hooks/use-api-resource";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -25,11 +26,12 @@ const administrationStatus = (t: TranslateFn, value: string) => t(`admin.status.
 export default function FinancialAdministration() {
   const { user } = useSession();
   const { t } = useTranslation();
+  const [params] = useSearchParams();
   const canAccounting = Boolean(user?.permissions.includes("accounting.read"));
   const canFiscal = Boolean(user?.permissions.includes("fiscal.read"));
   const canCompliance = Boolean(user?.permissions.includes("compliance.read"));
   if (!canAccounting && !canFiscal && !canCompliance) return <p role="alert">{t("admin.noAccess")}</p>;
-  return <Tabs defaultValue={canAccounting ? "payables" : canFiscal ? "fiscal" : "compliance"} className="space-y-5">
+  return <Tabs defaultValue={canAccounting ? (params.get("tab") === "cash" ? "cash" : "payables") : canFiscal ? "fiscal" : "compliance"} className="space-y-5">
     <div><h1 className="text-2xl font-semibold">{t("admin.title")}</h1><p className="text-muted-foreground">{t("admin.subtitle")}</p></div>
     <TabsList className="h-auto max-w-full flex-wrap justify-start"><TabsTrigger value="payables" disabled={!canAccounting}>{t("admin.payables")}</TabsTrigger><TabsTrigger value="cash" disabled={!canAccounting}>{t("admin.cashBank")}</TabsTrigger><TabsTrigger value="fiscal" disabled={!canFiscal}>{t("admin.fiscal")}</TabsTrigger><TabsTrigger value="compliance" disabled={!canCompliance}>{t("admin.compliance")}</TabsTrigger></TabsList>
     <TabsContent value="payables"><Payables /></TabsContent><TabsContent value="cash"><CashAndBank /></TabsContent><TabsContent value="fiscal"><FiscalDocuments /></TabsContent><TabsContent value="compliance"><ComplianceRegister /></TabsContent>

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/auth/session";
-export function useApiResource<T>(path: string, refreshToken?: number) {
+export type ResourceLoader<T> = (path: string, signal: AbortSignal) => Promise<T>;
+
+export function useApiResource<T>(path: string | null, refreshToken?: number, loader?: ResourceLoader<T>) {
   const [value, setValue] = useState<{ path: string; data: T } | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -13,6 +15,8 @@ export function useApiResource<T>(path: string, refreshToken?: number) {
     else setRevision((v) => v + 1);
   }, []);
   useEffect(() => {
+    if (path === null) return;
+    const requestPath = path;
     const controller = new AbortController();
     active.current = controller;
     refreshQueued.current = false;
@@ -20,8 +24,8 @@ export function useApiResource<T>(path: string, refreshToken?: number) {
       setLoading(true);
       setError("");
       try {
-        const data = await api.request<T>(path, { signal: controller.signal });
-        if (!controller.signal.aborted) setValue({ path, data });
+        const data = loader ? await loader(requestPath, controller.signal) : await api.request<T>(requestPath, { signal: controller.signal });
+        if (!controller.signal.aborted) setValue({ path: requestPath, data });
       } catch (e) {
         if (!controller.signal.aborted)
           setError(e instanceof Error ? e.message : "Unable to load data.");
@@ -41,11 +45,11 @@ export function useApiResource<T>(path: string, refreshToken?: number) {
       controller.abort();
       if (active.current === controller) active.current = null;
     };
-  }, [path, revision, refreshToken]);
+  }, [path, revision, refreshToken, loader]);
   return {
     data: value?.path === path ? value.data : null,
     error,
-    loading,
+    loading: path !== null && loading,
     reload,
   };
 }

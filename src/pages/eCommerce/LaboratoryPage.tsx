@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { api, useSession } from "@/auth/session";
 import { useApiResource } from "@/hooks/use-api-resource";
 import { Button } from "@/components/ui/button";
@@ -20,13 +20,25 @@ type PurchaseOrder = { id: number; number: string; status: string; supplier_id: 
 export default function LaboratoryPage() {
   const { user } = useSession();
   const { t } = useTranslation();
-  const [status, setStatus] = useState("");
+  const [params, setParams] = useSearchParams();
+  const [status, setStatus] = useState(params.get("status") === "ready" ? "ready" : "");
+  const queryJob = params.get("job_id");
+  const queryId = queryJob && /^[1-9]\d*$/.test(queryJob) ? Number(queryJob) : 0;
   const [selected, setSelected] = useState<number | null>(null);
+  const jobId = Number.isSafeInteger(queryId) && queryId > 0 ? selected ?? queryId : selected;
+  const closeJob = () => {
+    setSelected(null);
+    if (queryJob !== null) setParams(previous => {
+      const next = new URLSearchParams(previous);
+      next.delete("job_id");
+      return next;
+    }, { replace: true });
+  };
   const jobs = useApiResource<Page<LaboratoryJob>>("/laboratory-jobs?" + new URLSearchParams(status ? { status } : {}));
   if (!user?.permissions.includes("laboratory.read")) return <p role="alert">{t("lab.noAccess")}</p>;
   return <div className="space-y-6"><div className="flex flex-wrap items-end justify-between gap-3"><div><h1 className="text-2xl font-semibold">{t("lab.title")}</h1><p className="text-muted-foreground">{t("lab.subtitle")}</p></div><div className="flex items-end gap-2"><div><Label htmlFor="job-status">{t("lab.status")}</Label><select id="job-status" className="mt-1 h-9 rounded-md border bg-background px-3 text-sm" value={status} onChange={(event) => setStatus(event.target.value)}><option value="">{t("lab.all")}</option>{(["ordered", "in_progress", "quality_control", "ready", "delivered", "cancelled"] as LaboratoryStatus[]).map((value) => <option key={value} value={value}>{labStatus(t, value)}</option>)}</select></div><Button variant="outline" onClick={jobs.reload}>{t("common.refresh")}</Button></div></div>
     <Card><CardContent className="pt-6 overflow-x-auto"><Table><TableHeader><TableRow><TableHead>{t("lab.job")}</TableHead><TableHead>{t("lab.customer")}</TableHead><TableHead>{t("lab.order")}</TableHead><TableHead>{t("lab.laboratory")}</TableHead><TableHead>{t("lab.expectedDelivery")}</TableHead><TableHead>{t("lab.status")}</TableHead><TableHead /></TableRow></TableHeader><TableBody>{jobs.data?.data.map((job) => <TableRow key={job.id}><TableCell className="font-medium">{job.number}</TableCell><TableCell>{job.customer?.first_name} {job.customer?.last_name}</TableCell><TableCell>{job.order && <Link className="underline" to={'/orders/' + job.order.id}>{job.order.number}</Link>}</TableCell><TableCell>{job.laboratory?.name ?? t("lab.unassigned")}</TableCell><TableCell>{job.expected_on ?? "—"}</TableCell><TableCell><Badge variant={job.status === "ready" ? "default" : "outline"}>{labStatus(t, job.status)}</Badge></TableCell><TableCell><Button size="sm" variant="outline" onClick={() => setSelected(job.id)}>{t("lab.open")}</Button></TableCell></TableRow>)}</TableBody></Table>{jobs.error && <p role="alert" className="mt-3 text-destructive">{t("lab.loadFailed")}</p>}{!jobs.loading && !jobs.data?.data.length && <p className="text-muted-foreground">{t("lab.none")}</p>}</CardContent></Card>
-    {selected && <LaboratoryJobDetails id={selected} close={() => setSelected(null)} changed={jobs.reload} />}
+    {jobId && <LaboratoryJobDetails key={jobId} id={jobId} close={closeJob} changed={jobs.reload} />}
     {user?.permissions.includes("shop.update") && <OpticalServiceCatalogue />}
   </div>;
 }

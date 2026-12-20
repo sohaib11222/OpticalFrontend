@@ -1,3 +1,4 @@
+import { HomeOverview } from "./HomeOverview";
 import OperationsWorkspace from "@/pages/operations/OperationsWorkspace";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -42,9 +43,8 @@ type Dashboard = {
 };
 export default function EcommerceDashboard() {
   const { user } = useSession();
-  const { t } = useTranslation();
   if (user?.permissions.includes("reports.read")) return <ShopDashboard />;
-  return <div className="space-y-4"><h1 className="text-2xl font-semibold">{t("nav.dashboard")}</h1><OperationsWorkspace module="daily" compact /></div>;
+  return <HomeOverview><OperationsWorkspace module="daily" compact /></HomeOverview>;
 }
 function ShopDashboard() {
   const { user } = useSession();
@@ -64,35 +64,36 @@ function ShopDashboard() {
       "confirmed_orders",
       "/orders?status=confirmed",
       ShoppingBag,
-      "bg-gradient-to-tr from-[#ee0979] to-[#ff6a00]",
+      "text-[var(--crm-accent)]",
     ],
     [
       "dashboard.card.activeCustomers",
       "active_customers",
       "/customers",
       Users,
-      "bg-gradient-to-tr from-[#17ad37] to-[#98ec2d]",
+      "text-[var(--crm-accent)]",
     ],
     [
       "dashboard.card.lowStockProducts",
       "low_stock_products",
       "/inventory?low=1",
       PackageSearch,
-      "bg-gradient-to-tr from-[#7928ca] to-[#ff0080]",
+      "text-[var(--crm-accent)]",
     ],
     [
       "dashboard.card.todayAppointments",
       "today_appointments",
       "/agenda",
       CalendarDays,
-      "bg-gradient-to-tr from-[#00c6fb] to-[#005bea]",
+      "text-[var(--crm-accent)]",
     ],
   ] as const;
   return (
-    <div className="ecommerce-dashboard space-y-6">
+    <HomeOverview period={period} setPeriod={setPeriod} refreshReports={r.reload} reportsBusy={r.loading}>
+    <div className="ecommerce-dashboard space-y-3">
       <div className="flex flex-wrap justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold">{t("dashboard.title")}</h1>
+          <h2 className="crm-home-band">{t("dashboard.title")}</h2>
           <p className="text-muted-foreground">
             {user?.shop?.name} · {t("dashboard.dailyOperations")}
           </p>
@@ -108,7 +109,7 @@ function ShopDashboard() {
       </div>
       <Card>
         <CardContent className="p-5">
-          <ReportPeriod value={period} zone={zone} onChange={setPeriod} />
+          <ReportPeriod key={query.toString()} value={period} zone={zone} onChange={setPeriod} />
         </CardContent>
       </Card>
       {r.error && (
@@ -130,7 +131,7 @@ function ShopDashboard() {
                   {t("common.viewDetails")}
                 </Link>
               </div>
-              <div className={"rounded-xl p-3 text-white " + gradient}>
+              <div className={"p-1 " + gradient}>
                 <Icon />
               </div>
             </CardContent>
@@ -290,5 +291,6 @@ function ShopDashboard() {
         {t("dashboard.footnote")}
       </p>
     </div>
+    </HomeOverview>
   );
 }

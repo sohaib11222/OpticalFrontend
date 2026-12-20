@@ -59,7 +59,15 @@ function isActive(pathname: string, to: string) {
   return pathname === to || pathname.startsWith(to + "/");
 }
 
-export function HorizontalNav({ children }: { children?: ReactNode }) {
+const DESK_TABS = ["nav.home", "nav.customers", "nav.calendar", "nav.sales", "nav.laboratory", "nav.inventory", "nav.documents", "nav.reports", "nav.vista", "nav.shopSettings"];
+const OWNED_PATHS: Record<string, string[]> = {
+  "nav.customers": ["/customers", "/customer-imports"],
+  "nav.inventory": ["/inventory", "/products", "/product-categories"],
+  "nav.administration": ["/administration", "/employees"],
+  "nav.reports": ["/reports/sales"],
+};
+
+export function HorizontalNav({ children, toolbarEnd }: { children?: ReactNode; toolbarEnd?: ReactNode }) {
   const { user } = useSession();
   const { t } = useTranslation();
   const { pathname } = useLocation();
@@ -141,9 +149,15 @@ export function HorizontalNav({ children }: { children?: ReactNode }) {
     .map((section) => ({ ...section, items: section.items?.filter((item) => item.show) }))
     .filter((section) => section.to ? section.show : section.show || section.items?.length);
 
+  const deskTabs = DESK_TABS.flatMap(key => visible.filter(section => section.label === key));
+  const ordered = [...deskTabs, ...visible.filter(section => !DESK_TABS.includes(section.label))];
+  const sectionIsActive = (section: NavSection) => [section.to, ...(OWNED_PATHS[section.label] ?? []), ...(section.items ?? []).map(item => item.to)]
+    .some(to => !!to && isActive(pathname, to));
+
   return (
-    <nav aria-label={t("app.name")} className="crm-main-nav shrink-0 border-t">
-      <div className="px-3 py-1 xl:hidden">
+    <nav aria-label={t("app.name")} className="crm-nav-frame shrink-0">
+    <div className="crm-nav-toolbar">
+      <div className="crm-nav-mobile">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" size="sm" className="w-full justify-between gap-2 px-3" aria-label={t("app.name")}>
@@ -151,8 +165,8 @@ export function HorizontalNav({ children }: { children?: ReactNode }) {
               <ChevronDown className="size-3.5" />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="w-[min(22rem,calc(100vw-1.5rem))]">
-            {visible.map((section) => {
+          <DropdownMenuContent align="start" className="crm-nav-menu max-h-[var(--radix-dropdown-menu-content-available-height)] w-[min(22rem,calc(100vw-1.5rem))] overflow-y-auto">
+            {ordered.map((section) => {
               const items = section.items ?? [];
               const SectionIcon = section.Icon;
 
@@ -197,34 +211,34 @@ export function HorizontalNav({ children }: { children?: ReactNode }) {
         </DropdownMenu>
       </div>
 
-      <div className="hidden px-3 sm:px-6 xl:block">
-        <div className="crm-module-strip flex min-h-12 flex-wrap items-stretch gap-0 py-1">
-          {visible.map((section) => {
+      <div className="crm-nav-desktop">
+        <div className="crm-module-strip">
+          {ordered.map((section) => {
             if (section.to && section.Icon) {
               const Icon = section.Icon;
               const sectionItems = section.items ?? [];
-              const sectionActive = isActive(pathname, section.to) || sectionItems.some((item) => isActive(pathname, item.to));
+              const sectionActive = sectionIsActive(section);
               return (
-                <div key={section.label} className="crm-module-group flex items-stretch">
+                <div key={section.label} data-module={section.label} className="crm-module-group flex items-stretch">
                   <NavLink
                     to={section.to}
                     className={({ isActive: activeLink }) => cn(
                       buttonVariants({ variant: "ghost", size: "sm" }),
-                      "crm-module-link gap-2 rounded-none border-b-2 border-transparent px-3",
+                      "crm-module-link",
                       (activeLink || sectionActive) && "border-primary bg-accent/60 text-foreground",
                     )}
                   >
-                    <Icon className="size-4" />
-                    {t(section.label)}
+                    <Icon aria-hidden="true" />
+                    <span>{t(section.label)}</span>
                   </NavLink>
                   {sectionItems.length > 0 && (
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="sm" aria-label={t(section.label)} onClick={section.label === "nav.customers" ? undefined : () => navigate(section.to!)} className={cn("crm-module-chevron rounded-none border-b-2 border-transparent px-1.5", sectionActive && "border-primary bg-accent/60 text-foreground")}>
+                        <Button variant="ghost" size="sm" aria-label={t(section.label)} onClick={section.label === "nav.customers" ? undefined : () => navigate(section.to!)} className={cn("crm-module-chevron", sectionActive && "border-primary bg-accent/60 text-foreground")}>
                           <ChevronDown className="size-3.5" />
                         </Button>
                       </DropdownMenuTrigger>
-                      <DropdownMenuContent align="start" className="min-w-52">
+                      <DropdownMenuContent align="start" className="crm-nav-menu min-w-52">
                         {sectionItems.map(({ to, label, Icon: ItemIcon }) => (
                           <DropdownMenuItem key={to} asChild>
                             <Link to={to} className={cn(isActive(pathname, to) && "bg-accent text-accent-foreground")}><ItemIcon />{t(label)}</Link>
@@ -238,7 +252,7 @@ export function HorizontalNav({ children }: { children?: ReactNode }) {
             }
 
             const items = section.items ?? [];
-            const activeSection = items.some((item) => isActive(pathname, item.to));
+            const activeSection = sectionIsActive(section);
             const SectionIcon = section.Icon;
             return (
               <DropdownMenu key={section.label}>
@@ -247,16 +261,16 @@ export function HorizontalNav({ children }: { children?: ReactNode }) {
                     variant="ghost"
                     size="sm"
                     className={cn(
-                      "crm-module-link gap-2 rounded-none border-b-2 border-transparent px-3",
+                      "crm-module-link crm-module-menu-trigger",
                       activeSection && "border-primary bg-accent/60 text-foreground",
                     )}
                   >
-                    {SectionIcon && <SectionIcon className="size-4" />}
-                    {t(section.label)}
-                    <ChevronDown className="size-3.5" />
+                    {SectionIcon && <SectionIcon aria-hidden="true" />}
+                    <span>{t(section.label)}</span>
+                    <ChevronDown className="crm-module-menu-arrow" aria-hidden="true" />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" className="min-w-52">
+                <DropdownMenuContent align="start" className="crm-nav-menu min-w-52">
                   {items.map(({ to, label, Icon }) => (
                     <DropdownMenuItem key={to} asChild>
                       <Link to={to} className={cn(isActive(pathname, to) && "bg-accent text-accent-foreground")}>
@@ -271,7 +285,26 @@ export function HorizontalNav({ children }: { children?: ReactNode }) {
           })}
         </div>
       </div>
-      {children}
+      {toolbarEnd && <div className="crm-nav-search">{toolbarEnd}</div>}
+      <span className="crm-nav-wordmark" aria-hidden="true">{t("app.name")}</span>
+    </div>
+    {deskTabs.length > 0 && <nav aria-label={t("desktop.moduleTabs")} className="crm-nav-tabs">
+      {deskTabs.map(section => {
+        const selected = sectionIsActive(section);
+        const label = t(section.label);
+        const className = cn("crm-nav-tab", selected && "crm-nav-tab-active");
+        if (section.to) return <NavLink key={section.label} to={section.to} aria-label={t("desktop.moduleTab", { name: label })} className={className}>{label}</NavLink>;
+        return <DropdownMenu key={section.label}>
+          <DropdownMenuTrigger aria-label={t("desktop.moduleTab", { name: label })} className={className}>{label}<ChevronDown aria-hidden="true" /></DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="crm-nav-menu min-w-52">
+            {section.items?.map(({ to, label: itemLabel, Icon }) => <DropdownMenuItem key={to} asChild>
+              <Link to={to} aria-current={isActive(pathname, to) ? "page" : undefined}><Icon />{t(itemLabel)}</Link>
+            </DropdownMenuItem>)}
+          </DropdownMenuContent>
+        </DropdownMenu>;
+      })}
+    </nav>}
+    {children}
     </nav>
   );
 }
