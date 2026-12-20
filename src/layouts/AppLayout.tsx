@@ -11,6 +11,7 @@ import ThemeCustomizer from "@/components/theme-customizer";
 import Footer from "@/layouts/Footer";
 import { useTranslation } from "@/i18n";
 import { CustomerQuickSearch } from "@/components/customer-quick-search";
+import "./desktop-crm.css";
 import { HorizontalNav } from "@/components/horizontal-nav";
 export default function AppLayout() {
   const { user } = useSession();
@@ -65,14 +66,14 @@ export default function AppLayout() {
     return () => window.removeEventListener("optical:vista-subscription-required", handleBlocked);
   }, []);
   return (
-    <div className="flex min-h-screen flex-col bg-background">
-      <header ref={headerRef} className="sticky top-0 z-40 border-b bg-background/80 backdrop-blur">
-        <div className="flex h-16 w-full items-center gap-3 px-4 sm:px-6">
-          <Link to="/" className="flex shrink-0 items-center gap-2 rounded-md text-sm font-semibold focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring">
-            <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+    <div className="crm-desktop flex min-h-screen flex-col bg-background">
+      <header ref={headerRef} className="crm-app-header sticky top-0 z-40 border-b">
+        <div className="crm-app-titlebar flex min-h-10 w-full items-center gap-2 px-2 sm:px-3">
+          <Link to="/" className="flex shrink-0 items-center gap-2 text-sm font-semibold focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring">
+            <span className="flex size-7 items-center justify-center">
               <Glasses className="size-4" />
             </span>
-            <span className="hidden lg:inline">{t("app.name")}</span>
+            <span className="hidden sm:inline">{t("app.name")}</span>
           </Link>
           {canAccessVerifiedAccount(user) && user.shop?.status === "active" && user.permissions.includes("customers.read") && <CustomerQuickSearch />}
           <div className="ml-auto flex shrink-0 items-center gap-1">

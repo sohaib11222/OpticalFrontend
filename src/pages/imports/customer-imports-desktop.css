@@ -1,0 +1,40 @@
+
+.crm-imports { font: .8125rem/1.45 var(--crm-font); color: var(--crm-ink); }
+.crm-imports:not(.crm-imports-dialog) {
+  background: var(--crm-frame);
+  border: 1px solid var(--crm-line);
+  padding: .375rem;
+}
+.crm-imports .crm-imports-title {
+  background: linear-gradient(var(--crm-band), var(--crm-band-strong));
+  border: 1px solid var(--crm-line);
+  padding: .375rem .5rem;
+}
+.crm-imports h1 { font-size: .9375rem; color: var(--crm-accent); }
+.crm-imports [data-slot="card"], .crm-imports.crm-imports-dialog {
+  color: var(--crm-ink);
+  border-color: var(--crm-line);
+  background: var(--crm-paper);
+  border-radius: 0;
+  box-shadow: none;
+}
+.crm-imports.crm-imports-dialog {
+  width: calc(100vw - 1rem);
+  max-height: 90dvh;
+  overflow: auto;
+  padding: .75rem;
+  gap: .625rem;
+}
+.crm-imports [data-slot="card-header"] {
+  border-bottom: 1px solid var(--crm-line);
+  background: var(--crm-band);
+  color: var(--crm-accent);
+  padding: .4rem .6rem;
+}
+.crm-imports [data-slot="card-content"] { padding: .5rem; }
+.crm-imports :is(th, td) { border: 1px solid var(--crm-grid); padding: .25rem .5rem; min-height: 1.5rem; }
+.crm-imports th { height: 1.65rem; background: var(--crm-band); color: var(--crm-accent); font-weight: 600; }
+.crm-imports [data-slot="card-content"] button, .crm-imports [data-slot="card-content"] a, .crm-imports [role="dialog"] button,
+.crm-imports .crm-imports-title button { border-radius: 0; }
+.crm-imports :is(input, select, textarea) { border: 1px solid var(--crm-line); border-radius: 0; box-shadow: none; }
+.crm-imports select { min-height: 1.75rem; height: auto; padding: .2rem .4rem; }

@@ -1,3 +1,4 @@
+import "./customer-desktop.css";
 import OperationsWorkspace from "@/pages/operations/OperationsWorkspace";
 import CustomerSales from "./CustomerSales";
 import CustomerCart from "./CustomerCart";
@@ -59,7 +60,7 @@ export default function CustomerDetails({ customerId, embedded = false }: { cust
     return translated !== key ? translated : value;
   };
   const eventLabel = (action: string) => {
-    const key = "customers.event." + action;
+    const key = "customers.event." + action.replace(/\./g, "_");
     const translated = t(key);
     return translated !== key ? translated : action.replace(/\./g, " ").replace(/_/g, " ");
   };
@@ -96,17 +97,32 @@ export default function CustomerDetails({ customerId, embedded = false }: { cust
   );
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex min-w-0 items-center gap-3">
+    <div className="crm-customer-surface crm-customer-detail space-y-6">
+      <div className="crm-customer-heading flex flex-wrap items-center justify-between gap-4">
+        <div className="crm-customer-title crm-customer-summary flex min-w-0 items-center gap-3">
           {!embedded && <Button variant="outline" size="icon" asChild><Link to="/customers" aria-label={t("customers.back")}><ArrowLeft /></Link></Button>}
           <div className="min-w-0">
             <h1 className="truncate text-2xl font-semibold">{c.first_name} {c.last_name}</h1>
             <p className="text-sm text-muted-foreground">{t("customers.customerCreated", { id: c.id, date: formatDate(c.created_at) })}</p>
           </div>
           <Badge variant="secondary">{t("status." + c.status)}</Badge>
+          <dl className="crm-customer-summary-data">
+            {[
+              ["customers.field.first_name", c.first_name],
+              ["customers.field.last_name", c.last_name],
+              ["customers.field.fiscal_code", c.fiscal_code],
+              ["customers.dateOfBirth", c.date_of_birth ? formatDate(c.date_of_birth) : null],
+              ["customers.field.street_address", c.street_address],
+              ["customers.field.city", c.city],
+              ["customers.field.postal_code", c.postal_code],
+              ["customers.field.residence_province_code", c.residence_province_code],
+            ].map(([label, value]) => (
+              <div key={label}><dt>{t(label!)}</dt><dd>{value || "—"}</dd></div>
+            ))}
+          </dl>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="crm-customer-actions flex flex-wrap gap-2">
+          <p className="crm-customer-rail-label">{t("desktop.actions")}</p>
           {c.status === "active" && user?.permissions.includes("communications.send") && user.permissions.includes("communications.read") && <>
             {c.email && <Button variant="outline" asChild><Link to={'/communications?' + new URLSearchParams({ customer: String(c.id), compose: "email" })}>{t("ops.email")}</Link></Button>}
             {c.phone && <CustomerWhatsApp customer={c} shopCountry={user?.shop?.country} label={t("ops.whatsapp")} clickToChat={embedded} />}
@@ -116,11 +132,12 @@ export default function CustomerDetails({ customerId, embedded = false }: { cust
       </div>
       {record.error && <p role="alert">{record.error}</p>}
 
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="crm-customer-sections space-y-4">
         <div
-          className="sticky z-30 -mx-4 border-y bg-background/95 px-4 py-2 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-background/85 sm:-mx-6 sm:px-6"
+          className="crm-customer-rail sticky z-30 -mx-4 border-y bg-background/95 px-4 py-2 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-background/85 sm:-mx-6 sm:px-6"
           style={{ top: "var(--app-header-height, 7rem)" }}
         >
+        <p className="crm-customer-rail-label">{t("customers.profile")}</p>
         <TabsList className="h-auto w-full justify-start gap-1 overflow-x-auto rounded-lg border bg-muted/30 p-1.5">
           <TabsTrigger value="personal" className={customerTabClass}>{t("customers.tabPersonal")}</TabsTrigger>
           {canReadOptical && <>
@@ -198,7 +215,7 @@ export default function CustomerDetails({ customerId, embedded = false }: { cust
       {quickKind && <OpticalQuickRecord customer={c} kind={quickKind} onClose={() => setQuickKind(null)} onSaved={() => { setQuickKind(null); record.reload(); history.reload(); }} />}
 
       <Dialog open={statusOpen} onOpenChange={(open) => { if (!busy) setStatusOpen(open); }}>
-        <DialogContent>
+        <DialogContent className="crm-customer-portal">
           <DialogHeader><DialogTitle>{c.status === "active" ? t("customers.archive") : t("customers.restore")}</DialogTitle><DialogDescription>{t("customers.statusDialogDescription")}</DialogDescription></DialogHeader>
           <Label htmlFor="status-reason">{t("common.reason")}</Label>
           <Textarea id="status-reason" value={reason} onChange={(event) => setReason(event.target.value)} maxLength={1000} />

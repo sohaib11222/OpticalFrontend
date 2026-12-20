@@ -1,3 +1,4 @@
+import "./customer-desktop.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useForm, useWatch } from "react-hook-form";
@@ -369,6 +370,9 @@ export default function CustomerForm({
     return years >= 0 ? String(years) : "";
   }, [formValues.date_of_birth]);
 
+  const importedExtras = Object.entries(customer?.custom_fields ?? {}).filter(
+    ([key]) => !Object.values(PROFILE_EXTRA_STORAGE_KEYS).includes(key),
+  );
   const profileCustomFields = (values: Values) => {
     const combined = { ...(customer?.custom_fields ?? {}) };
     for (const field of PROFILE_EXTRA_FIELDS) {
@@ -437,7 +441,7 @@ export default function CustomerForm({
     }
   });
   const editor = (
-        <form noValidate onSubmit={save} className="space-y-3">
+        <form noValidate onSubmit={save} className="crm-customer-form space-y-3">
           <fieldset onChange={() => { setDistinct(false); setTaxCodeError(""); }} disabled={isSubmitting} className="space-y-3">
             <section className="rounded-md border bg-muted/10 p-3">
               <h3 className="mb-3 font-medium">{t("customers.section.personal")}</h3>
@@ -588,6 +592,15 @@ export default function CustomerForm({
               </div>
             </details>
 
+            {importedExtras.length > 0 && <section className="rounded-md border bg-card p-3">
+              <h3 className="font-medium">{t("customers.additionalInformation")}</h3>
+              <dl className="mt-2 grid gap-2 sm:grid-cols-2">
+                {importedExtras.map(([key, value]) => <div key={key} className="min-w-0 border border-border">
+                  <dt className="bg-muted px-2 py-1 text-xs font-semibold break-words">{key}</dt>
+                  <dd className="px-2 py-1 break-words">{value}</dd>
+                </div>)}
+              </dl>
+            </section>}
             <section className="space-y-3 rounded-md border bg-card p-3">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
@@ -691,7 +704,7 @@ export default function CustomerForm({
   );
   if (inline) {
     return (
-      <section aria-label={t("customers.profile")} className="rounded-lg border bg-card p-4 shadow-sm sm:p-6">
+      <section aria-label={t("customers.profile")} className="crm-customer-personal rounded-lg border bg-card p-4 shadow-sm sm:p-6">
         <div className="mb-6">
           <h2 className="text-lg font-semibold">{t("customers.profile")}</h2>
           <p className="text-sm text-muted-foreground">{t("customers.formDescription")}</p>
@@ -707,7 +720,7 @@ export default function CustomerForm({
         if (!open && !isSubmitting) onClose();
       }}
     >
-      <SheetContent className="w-[calc(100vw-1.5rem)] overflow-y-auto sm:w-[94vw] sm:max-w-[1280px]">
+      <SheetContent className="crm-customer-portal w-[calc(100vw-1.5rem)] overflow-y-auto sm:w-[94vw] sm:max-w-[1280px]">
         <SheetHeader>
           <SheetTitle>
             {customer ? t("customers.edit") : t("customers.new")}

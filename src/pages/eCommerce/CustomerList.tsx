@@ -1,3 +1,4 @@
+import "./customer-desktop.css";
 import OperationsWorkspace from "@/pages/operations/OperationsWorkspace";
 import SourceLinks from "@/pages/integrations/SourceLinks";
 import { useState } from "react";
@@ -74,9 +75,9 @@ export default function CustomerList() {
     }
   }
   return (
-    <div className="space-y-6">
+    <div className="crm-customer-surface crm-customer-list space-y-6">
       <SourceLinks kind="customers" />
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="crm-customer-title flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold">{t("nav.customerList")}</h1>
           <p className="text-muted-foreground">

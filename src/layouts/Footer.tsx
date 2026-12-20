@@ -3,8 +3,8 @@ import { useTranslation } from "@/i18n";
 export default function Footer() {
   const { t } = useTranslation();
   return (
-    <footer className="border-t">
-      <div className="container flex h-14 items-center justify-between text-sm text-muted-foreground">
+    <footer className="crm-app-status border-t">
+      <div className="flex min-h-6 flex-wrap items-center justify-between gap-2 px-2 text-xs text-muted-foreground">
         <a href="https://codervent.com/" rel="noopener noreferrer" className="hover:underline">
          <span>
             © {new Date().getFullYear()}{" "}

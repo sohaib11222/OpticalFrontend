@@ -22,6 +22,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
+import { addRecallDays, decimalAcuity, sphereFromAddition } from "@/lib/clinical-entry";
 import { OpticalAxisGoniometer } from "@/components/optical-axis-goniometer";
 import { calculateAddition, copyEyeData, keratometryRadiusFromDiopters, transposeCylinder, vertexConvertedPower } from "@/lib/optical-calculations";
 interface Values {
@@ -87,6 +88,7 @@ export default function OpticalForm({
     register,
     control,
     handleSubmit,
+    getValues,
     reset,
     setError,
     setValue,
@@ -200,7 +202,84 @@ export default function OpticalForm({
     if (name.startsWith("os_") || name.includes("_os_") || name.endsWith("_os")) return "os";
     return null;
   };
-  const fields = Object.entries(definition.fields);
+  const objectiveMethods = ["autorefractor", "retinoscopy_distance", "retinoscopy_near"];
+  const pdRows = [["pd_monocular_od", "pd_binocular", "pd_monocular_os"], ["near_pd_od", "pd_near", "near_pd_os"]];
+  const acuityRows = [["va_natural_od", "va_natural_binocular", "va_natural_os"], ["va_corrected_od", "va_corrected_binocular", "va_corrected_os"]];
+  const examinationGridKeys = [...pdRows.flat(), ...acuityRows.flat()];
+  const fields = Object.entries(definition.fields).filter(([name]) =>
+    definition.kind !== "examination" ||
+    (!examinationGridKeys.includes(name) && !objectiveMethods.some((method) => name.startsWith(method + "_"))));
+  const [recallDays, setRecallDays] = useState({ first: "", second: "" });
+  const applyRecallDays = (slot: "first" | "second") => {
+    const date = addRecallDays(getValues("recorded_on"), recallDays[slot]);
+    if (!date) { setMessage(t("optical.examination.invalidRecallDays")); return; }
+    setValue(slot === "first" ? "data.next_recall_1" : "data.next_recall_2", date, { shouldDirty: true });
+    setMessage("");
+  };
+  const examLabel = (key: string) => t("optical.examination." + key);
+  const [intermediateAdd, setIntermediateAdd] = useState({ od: "", os: "" });
+  const applySphereAddition = (range: "intermediate" | "near", eye: "od" | "os") => {
+    const add = range === "near" ? getValues("data." + eye + "_add" as `data.${string}`) : intermediateAdd[eye];
+    const target = sphereFromAddition(getValues("data." + eye + "_sphere" as `data.${string}`), add);
+    if (target === null) { setMessage(examLabel("invalidAddition")); return; }
+    setValue(`data.${range}_${eye}_sphere`, target, { shouldDirty: true });
+    setMessage("");
+  };
+  const acuityProps = (name: string) => register(("data." + name) as `data.${string}`, {
+    setValueAs: decimalAcuity,
+    validate: (value) => value == null || typeof value === "number" && Number.isFinite(value) || examLabel("invalidAcuity"),
+  });
+  const acuityEntry = (name: string, label: string) => <Input
+    aria-label={label} aria-invalid={!!errors.data?.[name]} type="text" placeholder="0.8 / 8/10"
+    className="min-w-16" {...acuityProps(name)}
+  />;
+  const examCell = (name: string, label: string) => {
+    const field = definition.fields[name];
+    if (!field) return null;
+    const controls = register(("data." + name) as `data.${string}`, {
+      setValueAs: (value) => value === "" || value == null ? null : field.type === "number" ? Number(value) : value,
+    });
+    const error = errors.data?.[name]?.message;
+    return <>
+      {name.startsWith("va_") ? acuityEntry(name, label) : field.type === "select" ? (
+        <select aria-label={label} aria-invalid={!!error} className={selectStyle} {...controls}>
+          <option value="">—</option>
+          {field.options?.map((value) => <option key={value} value={value}>{optionLabel(value)}</option>)}
+        </select>
+      ) : <Input aria-label={label} aria-invalid={!!error} className="min-w-20" type="number" min={field.min} max={field.max} step={field.step} {...controls} />}
+      {error && <p className="mt-1 text-xs text-destructive" role="alert">{error}</p>}
+    </>;
+  };
+  const examTable = (title: string, cols: string[], rows: Array<{ label: string; names: string[] }>) => (
+    <section className="crm-clinical-grid min-w-0 border">
+      <div className="overflow-x-auto">
+        <table className="w-full border-collapse text-sm">
+          <caption className="crm-clinical-caption text-start font-semibold">{title}</caption>
+          <thead><tr><td />{cols.map((label) => <th key={label} scope="col" className="px-1 pb-1 text-center text-xs">{label}</th>)}</tr></thead>
+          <tbody>{rows.map(({ label, names }) => <tr key={label}>
+            <th scope="row" className="whitespace-nowrap pe-2 text-start text-xs">{label}</th>
+            {names.map((name, index) => <td key={name} className="p-1">{examCell(name, [title, label, cols[index]].join(" · "))}</td>)}
+          </tr>)}</tbody>
+        </table>
+      </div>
+    </section>
+  );
+  const renderExaminationGrids = () => {
+    const measures = ["sphere", "cylinder", "axis", "prism", "base"];
+    const methodRows = (method: string, range?: string) => (["od", "os"] as const).map((eye) => ({
+      label: (range ? examLabel(range) + " · " : "") + eye.toUpperCase(),
+      names: measures.map((measure) => method + "_" + eye + "_" + measure),
+    }));
+    const eyeCols = ["OD", examLabel("binocular"), "OS"];
+    return <section className="space-y-3" aria-label={examLabel("objective")}>
+      {examTable(examLabel("autorefractor"), measures.map(examLabel), methodRows("autorefractor"))}
+      <div className="grid gap-3 xl:grid-cols-2">
+        {examTable(examLabel("pd"), ["½ OD", examLabel("total"), "½ OS"], pdRows.map((names, index) => ({ label: examLabel(index ? "near" : "distance"), names })))}
+        {examTable(examLabel("acuity"), eyeCols, acuityRows.map((names, index) => ({ label: examLabel(index ? "corrected" : "uncorrected"), names })))}
+      </div>
+      {examTable(examLabel("retinoscopy"), measures.map(examLabel), [...methodRows("retinoscopy_distance", "distance"), ...methodRows("retinoscopy_near", "near")])}
+    </section>;
+  };
   const usesEyePanels = ["optometry", "examination", "contact_lens"].includes(definition.kind);
   const odFields = fields.filter(([name]) => eyeForField(name) === "od");
   const osFields = fields.filter(([name]) => eyeForField(name) === "os");
@@ -341,7 +420,7 @@ export default function OpticalForm({
     const baseVertical: Array<[string, string]> = [["up", optometryText("baseUp", "Up")], ["down", optometryText("baseDown", "Down")]];
     const dominance: Array<[string, string]> = [["od", "OD"], ["os", "OS"], ["balanced", optometryText("notDefined", "Not defined")]];
     const source: Array<[string, string]> = [["in_house", optometryText("sourceInHouse", "In-house")], ["eye_doctor", optometryText("sourceEyeDoctor", "Eye doctor")], ["previous_glasses", optometryText("sourcePreviousGlasses", "Previous glasses")]];
-    return <section className="mx-auto max-w-[1120px] space-y-5 text-foreground" aria-label={t("optical.form.clinicalMeasurements")}>
+    return <section className="crm-optometry-sheet mx-auto max-w-[1120px] space-y-5 text-foreground" aria-label={t("optical.form.clinicalMeasurements")}>
       <header className="border-b pb-4">
         <h2 className="text-xl font-semibold tracking-tight">VistaExpress <span className="text-muted-foreground">360</span></h2>
         <p className="text-sm text-muted-foreground">{optometryText("singlePrescription", "OPTOMETRIC RECORD · SINGLE PRESCRIPTION")}</p>
@@ -381,9 +460,21 @@ export default function OpticalForm({
           <tbody>{usage.map((row) => <tr key={row.id} className={row.id === activeUsage ? "bg-primary/5" : ""}><th className="border p-2 text-left">{row.label}</th>{[row.od, row.os].flatMap((eye) => ["sphere", "cylinder", "axis"].map((metric) => <td key={`${eye}-${metric}`} className="border p-0">{input(`${eye}_${metric}`, "number", `${row.label} ${eye} ${metric}`)}</td>).concat([<td key={`${eye}-pd`} className="border p-0">{input(eye === row.od ? row.odPd : row.osPd, "number", `${row.label} ${eye} half PD`)}</td>]))}<td className="border p-2 text-center font-medium">{totalPd(row.odPd, row.osPd)}</td></tr>)}</tbody>
         </table>
       </div>
+      <div className="grid gap-2 sm:grid-cols-2" aria-label={examLabel("applyAddition")}>
+        {(["od", "os"] as const).map((eye) => <div className="crm-clinical-grid grid grid-cols-[1fr_auto] gap-1 p-1.5" key={eye}>
+          {(["intermediate", "near"] as const).map((range) => {
+            const label = (range === "near" ? examLabel("near") : optometryText("intermediate", "Intermediate")) + " ADD · " + eye.toUpperCase();
+            return <div key={range} className="contents">
+              {range === "near" ? input(eye + "_add", "number", label) :
+                <Input type="text" inputMode="decimal" aria-label={label} placeholder={label} value={intermediateAdd[eye]} onChange={(event) => setIntermediateAdd((previous) => ({ ...previous, [eye]: event.target.value }))} />}
+              <Button type="button" variant="outline" onClick={() => applySphereAddition(range, eye)}>{examLabel("applyAddition")} · {label}</Button>
+            </div>;
+          })}
+        </div>)}
+      </div>
       <section className="space-y-2"><h3 className="text-sm font-bold uppercase">{optometryText("prisms", "PRISMS")}</h3><div className="grid gap-5 lg:grid-cols-2">{(["od", "os"] as const).map((eye) => <div key={eye} className="overflow-hidden border"><div className="border-b bg-muted/30 p-2 text-center text-sm font-semibold">{eye === "od" ? optometryText("rightEye", "RIGHT EYE") : optometryText("leftEye", "LEFT EYE")}</div><div className="grid grid-cols-4"><Label className="border-b border-r p-2 text-center text-xs">{optometryText("prismHorizontal", "PRISM H (Δ)")}</Label><Label className="border-b border-r p-2 text-center text-xs">{optometryText("baseHorizontal", "Base H")}</Label><Label className="border-b border-r p-2 text-center text-xs">{optometryText("prismVertical", "PRISM V (Δ)")}</Label><Label className="border-b p-2 text-center text-xs">{optometryText("baseVertical", "Base V")}</Label><div className="border-r">{input(`ph_${eye}`, "number")}</div><div className="border-r">{select(`ph_base_${eye}`, baseHorizontal)}</div><div className="border-r">{input(`pv_${eye}`, "number")}</div><div>{select(`pv_base_${eye}`, baseVertical)}</div></div></div>)}</div></section>
       <section className="grid gap-4 xl:grid-cols-[1.55fr_1.45fr_1fr]">
-        <div className="overflow-hidden border"><table className="w-full text-sm"><thead><tr className="bg-muted/30"><th className="border p-2">{optometryText("visualAcuity", "Visual acuity")}</th><th className="border p-2">OD</th><th className="border p-2">{optometryText("binocular", "Binocular")}</th><th className="border p-2">OS</th></tr></thead><tbody>{[["natural", optometryText("uncorrected", "Uncorrected"), "va_natural_od", "va_natural_binocular", "va_natural_os"], ["corrected", optometryText("corrected", "Corrected"), "va_corrected_od", "va_corrected_binocular", "va_corrected_os"]].map((row) => <tr key={row[0]}><th className="border p-2 text-left">{row[1]}</th>{row.slice(2).map((name) => <td key={name} className="border p-0">{input(name, "number")}</td>)}</tr>)}</tbody></table></div>
+        <div className="overflow-hidden border"><table className="w-full text-sm"><thead><tr className="bg-muted/30"><th className="border p-2">{optometryText("visualAcuity", "Visual acuity")}</th><th className="border p-2">OD</th><th className="border p-2">{optometryText("binocular", "Binocular")}</th><th className="border p-2">OS</th></tr></thead><tbody>{[["natural", optometryText("uncorrected", "Uncorrected"), "va_natural_od", "va_natural_binocular", "va_natural_os"], ["corrected", optometryText("corrected", "Corrected"), "va_corrected_od", "va_corrected_binocular", "va_corrected_os"]].map((row) => <tr key={row[0]}><th className="border p-2 text-left">{row[1]}</th>{row.slice(2).map((name) => <td key={name} className="border p-0">{acuityEntry(name, fieldLabel(name, definition.fields[name]))}{errors.data?.[name]?.message && <p role="alert" className="text-xs text-destructive">{errors.data[name]?.message}</p>}</td>)}</tr>)}</tbody></table></div>
         <div className="overflow-hidden border"><table className="w-full text-sm"><thead><tr className="bg-muted/30"><th className="border p-2">{optometryText("phorias", "Phorias")}</th><th className="border p-2">{optometryText("uncorrected", "Uncorrected")}</th><th className="border p-2">{optometryText("corrected", "Corrected")}</th></tr></thead><tbody>{[["distance", optometryText("distance", "Distance")], ["near", optometryText("near", "Near")]].map(([range, label]) => <tr key={range}><th className="border p-2 text-left">{label}</th><td className="border p-0">{input(`${range}_phoria_natural`, "text")}</td><td className="border p-0">{input(`${range}_phoria_corrected`, "text")}</td></tr>)}</tbody></table></div>
         <div className="overflow-hidden border"><table className="w-full text-sm"><thead><tr className="bg-muted/30"><th className="border p-2">{optometryText("dominance", "Dominance")}</th><th className="border p-2">{optometryText("eye", "Eye")}</th></tr></thead><tbody>{[["distance", optometryText("distance", "Distance")], ["near", optometryText("near", "Near")]].map(([range, label]) => <tr key={range}><th className="border p-2 text-left">{label}</th><td className="border p-0">{select(`${range}_dominance`, dominance)}</td></tr>)}</tbody></table></div>
       </section>
@@ -393,6 +484,15 @@ export default function OpticalForm({
           <div className="grid grid-cols-2 gap-3"><div className="space-y-1"><Label>{optometryText("prescribedBy", "Prescribed by")}</Label>{input("prescribed_by", "text", "prescribed_by", "h-10 rounded-none border border-input bg-background px-3 shadow-sm")}</div><div className="space-y-1"><Label>{optometryText("date", "Date")}</Label>{input("prescription_date", "date", "prescription_date", "h-10 rounded-none border border-input bg-background px-3 shadow-sm")}</div></div>
           <div className="space-y-1"><Label>{optometryText("checkedBy", "Checked by")}</Label>{input("checked_by", "text", "checked_by", "h-10 rounded-none border border-input bg-background px-3 shadow-sm")}</div>
           <div className="grid grid-cols-2 gap-3"><div className="space-y-1"><Label>{optometryText("nextRecall", "Next recall")}</Label>{input("next_recall_1", "date", "next_recall_1", "h-10 rounded-none border border-input bg-background px-3 shadow-sm")}</div><div className="space-y-1"><Label>{optometryText("reason", "Reason")}</Label>{input("next_recall_reason_1", "text", "next_recall_reason_1", "h-10 rounded-none border border-input bg-background px-3 shadow-sm")}</div><div className="space-y-1"><Label>{optometryText("nextRecall", "Next recall")}</Label>{input("next_recall_2", "date", "next_recall_2", "h-10 rounded-none border border-input bg-background px-3 shadow-sm")}</div><div className="space-y-1"><Label>{optometryText("reason", "Reason")}</Label>{input("next_recall_reason_2", "text", "next_recall_reason_2", "h-10 rounded-none border border-input bg-background px-3 shadow-sm")}</div></div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {(["first", "second"] as const).map((slot) => <div className="space-y-1" key={slot}>
+              <Label htmlFor={"recall-days-" + slot}>{examLabel(slot === "first" ? "firstRecallDays" : "secondRecallDays")}</Label>
+              <div className="flex gap-2">
+                <Input type="text" inputMode="numeric" id={"recall-days-" + slot} value={recallDays[slot]} onChange={(event) => setRecallDays((current) => ({ ...current, [slot]: event.target.value }))} />
+                <Button type="button" variant="outline" onClick={() => applyRecallDays(slot)}>{examLabel("applyDays")}</Button>
+              </div>
+            </div>)}
+          </div>
           <div className="grid gap-3 sm:grid-cols-2"><div className="space-y-1"><Label>{t("optical.form.practitioner")}</Label><Input className="h-10 rounded-none border border-input bg-background px-3 shadow-sm" {...register("practitioner", { required: t("optical.form.errors.practitionerRequired") })} /></div><div className="space-y-1"><Label>{optometryText("measurementContext", "Measurement context")}</Label><Input className="h-10 rounded-none border border-input bg-background px-3 shadow-sm" {...register("data.measurement_context")} /></div></div>
         </div>
         <div className="space-y-1"><Label>{optometryText("notes", "Notes")}</Label><Textarea className="min-h-64 resize-y rounded-none border border-input bg-background shadow-sm" {...register("data.notes")} /></div>
@@ -542,6 +642,7 @@ export default function OpticalForm({
                 </div>
               </div>
             )}
+            {definition.kind === "examination" && renderExaminationGrids()}
             {usesEyePanels ? (
               <section className="space-y-4" aria-label={t("optical.form.clinicalMeasurements")}>
                 <div className="grid gap-4 xl:grid-cols-2">
@@ -595,6 +696,8 @@ export default function OpticalForm({
               {isSubmitting ? t("common.saving") : t("optical.form.saveDraft")}
             </Button>
             {definition.kind === "optometry" && !record && <Button type="button" variant="secondary" disabled={isSubmitting} onClick={() => {
+              setRecallDays({ first: "", second: "" });
+              setIntermediateAdd({ od: "", os: "" });
               reset({ recorded_on: new Date().toLocaleDateString("en-CA"), practitioner: "", prescription_id: "", source_record_id: null, data: {} });
               setActiveUsage("distance");
               setMessage("");

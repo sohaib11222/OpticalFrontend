@@ -16,7 +16,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <ThemeProvider
       attribute="class"
-      defaultTheme="dark-blue"
+      defaultTheme="light"
       enableSystem
       disableTransitionOnChange
     >

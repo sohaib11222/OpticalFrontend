@@ -1,3 +1,4 @@
+import "./customer-desktop.css";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Check, LoaderCircle, Plus, Search, UserRoundCheck, Users } from "lucide-react";
@@ -8,14 +9,15 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { Customer, ResourcePage } from "../../../../contracts/customers";
 import CustomerDetails from "./CustomerDetails";
 import CustomerForm from "./CustomerForm";
 import OperationsWorkspace from "@/pages/operations/OperationsWorkspace";
 
 /**
- * Prototype-style customer landing area.  The full customer list stays at
- * /customers; this screen deliberately provides only fast search and choice.
+ * Fast selection using the same active-customer query as the dropdown.
+ * The full customer list with filters remains available at /customers.
  */
 export default function CustomerWorkspace() {
   const { user } = useSession();
@@ -45,8 +47,8 @@ export default function CustomerWorkspace() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+    <div className="crm-customer-surface crm-customer-workspace space-y-6">
+      <div className="crm-customer-title flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold">{t("nav.customers")}</h1>
           <p className="text-muted-foreground">{t("customers.workspaceSubtitle")}</p>
@@ -68,7 +70,7 @@ export default function CustomerWorkspace() {
             <div className="min-w-0 flex-1">
               <Label htmlFor="workspace-customer-search">{t("customers.searchLabel")}</Label>
               <div className="relative">
-                <Search className="pointer-events-none absolute left-3 top-3 size-4 text-muted-foreground" />
+                <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   id="workspace-customer-search"
                   className="pl-9"
@@ -98,7 +100,34 @@ export default function CustomerWorkspace() {
       </Card>
 
       {selectedId ? <CustomerDetails key={selectedId} customerId={selectedId} embedded /> : (
-        <Card className="border-dashed"><CardContent className="flex min-h-32 items-center justify-center gap-3 pt-6 text-muted-foreground"><UserRoundCheck className="size-5" />{t("customers.workspaceSelectHint")}</CardContent></Card>
+        <Card>
+          <CardHeader><CardTitle className="flex items-center gap-2"><UserRoundCheck className="size-4" />{t("desktop.customerSelection")}</CardTitle></CardHeader>
+          <CardContent className="crm-customer-results">
+            {customers.loading && <p role="status">{t("customers.loading")}</p>}
+            {customers.error && <p role="alert">{customers.error}</p>}
+            {!customers.loading && !customers.error && <>
+              <p className="mb-2 text-muted-foreground">{t("customers.workspaceSelectHint")}</p>
+              {customers.data?.data.length ? <Table>
+                <TableHeader><TableRow>
+                  <TableHead>{t("desktop.customerCode")}</TableHead>
+                  <TableHead>{t("customers.field.last_name")}</TableHead>
+                  <TableHead>{t("customers.field.first_name")}</TableHead>
+                  <TableHead>{t("customers.field.city")}</TableHead>
+                  <TableHead>{t("customers.field.phone")}</TableHead>
+                  <TableHead>{t("desktop.actions")}</TableHead>
+                </TableRow></TableHeader>
+                <TableBody>{customers.data.data.map((customer) => <TableRow key={customer.id}>
+                  <TableCell>{customer.id}</TableCell>
+                  <TableCell>{customer.last_name}</TableCell>
+                  <TableCell>{customer.first_name}</TableCell>
+                  <TableCell>{customer.city || "-"}</TableCell>
+                  <TableCell>{customer.phone || "-"}</TableCell>
+                  <TableCell><Button size="sm" variant="outline" type="button" aria-label={t("desktop.openCustomer", { name: customer.first_name + " " + customer.last_name })} onClick={() => select(customer)}>{t("desktop.open")}</Button></TableCell>
+                </TableRow>)}</TableBody>
+              </Table> : <p>{t("desktop.emptyResults")}</p>}
+            </>}
+          </CardContent>
+        </Card>
       )}
       {creating && <CustomerForm onClose={() => setCreating(false)} onSaved={(customer) => { setCreating(false); select(customer); }} />}
     </div>

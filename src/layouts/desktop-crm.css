@@ -1,0 +1,99 @@
+
+:root {
+  --crm-title: #bacee6;
+  --crm-band: #d8e3f6;
+  --crm-band-strong: #bcd0e9;
+  --crm-line: #a9b2bf;
+  --crm-grid: #d0d5dd;
+  --crm-frame: #eef0f3;
+  --crm-paper: #fff;
+  --crm-selected: #c9ddf3;
+  --crm-ink: #19222d;
+  --crm-accent: #1f4370;
+  --crm-control: #e7e8eb;
+  --crm-hover: #e7effa;
+  --crm-focus: #2864a2;
+  --crm-font: Tahoma, "Segoe UI", Arial, sans-serif;
+}
+:is(.dark, .dark-blue, .gaussian-black, .semi-dark) {
+  --crm-title: #293d55;
+  --crm-band: #24364b;
+  --crm-band-strong: #2c435c;
+  --crm-line: #526477;
+  --crm-grid: #435163;
+  --crm-frame: #1b2430;
+  --crm-paper: #18202b;
+  --crm-selected: #304c6a;
+  --crm-ink: #ecf2fa;
+  --crm-accent: #d6e7fa;
+  --crm-control: #293749;
+  --crm-hover: #283c53;
+  --crm-focus: #96c7f4;
+}
+.crm-app-header, .crm-app-status, .crm-customer-surface, .crm-customer-portal { font-family: var(--crm-font); }
+.crm-app-header, .crm-app-status { border-color: var(--crm-line); color: var(--crm-ink); }
+.crm-app-titlebar {
+  color: var(--crm-accent);
+  background: linear-gradient(var(--crm-band), var(--crm-title));
+}
+.crm-app-titlebar button { border-radius: 0; }
+.crm-main-nav { background: var(--crm-paper); border-color: var(--crm-line); }
+.crm-module-strip { padding-inline: .375rem; }
+.crm-module-strip > * { border-inline-end: 1px solid var(--crm-grid); }
+.crm-module-group { align-items: stretch; }
+.crm-module-strip .crm-module-link {
+  color: var(--crm-accent);
+  font-size: .75rem;
+  height: auto;
+  min-height: 2.6rem;
+  justify-content: center;
+  padding: .2rem .47rem;
+  gap: .2rem;
+  border-radius: 0;
+  flex-direction: column;
+}
+.crm-module-strip .crm-module-link > svg { width: .95rem; height: .95rem; }
+.crm-module-strip .crm-module-chevron { height: auto; min-height: 2.6rem; }
+.crm-module-strip [aria-current="page"],
+.crm-module-strip .border-primary { background: var(--crm-selected); border-bottom-color: var(--crm-focus); }
+.crm-module-strip .crm-module-link:hover, .crm-module-strip .crm-module-chevron:hover { background: var(--crm-hover); }
+.crm-app-status { background: var(--crm-frame); }
+
+.crm-clinical-grid { border-color: var(--crm-line); background: var(--crm-paper); }
+.crm-clinical-caption { background: linear-gradient(var(--crm-band), var(--crm-band-strong)); color: var(--crm-accent); padding: .25rem .5rem; }
+.crm-clinical-grid :is(td, th) { border: 1px solid var(--crm-grid); padding: .16rem .25rem; }
+.crm-clinical-grid th { background: var(--crm-band); color: var(--crm-accent); }
+.crm-clinical-grid :is(input, select) { box-shadow: none; border-radius: 0; min-height: 1.65rem; border-color: var(--crm-grid); }
+.crm-clinical-grid input { text-align: end; font-variant-numeric: tabular-nums; }
+
+.crm-app-header .crm-app-titlebar, .crm-app-status { color: var(--crm-accent); }
+.crm-app-header .crm-app-titlebar input { border-color: var(--crm-line); border-radius: 0; }
+.crm-app-status .text-muted-foreground { color: var(--crm-accent); }
+@media (min-width: 1120px) {
+  .crm-desktop:has(.crm-customer-surface) > main { padding: .45rem; }
+  .crm-customer-detail .crm-customer-heading { display: contents; }
+  .crm-customer-detail .crm-customer-summary { grid-row: 1; grid-column: 1 / -1; }
+  .crm-customer-detail .crm-customer-actions { grid-row: 2; grid-column: 2; }
+  .crm-customer-detail .crm-customer-sections { grid-row: 2; grid-column: 1; }
+  .crm-customer-surface [data-slot="card-header"] { color: var(--crm-accent); }
+  .crm-customer-surface .crm-customer-title .text-muted-foreground { color: var(--crm-accent); }
+  .crm-customer-surface :is(button,a).border { border-color: var(--crm-line); }
+  .crm-customer-surface :is(button,a).bg-background {
+    color: var(--crm-ink);
+    background: linear-gradient(var(--crm-paper), var(--crm-control));
+  }
+  .crm-customer-surface :is(button,a).bg-background:hover { background: var(--crm-hover); }
+}
+
+@media (min-width: 1120px) {
+  .crm-customer-detail .crm-customer-rail {
+    margin: 0;
+    position: static;
+    padding: 0;
+    box-shadow: none;
+  }
+  .crm-customer-detail .crm-customer-sections > [role="tabpanel"] { margin: 0; }
+}
+.crm-optometry-sheet :is(table thead, table tbody th) { background: var(--crm-band); color: var(--crm-accent); }
+.crm-optometry-sheet table :is(td, th) { border-color: var(--crm-grid); }
+body:has(.crm-customer-detail) > [role="dialog"] :is(button,input,select,textarea) { border-radius: 0; }

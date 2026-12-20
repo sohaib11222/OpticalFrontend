@@ -130,7 +130,7 @@ export function HorizontalNav() {
       items: [
         { to: "/customer-imports", label: "nav.customerImports", Icon: FileSpreadsheet, show: can("imports.read") },
         { to: "/activity", label: "ops.audit", Icon: History, show: can("audit.read") },
-        { to: "/support", label: "Support tickets", Icon: LifeBuoy, show: can("support.read") },
+        { to: "/support", label: "desktop.support", Icon: LifeBuoy, show: can("support.read") },
       ],
     },
     { label: "nav.shopSettings", to: "/shop/settings", Icon: Settings, show: can("shop.view") },
@@ -142,12 +142,12 @@ export function HorizontalNav() {
     .filter((section) => section.to ? section.show : section.show || section.items?.length);
 
   return (
-    <nav aria-label={t("app.name")} className="shrink-0 border-t bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
+    <nav aria-label={t("app.name")} className="crm-main-nav shrink-0 border-t">
       <div className="px-3 py-1 xl:hidden">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" size="sm" className="w-full justify-between gap-2 px-3" aria-label={t("app.name")}>
-              <span className="flex items-center gap-2"><Menu className="size-4" />Menu</span>
+              <span className="flex items-center gap-2"><Menu className="size-4" />{t("desktop.menu")}</span>
               <ChevronDown className="size-3.5" />
             </Button>
           </DropdownMenuTrigger>
@@ -198,19 +198,19 @@ export function HorizontalNav() {
       </div>
 
       <div className="hidden px-3 sm:px-6 xl:block">
-        <div className="flex min-h-12 flex-wrap items-center gap-1 py-1">
+        <div className="crm-module-strip flex min-h-12 flex-wrap items-stretch gap-0 py-1">
           {visible.map((section) => {
             if (section.to && section.Icon) {
               const Icon = section.Icon;
               const sectionItems = section.items ?? [];
               const sectionActive = isActive(pathname, section.to) || sectionItems.some((item) => isActive(pathname, item.to));
               return (
-                <div key={section.label} className="flex items-stretch">
+                <div key={section.label} className="crm-module-group flex items-stretch">
                   <NavLink
                     to={section.to}
                     className={({ isActive: activeLink }) => cn(
                       buttonVariants({ variant: "ghost", size: "sm" }),
-                      "gap-2 rounded-none border-b-2 border-transparent px-3",
+                      "crm-module-link gap-2 rounded-none border-b-2 border-transparent px-3",
                       (activeLink || sectionActive) && "border-primary bg-accent/60 text-foreground",
                     )}
                   >
@@ -220,7 +220,7 @@ export function HorizontalNav() {
                   {sectionItems.length > 0 && (
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="sm" aria-label={t(section.label)} onClick={() => navigate(section.to!)} className={cn("-ml-2 rounded-none border-b-2 border-transparent px-1.5", sectionActive && "border-primary bg-accent/60 text-foreground")}>
+                        <Button variant="ghost" size="sm" aria-label={t(section.label)} onClick={() => navigate(section.to!)} className={cn("crm-module-chevron rounded-none border-b-2 border-transparent px-1.5", sectionActive && "border-primary bg-accent/60 text-foreground")}>
                           <ChevronDown className="size-3.5" />
                         </Button>
                       </DropdownMenuTrigger>
@@ -247,7 +247,7 @@ export function HorizontalNav() {
                     variant="ghost"
                     size="sm"
                     className={cn(
-                      "gap-2 rounded-none border-b-2 border-transparent px-3",
+                      "crm-module-link gap-2 rounded-none border-b-2 border-transparent px-3",
                       activeSection && "border-primary bg-accent/60 text-foreground",
                     )}
                   >

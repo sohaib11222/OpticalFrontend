@@ -1,6 +1,51 @@
 import type { LocaleModule } from "../types";
 
+function objectiveLabels(language: "en" | "it"): Record<string, string> {
+  const italian = language === "it";
+  const methods = {
+    autorefractor: italian ? "Autorefrattometro" : "Autorefractor",
+    retinoscopy_distance: italian ? "Schiascopia da lontano" : "Distance retinoscopy",
+    retinoscopy_near: italian ? "Schiascopia da vicino" : "Near retinoscopy",
+  };
+  const measures = {
+    sphere: italian ? "Sfera" : "Sphere",
+    cylinder: italian ? "Cilindro" : "Cylinder",
+    axis: italian ? "Asse" : "Axis",
+    prism: italian ? "Prisma" : "Prism",
+    base: "Base",
+  };
+  return Object.fromEntries(Object.entries(methods).flatMap(([method, methodLabel]) =>
+    ["od", "os"].flatMap((eye) => Object.entries(measures).map(([measure, label]) =>
+      ["optical.field." + method + "_" + eye + "_" + measure, methodLabel + " " + eye.toUpperCase() + ": " + label],
+    )),
+  ));
+}
+
 const en: Record<string, string> = {
+  ...objectiveLabels("en"),
+  "optical.examination.applyAddition": "Apply ADD",
+  "optical.examination.invalidAddition": "Enter a distance sphere and an addition from 0 to 5 D. The result must be within the allowed sphere range.",
+  "optical.examination.invalidAcuity": "Enter decimal acuity (0 to 3) or tenths, e.g. 8/10.",
+  "optical.examination.invalidRecallDays": "Choose a valid record date and enter 1 to 3650 whole days.",
+  "optical.examination.firstRecallDays": "First recall: days from examination",
+  "optical.examination.secondRecallDays": "Second recall: days from examination",
+  "optical.examination.applyDays": "Apply",
+  "optical.examination.objective": "Objective clinical measurements",
+  "optical.examination.autorefractor": "Autorefractor",
+  "optical.examination.retinoscopy": "Retinoscopy / skiascopy",
+  "optical.examination.sphere": "SPH (D)",
+  "optical.examination.cylinder": "CYL (D)",
+  "optical.examination.axis": "Axis (°)",
+  "optical.examination.prism": "Prism (Δ)",
+  "optical.examination.base": "Base",
+  "optical.examination.distance": "Distance",
+  "optical.examination.near": "Near",
+  "optical.examination.pd": "Pupillary distance (mm)",
+  "optical.examination.acuity": "Visual acuity",
+  "optical.examination.binocular": "Binocular",
+  "optical.examination.total": "Total",
+  "optical.examination.corrected": "Corrected",
+  "optical.examination.uncorrected": "Uncorrected",
   "optical.kind.optometry": "Optometry",
   "optical.kind.examination": "Visual examination",
   "optical.kind.prescription": "Prescription",
@@ -251,6 +296,30 @@ const en: Record<string, string> = {
 };
 
 const it: Record<string, string> = {
+  ...objectiveLabels("it"),
+  "optical.examination.applyAddition": "Applica ADD",
+  "optical.examination.invalidAddition": "Inserisci sfera per lontano e addizione da 0 a 5 D. Il risultato deve rientrare nei limiti della sfera.",
+  "optical.examination.invalidAcuity": "Inserisci l’acuità decimale (da 0 a 3) o in decimi, ad es. 8/10.",
+  "optical.examination.invalidRecallDays": "Scegli una data valida e indica da 1 a 3650 giorni interi.",
+  "optical.examination.firstRecallDays": "Primo richiamo: giorni dalla visita",
+  "optical.examination.secondRecallDays": "Secondo richiamo: giorni dalla visita",
+  "optical.examination.applyDays": "Applica",
+  "optical.examination.objective": "Misurazioni cliniche oggettive",
+  "optical.examination.autorefractor": "Autorefrattometro",
+  "optical.examination.retinoscopy": "Retinoscopia / schiascopia",
+  "optical.examination.sphere": "SF (D)",
+  "optical.examination.cylinder": "CIL (D)",
+  "optical.examination.axis": "Asse (°)",
+  "optical.examination.prism": "Prisma (Δ)",
+  "optical.examination.base": "Base",
+  "optical.examination.distance": "Lontano",
+  "optical.examination.near": "Vicino",
+  "optical.examination.pd": "Distanza interpupillare (mm)",
+  "optical.examination.acuity": "Acuità visiva",
+  "optical.examination.binocular": "Binoculare",
+  "optical.examination.total": "Totale",
+  "optical.examination.corrected": "Corretta",
+  "optical.examination.uncorrected": "Non corretta",
   "optical.kind.optometry": "Compilazione ortottica",
   "optical.kind.examination": "Visita oculistica",
   "optical.kind.prescription": "Prescrizione",
