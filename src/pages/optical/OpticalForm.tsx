@@ -25,6 +25,7 @@ import { Button } from "@/components/ui/button";
 import { addRecallDays, decimalAcuity, sphereFromAddition } from "@/lib/clinical-entry";
 import { OpticalAxisGoniometer } from "@/components/optical-axis-goniometer";
 import { calculateAddition, copyEyeData, keratometryRadiusFromDiopters, transposeCylinder, vertexConvertedPower } from "@/lib/optical-calculations";
+type Path = `data.${string}`;
 interface Values {
   recorded_on: string;
   practitioner: string;
@@ -41,6 +42,8 @@ export default function OpticalForm({
   customerName,
   onClose,
   onSaved,
+  inline = false,
+  readOnly = false,
 }: {
   customerId: number;
   definition: OpticalDefinition;
@@ -48,6 +51,8 @@ export default function OpticalForm({
   customerName?: string;
   onClose: () => void;
   onSaved: (record: OpticalRecord) => void;
+  inline?: boolean;
+  readOnly?: boolean;
 }) {
   const [key] = useState(() => crypto.randomUUID());
   const { t, translateError, formatDate } = useTranslation();
@@ -141,6 +146,7 @@ export default function OpticalForm({
   };
   const keratometryRadius = keratometryRadiusFromDiopters(keratometryDiopters);
   const save = handleSubmit(async (values) => {
+    if (readOnly) return;
     setMessage("");
     try {
       const clinicalData = Object.fromEntries(
@@ -230,7 +236,7 @@ export default function OpticalForm({
     validate: (value) => value == null || typeof value === "number" && Number.isFinite(value) || examLabel("invalidAcuity"),
   });
   const acuityEntry = (name: string, label: string) => <Input
-    aria-label={label} aria-invalid={!!errors.data?.[name]} type="text" placeholder="0.8 / 8/10"
+    aria-label={label} aria-invalid={!!errors.data?.[name]} type="text" placeholder={readOnly ? undefined : "0.8 / 8/10"}
     className="min-w-16" {...acuityProps(name)}
   />;
   const examCell = (name: string, label: string) => {
@@ -250,15 +256,15 @@ export default function OpticalForm({
       {error && <p className="mt-1 text-xs text-destructive" role="alert">{error}</p>}
     </>;
   };
-  const examTable = (title: string, cols: string[], rows: Array<{ label: string; names: string[] }>) => (
+  const examTable = (title: string, cols: string[], rows: Array<{ label: string; names: string[]; ariaLabel?: string }>) => (
     <section className="crm-clinical-grid min-w-0 border">
       <div className="overflow-x-auto">
         <table className="w-full border-collapse text-sm">
           <caption className="crm-clinical-caption text-start font-semibold">{title}</caption>
           <thead><tr><td />{cols.map((label) => <th key={label} scope="col" className="px-1 pb-1 text-center text-xs">{label}</th>)}</tr></thead>
-          <tbody>{rows.map(({ label, names }) => <tr key={label}>
+          <tbody>{rows.map(({ label, names, ariaLabel }) => <tr key={label}>
             <th scope="row" className="whitespace-nowrap pe-2 text-start text-xs">{label}</th>
-            {names.map((name, index) => <td key={name} className="p-1">{examCell(name, [title, label, cols[index]].join(" · "))}</td>)}
+            {names.map((name, index) => <td key={name} className="p-1">{examCell(name, ariaLabel ? ariaLabel + " · " + cols[index] : [title, label, cols[index]].join(" · "))}</td>)}
           </tr>)}</tbody>
         </table>
       </div>
@@ -271,6 +277,34 @@ export default function OpticalForm({
       names: measures.map((measure) => method + "_" + eye + "_" + measure),
     }));
     const eyeCols = ["OD", examLabel("binocular"), "OS"];
+    if (inline) {
+      const methods = (method: "autorefractor" | "retinoscopy") => <section className="crm-sheet-method">
+        <h3>{examLabel(method)}</h3>
+        <div className="crm-sheet-method-pair">
+          {(["od", "os"] as const).map((eye) => <div key={eye}>
+            {examTable(
+              (eye === "od" ? t("optical.form.rightEye") : t("optical.form.leftEye")),
+              measures.map(examLabel),
+              (method === "autorefractor" ? [{id: method, label: t("optical.sheetUi.measurement")}]
+                : [{id:"retinoscopy_distance",label:examLabel("distance")},{id:"retinoscopy_near",label:examLabel("near")}]).map((r) => ({
+                  label: r.label,
+                  ariaLabel: examLabel(method) + " · " + (method === "retinoscopy" ? r.label + " · " : "") + eye.toUpperCase(),
+                  names: measures.map((metric) => r.id + "_" + eye + "_" + metric),
+                }))
+            )}
+          </div>)}
+        </div>
+      </section>;
+      return <section className="crm-sheet-method" aria-label={examLabel("objective")}>
+        {methods("autorefractor")}
+        <div className="crm-sheet-method-pair">
+          {examTable(examLabel("pd"), [examLabel("total"), "OD", "OS"], pdRows.map((names,index) => ({label:examLabel(index ? "near" : "distance"),names:[names[1],names[0],names[2]]})))}
+          {examTable(examLabel("acuity"), eyeCols, acuityRows.map((names,index) => ({label:examLabel(index ? "corrected" : "uncorrected"),names})))}
+        </div>
+        {methods("retinoscopy")}
+      </section>;
+    }
+
     return <section className="space-y-3" aria-label={examLabel("objective")}>
       {examTable(examLabel("autorefractor"), measures.map(examLabel), methodRows("autorefractor"))}
       <div className="grid gap-3 xl:grid-cols-2">
@@ -280,10 +314,34 @@ export default function OpticalForm({
       {examTable(examLabel("retinoscopy"), measures.map(examLabel), [...methodRows("retinoscopy_distance", "distance"), ...methodRows("retinoscopy_near", "near")])}
     </section>;
   };
+
+  const renderContactLensGrids = () => {
+    const groups = [
+      ["lensParameters", ["power", "cylinder", "axis", "base_curve", "diameter"]],
+      ["fittingExam", ["r1_mm", "r1_axis", "r2_mm", "r2_axis", "pupil_diameter", "but_seconds", "schirmer_mm"]],
+    ] as const;
+    return <div className="crm-sheet-method">
+      {groups.map(([group, names]) => examTable(
+        t("optical.sheetUi." + group),
+        names.map((name) => t("optical.sheetUi.lens." + name)),
+        (["od", "os"] as const).map((eye) => ({label: eye.toUpperCase(), names: names.map((name) => eye + "_" + name)}))
+      ))}
+      <div className="crm-sheet-field crm-sheet-notes">
+        <Label htmlFor="optical-notes">{t("optical.optometry.notes")}</Label>
+        <Textarea id="optical-notes" maxLength={definition.fields.notes?.maxLength} {...register("data.notes")} />
+      </div>
+    </div>;
+  };
+  const lensGridKeys = new Set(["notes", ...["od","os"].flatMap((eye) =>
+    ["power","cylinder","axis","base_curve","diameter","r1_mm","r1_axis","r2_mm","r2_axis","pupil_diameter","but_seconds","schirmer_mm"].map((name) => eye + "_" + name))]);
+  const editableNonGrid = ([name]: [string, OpticalField]) =>
+    !inline || (definition.kind === "contact_lens" ? !lensGridKeys.has(name) :
+      definition.kind === "examination" ? name !== "observations" : true);
+
   const usesEyePanels = ["optometry", "examination", "contact_lens"].includes(definition.kind);
-  const odFields = fields.filter(([name]) => eyeForField(name) === "od");
-  const osFields = fields.filter(([name]) => eyeForField(name) === "os");
-  const sharedFields = fields.filter(([name]) => !eyeForField(name));
+  const odFields = fields.filter(editableNonGrid).filter(([name]) => eyeForField(name) === "od");
+  const osFields = fields.filter(editableNonGrid).filter(([name]) => eyeForField(name) === "os");
+  const sharedFields = fields.filter(editableNonGrid).filter(([name]) => !eyeForField(name));
   const renderFields = (entries: Array<[string, OpticalField]>, columns = "sm:grid-cols-2", includeGoniometers = true) => (
     <div className={"grid gap-3 " + columns}>
       {entries.map(([name, field]) => {
@@ -343,6 +401,17 @@ export default function OpticalForm({
     const translated = t("optical.optometry." + key);
     return translated === "optical.optometry." + key ? fallback : translated;
   };
+  const inlineActions = () => !readOnly && <div className="crm-sheet-inline-actions">
+    <button className="crm-sheet-command" type="button" disabled={isSubmitting} onClick={onClose}>{t("common.cancel")}</button>
+    <button className="crm-sheet-command" type="submit" disabled={isSubmitting}>{isSubmitting ? t("common.saving") : t("optical.form.saveDraft")}</button>
+    {definition.kind === "optometry" && <button className="crm-sheet-command" type="button" disabled={isSubmitting} onClick={() => window.print()}>{optometryText("printPdf", "Print / PDF")}</button>}
+  </div>;
+  const recordedDateField = () => <div className={inline ? "crm-sheet-field" : undefined}>
+    <Label htmlFor="optical-date">{t("optical.form.recordedOn")}</Label>
+    <Input id="optical-date" type="date" disabled={inline && (readOnly || isSubmitting)}
+      placeholder={t("optical.form.placeholderDate")} {...register("recorded_on", {required: t("optical.form.errors.recordedOnRequired")})} />
+    {errors.recorded_on && <p role="alert">{errors.recorded_on.message}</p>}
+  </div>;
   const renderOptometrySheet = () => {
     const usage = [
       { id: "distance", label: optometryText("distance", "Distance"), od: "od", os: "os", odPd: "pd_monocular_od", osPd: "pd_monocular_os" },
@@ -355,7 +424,7 @@ export default function OpticalForm({
         type={type}
         min={type === "number" ? (name.endsWith("axis") ? 0 : undefined) : undefined}
         max={type === "number" && name.endsWith("axis") ? 180 : undefined}
-        step={type === "number" ? (name.endsWith("axis") ? 1 : 0.25) : undefined}
+        step={type === "number" ? (name.endsWith("axis") ? 1 : definition.fields[name]?.step || 0.25) : undefined}
         className={className}
         {...register(("data." + name) as `data.${string}`, {
           setValueAs: (value) => value === "" || value == null ? null : type === "number" ? Number(value) : value,
@@ -420,6 +489,132 @@ export default function OpticalForm({
     const baseVertical: Array<[string, string]> = [["up", optometryText("baseUp", "Up")], ["down", optometryText("baseDown", "Down")]];
     const dominance: Array<[string, string]> = [["od", "OD"], ["os", "OS"], ["balanced", optometryText("notDefined", "Not defined")]];
     const source: Array<[string, string]> = [["in_house", optometryText("sourceInHouse", "In-house")], ["eye_doctor", optometryText("sourceEyeDoctor", "Eye doctor")], ["previous_glasses", optometryText("sourcePreviousGlasses", "Previous glasses")]];
+
+    if (inline) {
+      const measured = (name: string) => data[name] !== null && data[name] !== undefined && data[name] !== "";
+      const derivedAdd = (range: "intermediate" | "near", eye: "od" | "os") => {
+        const distance = value(eye + "_sphere");
+        const other = value(range + "_" + eye + "_sphere");
+        const existing = value(eye + "_add");
+        return range === "near" && existing !== null ? existing.toFixed(2) :
+          distance !== null && other !== null ? (other - distance).toFixed(2) : "";
+      };
+      const measureLabels = [
+        ["sphere", "SPH"], ["cylinder", "CYL"], ["axis", t("optical.sheetUi.axis")],
+      ] as const;
+      const dial = (eye: "od" | "os") => <OpticalAxisGoniometer
+        id={"optometry-" + eye + "-" + active.id + "-axis-dial"}
+        value={data[(eye === "od" ? active.od : active.os) + "_axis"]}
+        disabled={isSubmitting || readOnly}
+        mirrored={eye === "os" && axisConvention === "international"}
+        onChange={(axis) => setValue(("data." + (eye === "od" ? active.od : active.os) + "_axis") as Path, axis, {shouldDirty:true})}
+      />;
+      const eyeSheet = (eye: "od" | "os") => (
+        <section className="crm-sheet-eye">
+          <div className="crm-sheet-dial">{dial(eye)}</div>
+          <table className="crm-sheet-table">
+            <caption>{eye === "od" ? optometryText("rightEye", "Right eye") : optometryText("leftEye", "Left eye")} ({eye.toUpperCase()})</caption>
+            <thead><tr><th scope="col">{optometryText("use", "Use")}</th><th scope="col">ADD</th>
+              {measureLabels.map(([metric,label]) => <th scope="col" key={metric}>{label}</th>)}
+              <th scope="col">{t("optical.sheetUi.prism")}</th><th scope="col">{t("optical.sheetUi.base")}</th>
+            </tr></thead>
+            <tbody>{usage.map((row) => {
+              const prefix = eye === "od" ? row.od : row.os;
+              const label = row.label + " ADD · " + eye.toUpperCase();
+              return <tr key={row.id} data-distance-current={row.id === activeUsage || undefined}>
+                <th scope="row">{row.label}</th>
+                <td>{row.id === "distance" ? "" : readOnly ? derivedAdd(row.id, eye) :
+                  <div className="crm-sheet-add">
+                    {row.id === "near" ? input(eye + "_add", "number", label) : <Input type="text" inputMode="decimal" aria-label={label} value={intermediateAdd[eye]} onChange={(event) => setIntermediateAdd((previous) => ({...previous,[eye]:event.target.value}))} />}
+                    <button type="button" className="crm-sheet-command" title={examLabel("applyAddition") + " · " + label} aria-label={examLabel("applyAddition") + " · " + label} onClick={() => applySphereAddition(row.id as "intermediate" | "near", eye)}>=</button>
+                  </div>}
+                </td>
+                {measureLabels.map(([metric]) => <td key={metric}>{input(prefix + "_" + metric, "number", row.label + " " + prefix + " " + metric)}</td>)}
+                <td className="crm-sheet-reserved" aria-label={t("optical.sheetUi.usePrismFields")} />
+                <td className="crm-sheet-reserved" aria-label={t("optical.sheetUi.usePrismFields")} />
+              </tr>;
+            })}</tbody>
+          </table>
+          <table className="crm-sheet-table crm-sheet-prism-table">
+            <thead><tr>{[
+              optometryText("prismHorizontal","Prism H"), optometryText("baseHorizontal","Base H"),
+              optometryText("prismVertical","Prism V"), optometryText("baseVertical","Base V"),
+            ].map((label) => <th scope="col" key={label}>{label}</th>)}</tr></thead>
+            <tbody><tr><td>{input("ph_"+eye)}</td><td>{select("ph_base_"+eye,baseHorizontal)}</td><td>{input("pv_"+eye)}</td><td>{select("pv_base_"+eye,baseVertical)}</td></tr></tbody>
+          </table>
+        </section>
+      );
+      const recalled = (slot: "first" | "second", index: number) => <>
+        <div className="crm-sheet-field"><Label>{index === 1 ? optometryText("nextRecall", "Next recall") : t("optical.sheetUi.secondRecall")}</Label>{input("next_recall_" + index, "date", "next_recall_" + index)}</div>
+        <div className="crm-sheet-field"><Label>{optometryText("reason", "Reason")}</Label>{input("next_recall_reason_" + index, "text")}</div>
+        {!readOnly && <div className="crm-sheet-recall-days"><Label htmlFor={"recall-days-" + slot}>{examLabel(slot === "first" ? "firstRecallDays" : "secondRecallDays")}</Label>
+          <Input type="text" inputMode="numeric" id={"recall-days-" + slot} value={recallDays[slot]} onChange={(event) => setRecallDays((current) => ({...current,[slot]:event.target.value}))} />
+          <button className="crm-sheet-command" type="button" onClick={() => applyRecallDays(slot)}>{examLabel("applyDays")}</button>
+        </div>}
+      </>;
+      return <section className="crm-optometry-sheet crm-sheet-optometry" aria-label={t("optical.form.clinicalMeasurements")}>
+        <div className="crm-sheet-opt-grid">
+          <aside className="crm-sheet-opt-controls">
+            {inlineActions()}
+            {recordedDateField()}
+            <div className="crm-sheet-field"><Label htmlFor="optical-practitioner">{t("optical.form.practitioner")}</Label><Input id="optical-practitioner" maxLength={150} {...register("practitioner", {required: t("optical.form.errors.practitionerRequired")})} />{errors.practitioner && <p role="alert">{errors.practitioner.message}</p>}</div>
+            <div className="crm-sheet-distance-controls" aria-label={t("optical.sheetUi.distanceSelection")}>
+              {usage.map((r) => <button className="crm-sheet-command" type="button" key={r.id} aria-pressed={activeUsage === r.id} onClick={() => setActiveUsage(r.id)}>{r.label}</button>)}
+            </div>
+          </aside>
+          {eyeSheet("od")}{eyeSheet("os")}
+          <section className="crm-sheet-pd">
+            <div className="crm-sheet-convention">
+              <div className="crm-sheet-field"><Label>{t("optical.sheetUi.axisConvention")}</Label>
+                <output>{axisConvention === "tabo" ? "TABO" : t("optical.option.international")}</output>
+              </div>
+              {!readOnly && <div className="crm-sheet-tools">
+                <button type="button" className="crm-sheet-command" onClick={transposeAll}>{optometryText("transpose","Transpose")}</button>
+                <button type="button" className="crm-sheet-command" onClick={toggleConvention}>TABO / Int.</button>
+                <button type="button" className="crm-sheet-command" onClick={copyOdToOs} aria-label={t("optical.tools.copyOdToOs")} title={t("optical.tools.copyOdToOs")}>OD → OS</button>
+              </div>}
+            </div>
+            <table className="crm-sheet-table">
+              <caption>{examLabel("pd")}</caption>
+              <thead><tr><th scope="col">{examLabel("total")}</th><th scope="col">OD</th><th scope="col">OS</th></tr></thead>
+              <tbody>{usage.map((row) => <tr key={row.id}>
+                <td>{totalPd(row.odPd,row.osPd) === "-" ? (row.id === "distance" && measured("pd_binocular") ? String(data.pd_binocular) : row.id === "near" && measured("pd_near") ? String(data.pd_near) : "") : totalPd(row.odPd,row.osPd)}</td>
+                <td>{input(row.odPd,"number",row.label + " " + row.od + " half PD")}</td>
+                <td>{input(row.osPd,"number",row.label + " " + row.os + " half PD")}</td>
+              </tr>)}</tbody>
+            </table>
+          </section>
+        </div>
+        <div className="crm-sheet-opt-secondary">
+          {examTable(optometryText("visualAcuity","Visual acuity"), ["OD",optometryText("binocular","Binocular"),"OS"], acuityRows.map((names, index) => ({label:examLabel(index ? "corrected" : "uncorrected"),names})))}
+          <table className="crm-sheet-table">
+            <thead><tr><th scope="col">{optometryText("phorias","Phorias")}</th><th scope="col">{examLabel("uncorrected")}</th><th scope="col">{examLabel("corrected")}</th></tr></thead>
+            <tbody>{(["distance","near"] as const).map(range => <tr key={range}><th scope="row">{examLabel(range)}</th><td>{input(range+"_phoria_natural","text")}</td><td>{input(range+"_phoria_corrected","text")}</td></tr>)}</tbody>
+          </table>
+          <table className="crm-sheet-table">
+            <thead><tr><th scope="col">{optometryText("dominance","Dominance")}</th><th scope="col">{optometryText("eye","Eye")}</th></tr></thead>
+            <tbody>{(["distance","near"] as const).map(range => <tr key={range}><th scope="row">{examLabel(range)}</th><td>{select(range+"_dominance",dominance)}</td></tr>)}</tbody>
+          </table>
+        </div>
+        <label className="crm-sheet-check"><input type="checkbox" checked={data.current_glasses === true || data.current_glasses === 1 || data.current_glasses === "1"} onChange={(event) => setValue("data.current_glasses", event.target.checked, {shouldDirty:true})} />{optometryText("currentGlasses","Current glasses")}</label>
+        <div className="crm-sheet-opt-bottom">
+          <div>
+            <div className="crm-sheet-prescriber">
+              <div className="crm-sheet-field"><Label>{optometryText("prescribedBy","Prescribed by")}</Label>{input("prescribed_by","text")}</div>
+              <div className="crm-sheet-field"><Label>{optometryText("date","Date")}</Label>{input("prescription_date","date")}</div>
+              <div className="crm-sheet-field"><Label>{optometryText("checkedBy","Checked by")}</Label>{input("checked_by","text")}</div>
+            </div>
+            <div className="crm-sheet-recalls">{recalled("first",1)}{recalled("second",2)}</div>
+          </div>
+          <div className="crm-sheet-field crm-sheet-notes"><Label htmlFor="optical-notes">{optometryText("notes","Notes")}</Label><Textarea id="optical-notes" {...register("data.notes")} /></div>
+        </div>
+        <details className="crm-sheet-extra" open={readOnly && (["source","measurement_context","pd_binocular","pd_near","distance_phoria","near_phoria","ocular_dominance"].some(measured)) ? true : undefined}>
+          <summary>{t("optical.sheetUi.additionalMeasurements")}</summary>
+          {renderFields(fields.filter(([name]) => ["source","measurement_context","pd_binocular","pd_near","distance_phoria","near_phoria","ocular_dominance"].includes(name)))}
+          {!readOnly && <div className="crm-sheet-tools"><button type="button" className="crm-sheet-command" onClick={calculateAdditions}>{t("optical.tools.calculateAdditions")}</button></div>}
+        </details>
+      </section>;
+    }
     return <section className="crm-optometry-sheet mx-auto max-w-[1120px] space-y-5 text-foreground" aria-label={t("optical.form.clinicalMeasurements")}>
       <header className="border-b pb-4">
         <h2 className="text-xl font-semibold tracking-tight">VistaExpress <span className="text-muted-foreground">360</span></h2>
@@ -502,44 +697,15 @@ export default function OpticalForm({
       <fieldset className="flex flex-wrap items-center gap-4 border-t pt-4"><legend className="pr-3 text-sm font-semibold">{optometryText("source", "Source")}</legend>{source.map(([sourceValue, label]) => <label key={sourceValue} className="flex items-center gap-2 text-sm"><input type="radio" value={sourceValue} {...register("data.source")} />{label}</label>)}</fieldset>
     </section>;
   };
-  return (
-    <Sheet
-      open
-      onOpenChange={(open) => {
-        if (!open && !isSubmitting) onClose();
-      }}
-    >
-      <SheetContent className="h-dvh w-screen max-w-none overflow-y-auto rounded-none border-l p-4 sm:max-w-none sm:p-6">
-        <SheetHeader className={definition.kind === "optometry" ? "sr-only" : undefined}>
-          <SheetTitle>
-            {record
-              ? t("optical.form.editDraft")
-              : t("optical.form.newRecord", { kind: kindLabel() })}
-          </SheetTitle>
-          <SheetDescription>
-            {t("optical.form.description")}
-          </SheetDescription>
-        </SheetHeader>
-        <form onSubmit={save} className={definition.kind === "optometry" ? "space-y-6" : "mt-6 space-y-6"}>
-          <fieldset disabled={isSubmitting} className="space-y-5">
+  const form = (
+        <form onSubmit={save} className={inline ? "crm-sheet-form crm-sheet-form--" + definition.kind : definition.kind === "optometry" ? "space-y-6" : "mt-6 space-y-6"} data-sheet-readonly={inline && readOnly || undefined}>
+          {inline && definition.kind === "examination" && <aside className="crm-sheet-exam-controls">{inlineActions()}{recordedDateField()}</aside>}
+          <fieldset disabled={isSubmitting || readOnly} className={inline ? "crm-sheet-fields" : "space-y-5"}>
             {definition.kind === "optometry" ? renderOptometrySheet() : <>
-            <div className="grid sm:grid-cols-2 gap-4">
-              <div>
-                <Label htmlFor="optical-date">
-                  {t("optical.form.recordedOn")}
-                </Label>
-                <Input
-                  id="optical-date"
-                  type="date"
-                  placeholder={t("optical.form.placeholderDate")}
-                  {...register("recorded_on", {
-                    required: t("optical.form.errors.recordedOnRequired"),
-                  })}
-                />
-                {errors.recorded_on && (
-                  <p role="alert">{errors.recorded_on.message}</p>
-                )}
-              </div>
+            {inline && definition.kind === "examination" && renderExaminationGrids()}
+            <div className={inline ? "crm-sheet-link-meta" : "contents"}>
+            <div className={inline ? "crm-sheet-meta-fields" : "grid sm:grid-cols-2 gap-4"}>
+              {(!inline || definition.kind !== "examination") && recordedDateField()}
               <div>
                 <Label htmlFor="optical-practitioner">
                   {t("optical.form.practitioner")}
@@ -642,8 +808,19 @@ export default function OpticalForm({
                 </div>
               </div>
             )}
-            {definition.kind === "examination" && renderExaminationGrids()}
-            {usesEyePanels ? (
+            </div>
+            {!inline && definition.kind === "examination" && renderExaminationGrids()}
+            {inline && definition.kind === "examination" && <div className="crm-sheet-field crm-sheet-notes"><Label htmlFor="optical-observations">{t("optical.field.observations")}</Label><Textarea id="optical-observations" maxLength={definition.fields.observations?.maxLength} {...register("data.observations")} /></div>}
+            {inline && definition.kind === "contact_lens" && renderContactLensGrids()}
+            {usesEyePanels ? (inline ?
+              <details className="crm-sheet-extra">
+                <summary>{t("optical.sheetUi.additionalMeasurements")}</summary>
+                <div className="crm-sheet-method-pair">
+                  <section><h3>{t("optical.form.rightEye")}</h3>{renderFields(odFields,"sm:grid-cols-3",false)}</section>
+                  <section><h3>{t("optical.form.leftEye")}</h3>{renderFields(osFields,"sm:grid-cols-3",false)}</section>
+                </div>
+                {!!sharedFields.length && <section><h3>{t("optical.form.sharedMeasurements")}</h3>{renderFields(sharedFields,"sm:grid-cols-2")}</section>}
+              </details> :
               <section className="space-y-4" aria-label={t("optical.form.clinicalMeasurements")}>
                 <div className="grid gap-4 xl:grid-cols-2">
                   <section className="rounded-lg border bg-card p-4">
@@ -665,7 +842,7 @@ export default function OpticalForm({
                 )}
               </section>
             ) : renderFields(fields)}
-            {canUsePrescriptionTools && (
+            {canUsePrescriptionTools && !readOnly && (
               <section className="space-y-3 rounded-lg border bg-muted/20 p-4" aria-label={t("optical.tools.title")}>
                 <div><h3 className="font-medium">{t("optical.tools.title")}</h3><p className="text-sm text-muted-foreground">{t("optical.tools.description")}</p></div>
                 <div className="flex flex-wrap gap-2">
@@ -676,7 +853,7 @@ export default function OpticalForm({
                 </div>
               </section>
             )}
-            {definition.kind === "contact_lens" && (
+            {definition.kind === "contact_lens" && !readOnly && (
               <section className="space-y-2 rounded-lg border bg-muted/20 p-4" aria-label={t("optical.tools.keratometryTitle")}>
                 <div><h3 className="font-medium">{t("optical.tools.keratometryTitle")}</h3><p className="text-sm text-muted-foreground">{t("optical.tools.keratometryDescription")}</p></div>
                 <div className="flex max-w-sm items-end gap-2"><div className="flex-1"><Label htmlFor="keratometry-diopters">{t("optical.tools.keratometryDiopters")}</Label><Input id="keratometry-diopters" type="number" min="0" step="0.01" value={keratometryDiopters} onChange={(event) => setKeratometryDiopters(event.target.value)} /></div><output className="min-w-24 pb-2 text-sm font-medium">{keratometryRadius === null ? "—" : `${keratometryRadius} mm`}</output></div>
@@ -690,12 +867,12 @@ export default function OpticalForm({
               {message}
             </p>
           )}
-          <div className="flex flex-wrap gap-3">
+          {!readOnly && (!inline || definition.kind === "contact_lens") && <div className={inline ? "crm-sheet-form-actions" : "flex flex-wrap gap-3"}>
             {definition.kind === "optometry" && <Button type="button" variant="outline" onClick={() => window.print()}>{optometryText("printPdf", "Print / PDF")}</Button>}
             <Button type="submit" disabled={isSubmitting}>
               {isSubmitting ? t("common.saving") : t("optical.form.saveDraft")}
             </Button>
-            {definition.kind === "optometry" && !record && <Button type="button" variant="secondary" disabled={isSubmitting} onClick={() => {
+            {!inline && definition.kind === "optometry" && !record && <Button type="button" variant="secondary" disabled={isSubmitting} onClick={() => {
               setRecallDays({ first: "", second: "" });
               setIntermediateAdd({ od: "", os: "" });
               reset({ recorded_on: new Date().toLocaleDateString("en-CA"), practitioner: "", prescription_id: "", source_record_id: null, data: {} });
@@ -710,8 +887,18 @@ export default function OpticalForm({
             >
               {t("common.cancel")}
             </Button>
-          </div>
+          </div>}
         </form>
+  );
+  if (inline) return form;
+  return (
+    <Sheet open onOpenChange={(open) => { if (!open && !isSubmitting) onClose(); }}>
+      <SheetContent className="h-dvh w-screen max-w-none overflow-y-auto rounded-none border-l p-4 sm:max-w-none sm:p-6">
+        <SheetHeader className={definition.kind === "optometry" ? "sr-only" : undefined}>
+          <SheetTitle>{record ? t("optical.form.editDraft") : t("optical.form.newRecord", { kind: kindLabel() })}</SheetTitle>
+          <SheetDescription>{t("optical.form.description")}</SheetDescription>
+        </SheetHeader>
+        {form}
       </SheetContent>
     </Sheet>
   );

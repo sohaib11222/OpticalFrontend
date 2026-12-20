@@ -1,0 +1,217 @@
+
+/* Clinical sheets are scoped to the selected customer's center pane.
+   The modal form still provides the existing Optical Care workflow outside these tabs. */
+.crm-clinical-sheet {
+  --sheet-line: var(--crm-grid, #d0d5dd);
+  --sheet-edge: var(--crm-line, #a9b2bf);
+  --sheet-body: var(--crm-paper, #fff);
+  --sheet-label: var(--crm-band, #d8e3f6);
+  --sheet-highlight: var(--crm-selected, #c9ddf3);
+  color: var(--crm-ink, #19222d);
+  background: var(--sheet-body);
+  border: 1px solid var(--sheet-edge);
+  font: 12px/1.25 Tahoma, Verdana, sans-serif;
+  min-width: 0;
+}
+
+.crm-clinical-sheet h3,
+.crm-sheet-method > h3,
+.crm-sheet-table caption,
+.crm-sheet-field > label,
+.crm-sheet-extra > summary {
+  padding: 3px 5px;
+  margin: 0;
+  color: var(--crm-accent, #23426d);
+  font-size: 11px;
+  font-weight: 600;
+  background: linear-gradient(var(--sheet-label), var(--crm-title, #bcd0e9));
+}
+
+.crm-sheet-form, .crm-sheet-related, .crm-sheet-audit { padding: 6px; }
+.crm-sheet-fields { min-width: 0; display: grid; gap: 7px; }
+.crm-sheet-status { margin: 0; padding: 3px 5px; color: var(--crm-ink, #19222d); }
+.crm-sheet-error { margin: 4px 6px; color: hsl(var(--destructive)); }
+.crm-sheet-toolbar {
+  padding: 4px 6px; min-height: 26px;
+  background: var(--crm-frame, #e7e8eb);
+  border-bottom: 1px solid var(--sheet-edge);
+  display: flex; align-items: center; gap: 5px; flex-wrap: wrap;
+}
+.crm-sheet-toolbar:empty { display: none; }
+.crm-sheet-tools, .crm-sheet-form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.crm-sheet-form-actions { padding: 5px 0 0; justify-content: flex-end; }
+.crm-sheet-command, .crm-clinical-sheet .crm-sheet-form-actions button, .crm-sheet-records > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border: 1px solid var(--crm-line, #a9b2bf);
+  border-radius: 0;
+  padding: 2px 6px;
+  min-height: 22px;
+  height: auto;
+  background: linear-gradient(var(--crm-paper, #fff), var(--crm-frame, #e7e8eb));
+  color: var(--crm-ink, #19222d);
+  font-family: Tahoma, Verdana, sans-serif;
+  font-weight: 500;
+  font-size: 11px;
+  line-height: 1.35;
+  text-decoration: none;
+}
+.crm-sheet-command svg { width: 13px; height: 13px; }
+.crm-sheet-command:disabled, .crm-sheet-records > button:disabled { opacity: .62; cursor: default; }
+.crm-sheet-command:is(:hover,[aria-pressed=true]):not(:disabled),
+.crm-sheet-records > button:is(:hover,[aria-current=true]):not(:disabled) {
+  background: var(--crm-selected, #c9ddf3);
+}
+.crm-clinical-sheet :is(input,select,textarea):not([type=checkbox]):not([type=radio]) {
+  font-family: inherit;
+  font-size: 12px;
+  height: 22px;
+  min-height: 22px;
+  min-width: 0;
+  max-width: 100%;
+  border-radius: 0;
+  border: 1px solid var(--sheet-line);
+  background: var(--sheet-body);
+  color: var(--crm-ink, #19222d);
+  box-shadow: none;
+  padding: 2px 4px;
+}
+.crm-clinical-sheet [data-sheet-readonly] :is(input, select, textarea):disabled { opacity: 1; cursor: default; }
+.crm-clinical-sheet input[type=number] { appearance: textfield; font-variant-numeric: tabular-nums; }
+.crm-clinical-sheet input[type=number]::-webkit-inner-spin-button,
+.crm-clinical-sheet input[type=number]::-webkit-outer-spin-button { appearance: none; margin: 0; }
+.crm-clinical-sheet :is(button, a, summary, input, select, textarea):focus-visible {
+  outline: 2px solid var(--crm-focus, #5280ba);
+  outline-offset: -1px;
+}
+.crm-clinical-sheet :is(input, select, textarea)[aria-invalid=true] { border-color: #a0242e; }
+.crm-sheet-field { display: grid; align-content: start; grid-template-columns: minmax(0, 1fr); gap: 0; min-width: 0; }
+.crm-sheet-field > output { min-height: 22px; border: 1px solid var(--sheet-line); padding: 3px 4px; }
+.crm-sheet-meta-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+.crm-sheet-meta-fields > div { display: grid; align-content: start; }
+.crm-sheet-meta-fields > div > label { padding: 3px 5px; font-size: 11px; background: var(--sheet-label); }
+.crm-sheet-optometry { display: grid; gap: 7px; }
+.crm-sheet-opt-grid {
+  display: grid;
+  grid-template-columns: minmax(94px, .72fr) minmax(215px, 2.4fr) minmax(215px, 2.4fr) minmax(115px, 1.3fr);
+  align-items: start;
+  min-width: 0;
+  gap: 6px;
+}
+.crm-sheet-opt-controls { display: grid; gap: 5px; align-content: start; }
+.crm-sheet-distance-controls { display: grid; }
+.crm-sheet-distance-controls button { justify-content: start; }
+.crm-sheet-dial { height: 86px; padding: 1px 7px; }
+.crm-sheet-dial > div { max-width: 152px; }
+.crm-sheet-dial svg > line:last-of-type { stroke: #a0242e; }
+.crm-sheet-eye, .crm-sheet-pd { min-width: 0; }
+.crm-sheet-convention { display: grid; align-content: start; gap: 5px; min-height: 86px; }
+.crm-sheet-table, .crm-clinical-sheet .crm-clinical-grid table {
+  width: 100%;
+  border-collapse: collapse;
+  font: inherit;
+  color: inherit;
+}
+.crm-sheet-table :is(td,th), .crm-clinical-sheet .crm-clinical-grid :is(td,th) {
+  height: 22px;
+  padding: 1px 3px;
+  border: 1px solid var(--sheet-line);
+  font-size: 11px;
+  line-height: 1.16;
+}
+.crm-sheet-table :is(th, caption), .crm-clinical-sheet .crm-clinical-grid :is(th,caption) { text-align: left; }
+.crm-sheet-table th, .crm-clinical-sheet .crm-clinical-grid th { background: var(--sheet-label); color: var(--crm-accent, #23426d); font-weight: 500; }
+.crm-clinical-sheet .crm-sheet-table tr[data-distance-current] > th { background: var(--sheet-highlight); }
+.crm-sheet-table td, .crm-clinical-sheet .crm-clinical-grid td { text-align: right; }
+.crm-sheet-table tbody > tr:nth-child(even), .crm-clinical-sheet .crm-clinical-grid tbody > tr:nth-child(even) { background: color-mix(in srgb,var(--sheet-label) 15%,var(--sheet-body)); }
+.crm-clinical-sheet .crm-sheet-table td:has(:is(input, select)), .crm-clinical-sheet .crm-clinical-grid td:has(:is(input, select)) { padding: 0; }
+.crm-clinical-sheet :is(.crm-sheet-table, .crm-clinical-grid table) :is(input,select):not([type=checkbox]):not([type=radio]) {
+  padding-inline: 3px;
+  text-align: right;
+  font-size: 11px;
+  height: 21px;
+  min-height: 21px;
+  width: 100%;
+  border: 1px solid transparent;
+  background: transparent;
+}
+.crm-clinical-sheet :is(.crm-sheet-table, .crm-clinical-grid table) :is(input,select):focus {
+  border-color: var(--crm-focus);
+  background: var(--sheet-highlight);
+}
+.crm-sheet-add { display: flex; align-items: center; gap: 1px; }
+.crm-sheet-add > button { min-height: 20px; padding: 0 3px; }
+.crm-sheet-compact tbody th { white-space: nowrap; }
+.crm-sheet-reserved { min-width: 19px; }
+.crm-sheet-prism-table { margin-top: 3px; }
+.crm-sheet-opt-secondary { display: grid; grid-template-columns: 1.15fr 1.08fr .95fr; gap: 6px; align-items: start; }
+.crm-sheet-check { display: flex; align-items: center; gap: 4px; }
+.crm-sheet-opt-bottom { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.16fr); gap: 6px; }
+.crm-sheet-prescriber { display: grid; grid-template-columns: 1fr .76fr 1fr; gap: 4px; }
+.crm-sheet-recalls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; margin-top: 5px; }
+.crm-sheet-recall-days { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 52px auto; align-items: center; gap: 4px; }
+.crm-sheet-recall-days label { font-size: 11px; }
+.crm-clinical-sheet .crm-sheet-notes textarea { min-height: 78px; resize: vertical; }
+.crm-sheet-method { display: grid; gap: 4px; min-width: 0; }
+.crm-sheet-method-pair { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 5px; min-width: 0; }
+.crm-sheet-method-pair > * { min-width: 0; }
+.crm-sheet-extra { margin-top: 3px; border: 1px solid var(--sheet-line); }
+.crm-sheet-extra > summary { cursor: pointer; }
+.crm-sheet-extra > :not(summary) { margin: 4px; }
+.crm-sheet-extra h3 { margin-bottom: 4px; }
+.crm-sheet-audit { display: grid; gap: 3px; }
+.crm-sheet-audit textarea { display: block; width: calc(100% - 8px); }
+.crm-sheet-related dl { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; }
+.crm-sheet-related dt { background: var(--sheet-label); padding: 2px 4px; }
+.crm-sheet-related dd { border: 1px solid var(--sheet-line); padding: 3px 4px; white-space: pre-wrap; }
+.crm-sheet-records {
+  background: var(--crm-frame, #e7e8eb);
+  border-top: 1px solid var(--sheet-edge);
+  padding: 2px 4px;
+  display: flex;
+  gap: 2px;
+  overflow-x: auto;
+}
+.crm-sheet-records > button { white-space: nowrap; }
+.crm-sheet-records > button span { color: var(--crm-accent, #23426d); }
+@media (max-width: 1050px) {
+  .crm-sheet-opt-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .crm-sheet-opt-controls { grid-column: 1 / -1; grid-template-columns: repeat(3,minmax(0,1fr)); align-items: center; }
+  .crm-sheet-distance-controls { grid-auto-flow: column; }
+  .crm-sheet-pd { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(90px,.5fr) 1fr; gap: 6px; }
+  .crm-sheet-convention { min-height: auto; }
+}
+@media (max-width: 640px) {
+  .crm-sheet-method-pair, .crm-sheet-opt-bottom, .crm-sheet-opt-secondary { grid-template-columns: minmax(0,1fr); }
+  .crm-sheet-opt-grid { min-width: 720px; margin-bottom: 4px; }
+  .crm-sheet-optometry { overflow-x: auto; }
+}
+
+.crm-sheet-inline-actions { display: grid; gap: 2px; }
+.crm-sheet-inline-actions > button { justify-content: start; }
+.crm-sheet-form--examination {
+  display: grid;
+  grid-template-columns: minmax(93px, .85fr) minmax(0, 7.2fr);
+  align-items: start;
+  gap: 7px;
+}
+.crm-sheet-exam-controls { display: grid; gap: 5px; align-content: start; }
+.crm-sheet-form--examination > [role=alert] { grid-column: 2; }
+.crm-sheet-form--examination .crm-sheet-link-meta,
+.crm-sheet-form--contact_lens .crm-sheet-link-meta {
+  display: grid; grid-template-columns: minmax(0,1.4fr) minmax(0,1fr);
+  gap: 5px; align-items: start;
+}
+.crm-sheet-form--examination .crm-sheet-link-meta > .crm-sheet-meta-fields {
+  display: block; grid-column: 2; grid-row: 1;
+}
+@media (max-width: 640px) {
+  .crm-sheet-form--examination,
+  .crm-sheet-form--examination .crm-sheet-link-meta,
+  .crm-sheet-form--contact_lens .crm-sheet-link-meta { grid-template-columns: minmax(0,1fr); }
+  .crm-sheet-form--examination .crm-sheet-link-meta > .crm-sheet-meta-fields,
+  .crm-sheet-form--examination > [role=alert] { grid-column: 1; grid-row: auto; }
+  .crm-sheet-exam-controls { grid-template-columns: auto minmax(100px,145px); }
+}

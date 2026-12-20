@@ -1,5 +1,7 @@
 import "./customer-desktop.css";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import "./customer-profile-desktop.css";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
@@ -9,6 +11,7 @@ import { useTranslation } from "@/i18n";
 import { ApiError } from "../../../../contracts/session";
 import type { Customer, Municipality } from "../../../../contracts/customers";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -54,6 +57,8 @@ type Values = {
   secondary_last_name: string;
   customer_group: string;
   secondary_phone: string;
+  profile_mobile: string;
+  profile_notes: string;
   fax: string;
   profile_language: string;
   occupation: string;
@@ -76,6 +81,8 @@ const PROFILE_EXTRA_STORAGE_KEYS: Record<ProfileExtraField, string> = {
   secondary_last_name: "Secondary last name",
   customer_group: "Customer group",
   secondary_phone: "Phone 2",
+  profile_mobile: "Optical CRM mobile",
+  profile_notes: "Optical CRM notes",
   fax: "Fax",
   profile_language: "Preferred language",
   occupation: "Occupation",
@@ -120,6 +127,8 @@ const FIELD_KEYS: Record<keyof Values, string> = {
   secondary_last_name: "customers.field.secondary_last_name",
   customer_group: "customers.field.customer_group",
   secondary_phone: "customers.field.secondary_phone",
+  profile_mobile: "customers.field.profile_mobile",
+  profile_notes: "customers.field.profile_notes",
   fax: "customers.field.fax",
   profile_language: "customers.field.profile_language",
   occupation: "customers.field.occupation",
@@ -158,20 +167,30 @@ export default function CustomerForm({
   onClose,
   onSaved,
   inline = false,
+  readOnly = false,
+  identityMount,
+  actionMount,
+  hideInlineIdentity = false,
 }: {
   customer?: Customer;
   onClose: () => void;
   onSaved: (c: Customer) => void;
   /** Render the same complete editor in a customer workspace instead of a Sheet. */
   inline?: boolean;
+  readOnly?: boolean;
+  identityMount?: HTMLElement | null;
+  actionMount?: HTMLElement | null;
+  /** Hide the view-only identity fields when the workspace already shows them. */
+  hideInlineIdentity?: boolean;
 }) {
   const { t, translateError } = useTranslation();
+  const formId = useId();
   const [creationKey] = useState(() => crypto.randomUUID());
   const [message, setMessage] = useState("");
   const [messageKey, setMessageKey] = useState<string | null>(null);
   const [duplicates, setDuplicates] = useState<Customer[]>([]);
   const [distinct, setDistinct] = useState(false);
-  const [billingOpen, setBillingOpen] = useState(() => Boolean(customer && [
+  const [billingOpen, setBillingOpen] = useState(() => inline || Boolean(customer && [
     customer.billing_name,
     customer.billing_fiscal_code,
     customer.billing_vat_number,
@@ -223,6 +242,8 @@ export default function CustomerForm({
         secondary_last_name: z.string().max(100),
         customer_group: z.string().max(100),
         secondary_phone: z.string().max(40),
+        profile_mobile: z.string().max(40),
+        profile_notes: z.string().max(4000),
         fax: z.string().max(40),
         profile_language: z.string().max(60),
         occupation: z.string().max(120),
@@ -266,15 +287,17 @@ export default function CustomerForm({
       ? "date"
       : key === "email" || key === "billing_pec"
         ? "email"
-        : key === "phone"
+        : key === "phone" || key === "secondary_phone" || key === "profile_mobile"
           ? "tel"
           : "text";
   const formInput = (key: keyof Values, className = "") => {
     const provinceCode = key === "birth_province_code" || key === "residence_province_code" || key === "billing_province_code";
     return <div className={className} key={key}>
-      <Label htmlFor={"customer-form-" + key}>{labelFor(key)}</Label>
+      <Label htmlFor={"customer-form-" + key}>{provinceCode ? t("customers.provinceShort") : labelFor(key)}</Label>
       <Input
+        aria-label={provinceCode ? labelFor(key) : undefined}
         id={"customer-form-" + key}
+        form={formId}
         type={inputType(key)}
         readOnly={key === "fiscal_code"}
         maxLength={key === "birth_province_code" || key === "residence_province_code" || key === "billing_province_code" ? 3 : undefined}
@@ -296,6 +319,7 @@ export default function CustomerForm({
       <Label htmlFor={"customer-form-" + key}>{labelFor(key)}</Label>
       <select
         id={"customer-form-" + key}
+        form={formId}
         className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-ring"
         {...register(key)}
       >
@@ -354,11 +378,11 @@ export default function CustomerForm({
     setValue,
   ]);
   useEffect(() => {
-    if (!canGenerateFiscalCode) return;
+    if (readOnly || !canGenerateFiscalCode) return;
     const requestId = ++taxCodeRequest.current;
     const timer = window.setTimeout(() => { void generateFiscalCode(requestId); }, 300);
     return () => window.clearTimeout(timer);
-  }, [canGenerateFiscalCode, generateFiscalCode]);
+  }, [canGenerateFiscalCode, generateFiscalCode, readOnly]);
 
   const age = useMemo(() => {
     if (!formValues.date_of_birth) return "";
@@ -402,12 +426,20 @@ export default function CustomerForm({
     };
   };
   const save = handleSubmit(async (values) => {
+    if (readOnly) return;
     setMessage("");
     setMessageKey(null);
+    const payload = customerPayload(values);
+    // Preserve every existing imported value instead of trimming to the
+    // established API cap when an extra field is added.
+    if (Object.keys(payload.custom_fields).length > 20) {
+      setMessageKey("customers.customFieldsLimit");
+      return;
+    }
     try {
       const matches = await api.post<{ data: Customer[] }>(
         "/customers/duplicate-check",
-        { ...customerPayload(values), exclude_id: customer?.id },
+        { ...payload, exclude_id: customer?.id },
       );
       setDuplicates(matches.data);
       if (matches.data.length && !distinct) {
@@ -419,7 +451,7 @@ export default function CustomerForm({
         {
           method: customer ? "PATCH" : "POST",
           body: JSON.stringify({
-            ...customerPayload(values),
+            ...payload,
             creation_key: creationKey,
             version: customer?.version,
             confirm_distinct: distinct,
@@ -440,51 +472,36 @@ export default function CustomerForm({
             });
     }
   });
-  const editor = (
-        <form noValidate onSubmit={save} className="crm-customer-form space-y-3">
-          <fieldset onChange={() => { setDistinct(false); setTaxCodeError(""); }} disabled={isSubmitting} className="space-y-3">
-            <section className="rounded-md border bg-muted/10 p-3">
-              <h3 className="mb-3 font-medium">{t("customers.section.personal")}</h3>
-              <div className="grid grid-cols-1 gap-x-3 gap-y-2 sm:grid-cols-6 xl:grid-cols-12">
-                {formSelect("title", [["", "—"], ["Mr.", "Mr."], ["Ms.", "Ms."], ["Dr.", "Dr."], ["Prof.", "Prof."]], "xl:col-span-1")}
-                {formInput("last_name", "xl:col-span-2")}
-                {formInput("first_name", "xl:col-span-2")}
-                {formInput("secondary_last_name", "xl:col-span-2")}
-                {formSelect("customer_group", [["", "—"], ["active", t("customers.group.active")], ["ecommerce", t("customers.group.ecommerce")], ["occasional", t("customers.group.occasional")], ["inactive", t("customers.group.inactive")]], "xl:col-span-2")}
-                <div className="xl:col-span-3">
-                  <Label htmlFor="customer-form-fiscal_code">{labelFor("fiscal_code")}</Label>
-                  <div className="flex gap-2">
-                    <Input id="customer-form-fiscal_code" readOnly value={formValues.fiscal_code} aria-describedby="customer-fiscal-code-help" />
-                    <input type="hidden" {...register("fiscal_code")} />
-                    <HealthCardScanner disabled={isSubmitting} onScanned={(fiscalCode) => setValue("fiscal_code", fiscalCode, { shouldDirty: true })} />
-                  </div>
-                </div>
-
-                {formSelect("sex", [["", "—"], ["male", t("customers.sex.male")], ["female", t("customers.sex.female")], ["other", t("customers.sex.other")]], "xl:col-span-1")}
-                {formInput("street_address", "xl:col-span-3")}
-                <div className="xl:col-span-3">
-                  <TerritoryAutocomplete
-                    kind="country"
-                    label={labelFor("residence_country_code")}
-                    value={formValues.residence_country_code}
-                    initial={formValues.residence_country_code === "IT" ? "Italy" : formValues.residence_country_code}
-                    loadAllOnOpen
-                    placeholder={t("customers.placeholder.residenceCountry")}
-                    emptyMessage={t("customers.territory.noCountries")}
-                    loadErrorMessage={t("customers.territory.loadError")}
-                    disabled={isSubmitting}
-                    onChange={(value) => setValue("residence_country_code", String(value ?? ""), { shouldDirty: true })}
-                    onSelected={(option) => {
-                      if (!option) return;
-                      const country = option as { code: string };
-                      setValue("residence_country_code", country.code, { shouldDirty: true });
-                      setValue("city", "", { shouldDirty: true });
-                      setValue("residence_municipality_id", "", { shouldDirty: true });
-                      setValue("residence_province_code", "", { shouldDirty: true });
-                    }}
-                  />
-                </div>
-                <div className="xl:col-span-3">
+  const clearChecks = () => { setDistinct(false); setTaxCodeError(""); };
+  const cancel = () => {
+    if (inline) {
+      reset(defaults);
+      setDuplicates([]);
+      setMessage("");
+      setMessageKey(null);
+      clearChecks();
+    }
+    onClose();
+  };
+  const actions = !readOnly && (
+    <div className="crm-profile-actions">
+      <Button type="submit" form={formId} disabled={isSubmitting}>
+        {isSubmitting ? t("common.saving") : t("customers.save")}
+      </Button>
+      <Button type="button" variant="outline" disabled={isSubmitting} onClick={cancel}>{t("common.cancel")}</Button>
+    </div>
+  );
+  const identity = <fieldset className="crm-profile-identity crm-profile-grid" disabled={readOnly || isSubmitting} onChange={clearChecks}>
+      {formSelect("title", [["", "-"], ["Mr.", "Mr."], ["Ms.", "Ms."], ["Dr.", "Dr."], ["Prof.", "Prof."]], "crm-profile-span-2")}
+      {formInput("last_name", "crm-profile-span-5")}
+      {formInput("first_name", "crm-profile-span-5")}
+      {formSelect("customer_group", [["", "-"], ["active", t("customers.group.active")], ["ecommerce", t("customers.group.ecommerce")], ["occasional", t("customers.group.occasional")], ["inactive", t("customers.group.inactive")]], customer ? "crm-profile-span-3" : "crm-profile-span-6")}
+      {customer && <div className="crm-profile-span-3">
+        <Label htmlFor={formId + "-customer-code"}>{t("desktop.customerCode")}</Label>
+        <Input id={formId + "-customer-code"} readOnly value={customer.id} />
+      </div>}
+      {formInput("street_address", "crm-profile-span-5")}
+                <div className="crm-profile-span-6">
                   {formValues.residence_country_code === "IT" ? <TerritoryAutocomplete
                     key={"residence-city-" + formValues.residence_country_code}
                     kind="municipality"
@@ -495,7 +512,7 @@ export default function CustomerForm({
                     placeholder={t("customers.placeholder.italianCity")}
                     emptyMessage={t("customers.territory.noItalianCities")}
                     loadErrorMessage={t("customers.territory.loadError")}
-                    disabled={isSubmitting}
+                    disabled={isSubmitting || readOnly}
                     onChange={(value) => {
                       setValue("residence_municipality_id", value ? String(value) : "", { shouldDirty: true });
                       if (!value) setValue("city", "", { shouldDirty: true });
@@ -510,37 +527,29 @@ export default function CustomerForm({
                     }}
                   /> : <div className="space-y-1"><Label htmlFor="customer-form-city">{labelFor("city")}</Label><Input id="customer-form-city" placeholder={t("customers.placeholder.foreignCity")} {...register("city")} /></div>}
                 </div>
-                {formInput("postal_code", "xl:col-span-1")}
-                {formInput("residence_province_code", "xl:col-span-1")}
 
-                {formInput("date_of_birth", "xl:col-span-2")}
-                <div className="xl:col-span-1">
-                  <Label htmlFor="customer-form-age">{t("customers.field.age")}</Label>
-                  <Input id="customer-form-age" readOnly value={age} />
-                </div>
-                <div className="xl:col-span-2">
-                  <TerritoryAutocomplete
-                    kind="country"
-                    label={labelFor("birth_country_code")}
-                    value={formValues.birth_country_code}
-                    initial={formValues.birth_country_code === "IT" ? "Italy" : formValues.birth_country_code}
-                    loadAllOnOpen
-                    placeholder={t("customers.placeholder.birthCountry")}
-                    emptyMessage={t("customers.territory.noCountries")}
-                    loadErrorMessage={t("customers.territory.loadError")}
-                    disabled={isSubmitting}
-                    onChange={(value) => setValue("birth_country_code", String(value ?? ""), { shouldDirty: true })}
-                    onSelected={(option) => {
-                      if (!option) return;
-                      const country = option as { code: string };
-                      setValue("birth_country_code", country.code, { shouldDirty: true });
-                      setValue("birth_municipality_id", "", { shouldDirty: true });
-                      setValue("birth_place", "", { shouldDirty: true });
-                      setValue("birth_province_code", "", { shouldDirty: true });
-                    }}
-                  />
-                </div>
-                <div className="xl:col-span-4">
+      {formInput("postal_code", "crm-profile-span-2")}
+      {formInput("residence_province_code", "crm-profile-span-1")}
+      {formInput("date_of_birth", "crm-profile-span-3")}
+      <div className="crm-profile-span-1"><Label htmlFor="customer-form-age">{t("customers.field.age")}</Label>
+        <Input id="customer-form-age" readOnly value={age} />
+      </div>
+    </fieldset>;
+  const memoInput = (key: "profile_notes" | "tags_attributes" | "confidential_notes") => <div className="crm-profile-memo">
+      <Label htmlFor={"customer-form-" + key}>{labelFor(key)}</Label>
+      <Textarea id={"customer-form-" + key} {...register(key)} aria-invalid={!!errors[key]} aria-describedby={errors[key] ? key + "-error" : undefined} />
+      {errors[key] && <p id={key + "-error"} role="alert" className="text-sm text-destructive">{errors[key]?.message}</p>}
+    </div>;
+  const editor = (
+        <form id={formId} noValidate onSubmit={save} className="crm-customer-form crm-profile-form" data-readonly={readOnly}>
+          {!(readOnly && hideInlineIdentity) && (identityMount ? createPortal(identity, identityMount) : identity)}
+          <fieldset onChange={clearChecks} disabled={readOnly || isSubmitting} className="crm-profile-body">
+            <div className="crm-profile-main">
+              <section className="crm-profile-panel">
+                <h3 className="crm-profile-band">{t("customers.section.personal")}</h3>
+                <div className="crm-profile-grid">
+                  {formSelect("sex", [["", "-"], ["male", t("customers.sex.male")], ["female", t("customers.sex.female")], ["other", t("customers.sex.other")]], "crm-profile-span-2")}
+                <div className="crm-profile-span-6">
                   {formValues.birth_country_code === "IT" ? <TerritoryAutocomplete
                     key={"birth-municipality-" + formValues.birth_country_code}
                     kind="municipality"
@@ -551,7 +560,7 @@ export default function CustomerForm({
                     placeholder={t("customers.placeholder.italianBirthMunicipality")}
                     emptyMessage={t("customers.territory.noItalianCities")}
                     loadErrorMessage={t("customers.territory.loadError")}
-                    disabled={isSubmitting}
+                    disabled={isSubmitting || readOnly}
                     onChange={(value) => {
                       setValue("birth_municipality_id", value ? String(value) : "", { shouldDirty: true });
                       if (!value) setValue("birth_place", "", { shouldDirty: true });
@@ -566,34 +575,135 @@ export default function CustomerForm({
                     }}
                   /> : formInput("birth_place")}
                 </div>
-                {formInput("birth_province_code", "xl:col-span-1")}
 
-                {formInput("phone", "xl:col-span-2")}
-                {formInput("secondary_phone", "xl:col-span-2")}
-                {formInput("fax", "xl:col-span-2")}
-                {formInput("email", "xl:col-span-3")}
-                <p id="customer-fiscal-code-help" className="self-end pb-2 text-xs text-muted-foreground xl:col-span-3">{t("customers.taxCodeAutomaticHint")}</p>
+                  {formInput("secondary_last_name", "crm-profile-span-3")}
+                <div className="crm-profile-span-5">
+                  <Label htmlFor="customer-form-fiscal_code">{labelFor("fiscal_code")}</Label>
+                  <div className="crm-fiscal-control">
+                    <Input id="customer-form-fiscal_code" readOnly value={formValues.fiscal_code} aria-invalid={!readOnly && !!taxCodeError} aria-describedby={!readOnly ? "customer-fiscal-code-help" : undefined} />
+                    <input type="hidden" {...register("fiscal_code")} />
+                    {!readOnly && <HealthCardScanner disabled={isSubmitting || readOnly} onScanned={(fiscalCode) => setValue("fiscal_code", fiscalCode, { shouldDirty: true })} />}
+                  </div>
+                </div>
+
+
+                  {formInput("billing_vat_number", "crm-profile-span-2")}
+                  {formInput("phone", "crm-profile-span-5")}
+                  {formInput("secondary_phone", "crm-profile-span-5")}
+                  {formInput("profile_mobile", "crm-profile-span-5")}
+                  {formInput("fax", "crm-profile-span-3")}
+                  {formInput("email", "crm-profile-span-7")}
+                  {formInput("billing_pec", "crm-profile-span-5")}
+                  {formInput("billing_recipient_code", "crm-profile-span-4")}
+                  {formInput("profile_language", "crm-profile-span-2")}
+                </div>
+                {!readOnly && <p id="customer-fiscal-code-help" className="sr-only">{t("customers.taxCodeAutomaticHint")}</p>}
+                {!readOnly && canGenerateFiscalCode && taxCodeError && <p role="alert" className="text-destructive">{taxCodeError}</p>}
+              </section>
+
+              <section className="crm-profile-panel">
+                <div className="crm-profile-band crm-profile-band-actions">
+                  <h3>{t("customers.section.billing")}</h3>
+                  {!readOnly && <Button type="button" variant="outline" aria-expanded={billingOpen} onClick={() => setBillingOpen((open) => !open)}>
+                    {billingOpen ? t("customers.hideBillingDetails") : t("customers.addBillingDetails")}
+                  </Button>}
+                </div>
+                {billingOpen && <div className="crm-profile-grid">
+                  {formInput("billing_street_address", "crm-profile-span-6")}
+                  {formInput("billing_city", "crm-profile-span-5")}
+                  {formInput("billing_postal_code", "crm-profile-span-2")}
+                  {formInput("billing_province_code", "crm-profile-span-2")}
+                  <div className="crm-profile-span-3"><TerritoryAutocomplete
+                    kind="country"
+                    label={labelFor("billing_country_code")}
+                    value={formValues.billing_country_code}
+                    initial={customer?.billing_country_code === "IT" ? "Italy" : customer?.billing_country_code}
+                    disabled={isSubmitting || readOnly}
+                    onChange={(value) => setValue("billing_country_code", String(value ?? ""), { shouldDirty: true })}
+                  /></div>
+                  <div className="crm-profile-span-3"><TerritoryAutocomplete
+                    kind="municipality"
+                    label={labelFor("billing_municipality_id")}
+                    value={formValues.billing_municipality_id}
+                    initial={customer?.billing_municipality?.name}
+                    disabled={isSubmitting || readOnly}
+                    onChange={(value) => setValue("billing_municipality_id", value ? String(value) : "", { shouldDirty: true })}
+                  /></div>
+
+                  {formInput("billing_name", "crm-profile-span-9")}
+                  {formInput("billing_fiscal_code", "crm-profile-span-6")}
+                </div>}
+                <p className="sr-only">{t("customers.billingHint")}</p>
+              </section>
+
+              <section className="crm-profile-panel">
+                <h3 className="sr-only">{t("customers.section.additional")}</h3>
+                <div className="crm-profile-grid">
+                  {formInput("occupation", "crm-profile-span-5")}
+                  {formInput("vision_problem", "crm-profile-span-5")}
+                  {formInput("referral_source", "crm-profile-span-4")}
+                  {formInput("promotion", "crm-profile-span-4")}
+                  {formInput("referred_by", "crm-profile-span-9")}
+                  {formInput("hobby", "crm-profile-span-9")}
+                </div>
+              </section>
+              <div className="crm-profile-memo-pair">
+                {memoInput("profile_notes")}
+                {memoInput("tags_attributes")}
               </div>
-              {canGenerateFiscalCode && taxCodeError && <p role="alert" className="mt-2 text-sm text-destructive">{taxCodeError}</p>}
-            </section>
+              <details className="crm-profile-panel">
+                <summary className="crm-profile-band cursor-pointer">{t("customers.section.territory")}</summary>
+                <div className="crm-profile-grid">
+                <div className="crm-profile-span-6">
+                  <TerritoryAutocomplete
+                    kind="country"
+                    label={labelFor("residence_country_code")}
+                    value={formValues.residence_country_code}
+                    initial={formValues.residence_country_code === "IT" ? "Italy" : formValues.residence_country_code}
+                    loadAllOnOpen
+                    placeholder={t("customers.placeholder.residenceCountry")}
+                    emptyMessage={t("customers.territory.noCountries")}
+                    loadErrorMessage={t("customers.territory.loadError")}
+                    disabled={isSubmitting || readOnly}
+                    onChange={(value) => setValue("residence_country_code", String(value ?? ""), { shouldDirty: true })}
+                    onSelected={(option) => {
+                      if (!option) return;
+                      const country = option as { code: string };
+                      setValue("residence_country_code", country.code, { shouldDirty: true });
+                      setValue("city", "", { shouldDirty: true });
+                      setValue("residence_municipality_id", "", { shouldDirty: true });
+                      setValue("residence_province_code", "", { shouldDirty: true });
+                    }}
+                  />
+                </div>
+                <div className="crm-profile-span-6">
+                  <TerritoryAutocomplete
+                    kind="country"
+                    label={labelFor("birth_country_code")}
+                    value={formValues.birth_country_code}
+                    initial={formValues.birth_country_code === "IT" ? "Italy" : formValues.birth_country_code}
+                    loadAllOnOpen
+                    placeholder={t("customers.placeholder.birthCountry")}
+                    emptyMessage={t("customers.territory.noCountries")}
+                    loadErrorMessage={t("customers.territory.loadError")}
+                    disabled={isSubmitting || readOnly}
+                    onChange={(value) => setValue("birth_country_code", String(value ?? ""), { shouldDirty: true })}
+                    onSelected={(option) => {
+                      if (!option) return;
+                      const country = option as { code: string };
+                      setValue("birth_country_code", country.code, { shouldDirty: true });
+                      setValue("birth_municipality_id", "", { shouldDirty: true });
+                      setValue("birth_place", "", { shouldDirty: true });
+                      setValue("birth_province_code", "", { shouldDirty: true });
+                    }}
+                  />
+                </div>
 
-            <details className="rounded-md border bg-card p-3">
-              <summary className="cursor-pointer font-medium">{t("customers.section.additional")}</summary>
-              <div className="mt-3 grid grid-cols-1 gap-x-3 gap-y-2 sm:grid-cols-2 xl:grid-cols-4">
-                {formInput("profile_language")}
-                {formInput("occupation")}
-                {formInput("vision_problem")}
-                {formInput("hobby")}
-                {formInput("referral_source")}
-                {formInput("promotion")}
-                {formInput("referred_by")}
-                {formInput("tags_attributes")}
-                {formInput("confidential_notes", "sm:col-span-2 xl:col-span-4")}
-              </div>
-            </details>
-
-            {importedExtras.length > 0 && <section className="rounded-md border bg-card p-3">
-              <h3 className="font-medium">{t("customers.additionalInformation")}</h3>
+                  {formInput("birth_province_code", "crm-profile-span-6")}
+                </div>
+              </details>
+            {importedExtras.length > 0 && <section className="crm-profile-panel">
+              <h3 className="crm-profile-band">{t("customers.additionalInformation")}</h3>
               <dl className="mt-2 grid gap-2 sm:grid-cols-2">
                 {importedExtras.map(([key, value]) => <div key={key} className="min-w-0 border border-border">
                   <dt className="bg-muted px-2 py-1 text-xs font-semibold break-words">{key}</dt>
@@ -601,44 +711,11 @@ export default function CustomerForm({
                 </div>)}
               </dl>
             </section>}
-            <section className="space-y-3 rounded-md border bg-card p-3">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <h3 className="font-medium">{t("customers.section.billing")}</h3>
-                  <p className="text-sm text-muted-foreground">{t("customers.billingHint")}</p>
-                </div>
-                <Button type="button" variant="outline" onClick={() => setBillingOpen((open) => !open)}>
-                  {billingOpen ? t("customers.hideBillingDetails") : t("customers.addBillingDetails")}
-                </Button>
-              </div>
-              {billingOpen && <div className="grid grid-cols-1 gap-x-3 gap-y-2 sm:grid-cols-2 xl:grid-cols-4">
-                  {formInput("billing_name", "sm:col-span-2")}
-                  {formInput("billing_fiscal_code")}
-                  {formInput("billing_vat_number")}
-                  {formInput("billing_pec")}
-                  {formInput("billing_recipient_code")}
-                  {formInput("billing_street_address", "sm:col-span-2")}
-                  {formInput("billing_city")}
-                  {formInput("billing_postal_code")}
-                  <TerritoryAutocomplete
-                    kind="country"
-                    label={labelFor("billing_country_code")}
-                    value={formValues.billing_country_code}
-                    initial={customer?.billing_country_code === "IT" ? "Italy" : customer?.billing_country_code}
-                    disabled={isSubmitting}
-                    onChange={(value) => setValue("billing_country_code", String(value ?? ""), { shouldDirty: true })}
-                  />
-                  <TerritoryAutocomplete
-                    kind="municipality"
-                    label={labelFor("billing_municipality_id")}
-                    value={formValues.billing_municipality_id}
-                    initial={customer?.billing_municipality?.name}
-                    disabled={isSubmitting}
-                    onChange={(value) => setValue("billing_municipality_id", value ? String(value) : "", { shouldDirty: true })}
-                  />
-                  {formInput("billing_province_code")}
-                </div>}
-            </section>
+
+            </div>
+            <aside className="crm-profile-aside">
+              {memoInput("confidential_notes")}
+            </aside>
           </fieldset>
           {duplicates.length > 0 && (
             <div className="border rounded-lg p-4 space-y-3">
@@ -684,31 +761,13 @@ export default function CustomerForm({
               {t(messageKey)}
             </p>
           )}
-          <div className="flex gap-3">
-            <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting ? t("common.saving") : t("customers.save")}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={isSubmitting}
-              onClick={() => {
-                if (inline) reset(defaults);
-                else onClose();
-              }}
-            >
-              {t("common.cancel")}
-            </Button>
-          </div>
+          {actionMount && actions ? createPortal(actions, actionMount) : actions}
         </form>
   );
   if (inline) {
     return (
-      <section aria-label={t("customers.profile")} className="crm-customer-personal rounded-lg border bg-card p-4 shadow-sm sm:p-6">
-        <div className="mb-6">
-          <h2 className="text-lg font-semibold">{t("customers.profile")}</h2>
-          <p className="text-sm text-muted-foreground">{t("customers.formDescription")}</p>
-        </div>
+      <section aria-label={t("customers.profile")} className="crm-profile-sheet">
+        {!readOnly && <p className="sr-only">{t("customers.formDescription")}</p>}
         {editor}
       </section>
     );

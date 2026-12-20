@@ -12,7 +12,7 @@ import {
 import { useTranslation } from "@/i18n";
 import { cn } from "@/lib/utils";
 import type { LucideIcon } from "lucide-react";
-import { Fragment } from "react";
+import { Fragment, type ReactNode } from "react";
 import {
   BarChart3,
   LineChart,
@@ -59,7 +59,7 @@ function isActive(pathname: string, to: string) {
   return pathname === to || pathname.startsWith(to + "/");
 }
 
-export function HorizontalNav() {
+export function HorizontalNav({ children }: { children?: ReactNode }) {
   const { user } = useSession();
   const { t } = useTranslation();
   const { pathname } = useLocation();
@@ -220,7 +220,7 @@ export function HorizontalNav() {
                   {sectionItems.length > 0 && (
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="sm" aria-label={t(section.label)} onClick={() => navigate(section.to!)} className={cn("crm-module-chevron rounded-none border-b-2 border-transparent px-1.5", sectionActive && "border-primary bg-accent/60 text-foreground")}>
+                        <Button variant="ghost" size="sm" aria-label={t(section.label)} onClick={section.label === "nav.customers" ? undefined : () => navigate(section.to!)} className={cn("crm-module-chevron rounded-none border-b-2 border-transparent px-1.5", sectionActive && "border-primary bg-accent/60 text-foreground")}>
                           <ChevronDown className="size-3.5" />
                         </Button>
                       </DropdownMenuTrigger>
@@ -271,6 +271,7 @@ export function HorizontalNav() {
           })}
         </div>
       </div>
+      {children}
     </nav>
   );
 }

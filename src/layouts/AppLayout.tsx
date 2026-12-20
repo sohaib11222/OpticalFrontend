@@ -2,7 +2,7 @@ import { canAccessVerifiedAccount } from "../../../contracts/session";
 import { useSession } from "@/auth/session";
 import { NotificationDropdown } from "@/components/notification-dropdown";
 import { useEffect, useRef, useState } from "react";
-import { Link, Outlet } from "react-router-dom";
+import { Link, Outlet, useLocation } from "react-router-dom";
 import { Glasses } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { LanguageToggle } from "@/components/LanguageToggle";
@@ -11,11 +11,16 @@ import ThemeCustomizer from "@/components/theme-customizer";
 import Footer from "@/layouts/Footer";
 import { useTranslation } from "@/i18n";
 import { CustomerQuickSearch } from "@/components/customer-quick-search";
+import { CustomerSelectionBand } from "@/components/customer-selection-band";
 import "./desktop-crm.css";
 import { HorizontalNav } from "@/components/horizontal-nav";
 export default function AppLayout() {
   const { user } = useSession();
   const { t } = useTranslation();
+  const { pathname } = useLocation();
+  const isCustomerWorkspace = pathname.replace(/\/$/, "") === "/customer-workspace";
+  const isCustomerModule = /^\/(?:customer-workspace|customers|customer-imports)(?:\/|$)/.test(pathname);
+  const canSearchCustomers = canAccessVerifiedAccount(user) && user.shop?.status === "active" && user.permissions.includes("customers.read");
   const [subscriptionBlocked, setSubscriptionBlocked] = useState<{
     renewalUrl: string | null;
     messageKey: "vista.subscriptionInactive" | "vista.subscriptionAccessLost";
@@ -75,7 +80,7 @@ export default function AppLayout() {
             </span>
             <span className="hidden sm:inline">{t("app.name")}</span>
           </Link>
-          {canAccessVerifiedAccount(user) && user.shop?.status === "active" && user.permissions.includes("customers.read") && <CustomerQuickSearch />}
+          {canSearchCustomers && !isCustomerModule && <CustomerQuickSearch />}
           <div className="ml-auto flex shrink-0 items-center gap-1">
             {canAccessVerifiedAccount(user) &&
               user.shop?.status === "active" &&
@@ -87,7 +92,7 @@ export default function AppLayout() {
             <UserDropdown />
           </div>
         </div>
-        <HorizontalNav />
+        <HorizontalNav>{canSearchCustomers && isCustomerWorkspace && <CustomerSelectionBand />}</HorizontalNav>
       </header>
       <main className="flex-1 p-4 sm:p-6">
         <Outlet />
