@@ -203,11 +203,13 @@ const permissions: Record<string, string> = {
 export default function OperationsWorkspace({
   module = "daily",
   customerId,
+  customerWhatsAppHref,
   compact = false,
   product,
 }: {
   module?: string;
   customerId?: number;
+  customerWhatsAppHref?: string | null;
   compact?: boolean;
   product?: Product;
 }) {
@@ -252,7 +254,7 @@ export default function OperationsWorkspace({
       ) : module === "activity" ? (
         <ActivityLog />
       ) : module === "reminders" ? (
-        <Reminders customerId={customerId} />
+        <Reminders customerId={customerId} customerWhatsAppHref={customerWhatsAppHref} />
       ) : module === "followups" ? (
         <Followups />
       ) : module === "communications" ? (

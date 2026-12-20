@@ -151,8 +151,14 @@
 .crm-sheet-opt-bottom { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.16fr); gap: 6px; }
 .crm-sheet-prescriber { display: grid; grid-template-columns: 1fr .76fr 1fr; gap: 4px; }
 .crm-sheet-recalls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; margin-top: 5px; }
-.crm-sheet-recall-days { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 52px auto; align-items: center; gap: 4px; }
-.crm-sheet-recall-days label { font-size: 11px; }
+.crm-sheet-recall-value { display: grid; grid-template-columns: minmax(27px,.38fr) minmax(0,1fr) auto; align-items: stretch; }
+.crm-sheet-recall-value output {
+  border: 1px solid var(--sheet-line);
+  padding: 2px 3px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.crm-sheet-recall-value > .crm-sheet-command { justify-content: center; min-height: 22px; padding: 0 4px; }
 .crm-clinical-sheet .crm-sheet-notes textarea { min-height: 78px; resize: vertical; }
 .crm-sheet-method { display: grid; gap: 4px; min-width: 0; }
 .crm-sheet-method-pair { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 5px; min-width: 0; }

@@ -491,17 +491,20 @@ export default function CustomerForm({
       <Button type="button" variant="outline" disabled={isSubmitting} onClick={cancel}>{t("common.cancel")}</Button>
     </div>
   );
-  const identity = <fieldset className="crm-profile-identity crm-profile-grid" disabled={readOnly || isSubmitting} onChange={clearChecks}>
-      {formSelect("title", [["", "-"], ["Mr.", "Mr."], ["Ms.", "Ms."], ["Dr.", "Dr."], ["Prof.", "Prof."]], "crm-profile-span-2")}
-      {formInput("last_name", "crm-profile-span-5")}
-      {formInput("first_name", "crm-profile-span-5")}
-      {formSelect("customer_group", [["", "-"], ["active", t("customers.group.active")], ["ecommerce", t("customers.group.ecommerce")], ["occasional", t("customers.group.occasional")], ["inactive", t("customers.group.inactive")]], customer ? "crm-profile-span-3" : "crm-profile-span-6")}
-      {customer && <div className="crm-profile-span-3">
+  const identity = <fieldset className="crm-profile-identity" disabled={readOnly || isSubmitting} onChange={clearChecks}>
+      <div className="crm-customer-identity-row crm-customer-identity-row-0" data-new-profile={!customer}>
+      {formSelect("title", [["", "-"], ["Mr.", "Mr."], ["Ms.", "Ms."], ["Dr.", "Dr."], ["Prof.", "Prof."]])}
+      {formInput("last_name")}
+      {formInput("first_name")}
+      {formSelect("customer_group", [["", "-"], ["active", t("customers.group.active")], ["ecommerce", t("customers.group.ecommerce")], ["occasional", t("customers.group.occasional")], ["inactive", t("customers.group.inactive")]])}
+      {customer && <div>
         <Label htmlFor={formId + "-customer-code"}>{t("desktop.customerCode")}</Label>
         <Input id={formId + "-customer-code"} readOnly value={customer.id} />
       </div>}
-      {formInput("street_address", "crm-profile-span-5")}
-                <div className="crm-profile-span-6">
+      </div>
+      <div className="crm-customer-identity-row crm-customer-identity-row-1">
+      {formInput("street_address")}
+                <div>
                   {formValues.residence_country_code === "IT" ? <TerritoryAutocomplete
                     key={"residence-city-" + formValues.residence_country_code}
                     kind="municipality"
@@ -528,11 +531,12 @@ export default function CustomerForm({
                   /> : <div className="space-y-1"><Label htmlFor="customer-form-city">{labelFor("city")}</Label><Input id="customer-form-city" placeholder={t("customers.placeholder.foreignCity")} {...register("city")} /></div>}
                 </div>
 
-      {formInput("postal_code", "crm-profile-span-2")}
-      {formInput("residence_province_code", "crm-profile-span-1")}
-      {formInput("date_of_birth", "crm-profile-span-3")}
-      <div className="crm-profile-span-1"><Label htmlFor="customer-form-age">{t("customers.field.age")}</Label>
+      {formInput("postal_code")}
+      {formInput("residence_province_code")}
+      {formInput("date_of_birth")}
+      <div><Label htmlFor="customer-form-age">{t("customers.field.age")}</Label>
         <Input id="customer-form-age" readOnly value={age} />
+      </div>
       </div>
     </fieldset>;
   const memoInput = (key: "profile_notes" | "tags_attributes" | "confidential_notes") => <div className="crm-profile-memo">

@@ -1,0 +1,42 @@
+.cl-workspace{display:grid;grid-template-columns:100px minmax(0,1fr) 27px;min-height:510px;border:1px solid var(--sheet-edge,#aeb8c3);background:var(--sheet-body,#fff);font:inherit;color:inherit}
+.cl-workspace .cl-side{display:flex;flex-direction:column;gap:4px;padding:5px;border-right:1px solid var(--sheet-line,#d0d5dd);min-width:0}
+.cl-workspace .cl-page{min-width:0;padding:4px}
+.cl-workspace .cl-rail{display:flex;flex-direction:column;border-left:1px solid var(--sheet-line,#d0d5dd)}
+.cl-workspace .cl-rail button{writing-mode:vertical-rl;display:grid;place-items:center;flex:1;min-height:65px;border:0;border-bottom:1px solid var(--sheet-line,#d0d5dd);border-radius:0;background:var(--crm-frame,#e7e8eb);font:inherit;padding:4px;white-space:nowrap}
+.cl-workspace .cl-rail button[aria-selected=true]{background:var(--sheet-highlight,#c9ddf3);border-left:2px solid var(--crm-accent,#23426d);font-weight:600}
+.cl-workspace .cl-pair{display:grid;grid-template-columns:minmax(0,1fr) 33px minmax(0,1fr);gap:4px}
+.cl-workspace .cl-eye{min-width:0;border:1px solid var(--sheet-line,#d0d5dd);padding:0 4px 3px}
+.cl-workspace .cl-band{background:var(--sheet-title,#bcd0e9);text-align:center;font-weight:600;margin:0 -4px 4px;padding:1px 3px}
+.cl-workspace .cl-grid{display:grid;grid-template-columns:repeat(var(--n,2),minmax(0,1fr));gap:4px;margin-bottom:4px}
+.cl-workspace label.cl-field{min-width:0;display:flex;flex-direction:column;gap:0}
+.cl-workspace .cl-field > span,.cl-workspace .cl-legend{background:var(--sheet-label,#d8e3f6);text-align:center;color:inherit;line-height:1.12;font-size:11px;padding:2px;overflow-wrap:anywhere}
+.cl-workspace .cl-field :is(input,select,textarea){min-width:0;width:100%;min-height:23px;border:1px solid var(--sheet-line,#d0d5dd);background:var(--sheet-body,#fff);border-radius:0;padding:1px 3px;font:inherit;color:inherit}
+.cl-workspace .cl-field :is(input,select,textarea):disabled{opacity:1}
+.cl-workspace .cl-field textarea{min-height:240px;resize:vertical}
+.cl-workspace .cl-pre-notes textarea{min-height:303px}
+.cl-workspace .cl-copy{align-self:center;justify-self:center;display:grid;place-items:center;padding:2px;min-width:25px}
+.cl-workspace .cl-footer{display:flex;justify-content:center;gap:4px;padding:4px;margin-top:4px;border:1px solid var(--sheet-line,#d0d5dd)}
+.cl-workspace .cl-split{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,1fr);gap:4px}
+.cl-workspace .cl-barcode{display:grid;grid-template-columns:auto auto minmax(0,1fr) minmax(0,1.2fr);align-items:end;gap:3px;margin-bottom:4px}
+.cl-workspace .cl-barcode button{min-width:24px;padding:2px}
+.cl-workspace .cl-barcode svg,.cl-workspace .cl-copy svg{width:15px;height:15px}
+.cl-workspace .cl-context{display:grid;gap:4px}
+.cl-workspace [role=status]{margin:4px 0;padding:4px;border:1px solid var(--sheet-line,#d0d5dd);overflow-wrap:anywhere}
+.cl-workspace .cl-catalog{width:min(580px,90vw);max-height:80vh;overflow:auto;margin:auto;padding:12px;border:1px solid var(--sheet-edge,#aeb8c3);background:var(--sheet-body,#fff);color:inherit}
+.cl-workspace .cl-catalog::backdrop{background:#19222d88}
+.cl-workspace .cl-catalog-results{display:grid;gap:3px;margin-block:4px}
+.cl-workspace .cl-catalog-results button{text-align:left}
+.crm-clinical-sheet .crm-sheet-form--contact_lens{display:block}
+.crm-sheet-form--contact_lens .cl-workspace [role=tabpanel]{min-width:0}
+@media(max-width:850px){.cl-workspace{grid-template-columns:minmax(0,1fr) 26px}.cl-workspace .cl-side{grid-column:1;grid-row:1;flex-direction:row;flex-wrap:wrap;border-bottom:1px solid var(--sheet-line,#d0d5dd)}.cl-workspace .cl-context{display:flex;flex-wrap:wrap}.cl-workspace .cl-page{grid-column:1;grid-row:2}.cl-workspace .cl-rail{grid-column:2;grid-row:1/3}}
+@media(max-width:560px){.cl-workspace .cl-pair{grid-template-columns:minmax(0,1fr)}.cl-workspace .cl-pair > .cl-copy{grid-row:2}.cl-workspace .cl-grid{grid-template-columns:repeat(min(var(--n,2),3),minmax(0,1fr))}}
+
+/* Specific to the reference workbench; the generic clinical input rule is 22px. */
+.crm-clinical-sheet .cl-workspace[data-contact-tab] .cl-field textarea { height:auto; min-height:210px; padding:3px; text-align:start; resize:vertical; }
+.crm-clinical-sheet .cl-workspace[data-contact-tab] .cl-pre-notes textarea { height:auto; min-height:268px; }
+.crm-clinical-sheet .cl-workspace[data-contact-tab] .cl-proto-tab .cl-proto-field textarea { height:auto; min-height:130px; resize:vertical; }
+.crm-clinical-sheet .cl-workspace[data-contact-tab] .cl-proto-conformity textarea { min-height:290px; }
+.crm-clinical-sheet .cl-workspace[data-contact-tab] .cl-proto-tab .cl-proto-field:has(:is(#for_cod,#for_dx_barcode,#for_sx_barcode,#for_dx_prodotto,#for_sx_prodotto)) input { background:#fffbbf; color:#19222d; }
+.crm-clinical-sheet .cl-workspace[data-contact-tab] .cl-proto-tab .cl-proto-field #for_totale { color:#a51616; font-weight:bold; }
+.cl-workspace[data-contact-tab="0"] .cl-side > button:last-child { margin-top:auto; }
+.cl-workspace .cl-rail button { overflow:hidden; text-overflow:ellipsis; }

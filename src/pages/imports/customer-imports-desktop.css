@@ -38,3 +38,25 @@
 .crm-imports .crm-imports-title button { border-radius: 0; }
 .crm-imports :is(input, select, textarea) { border: 1px solid var(--crm-line); border-radius: 0; box-shadow: none; }
 .crm-imports select { min-height: 1.75rem; height: auto; padding: .2rem .4rem; }
+
+/* Reference import progress strip and local dialogs; operations stay untouched. */
+.crm-imports > :not([hidden]) ~ :not([hidden]) { margin-block-start: 5px; }
+.crm-imports :is(button,a,select):focus-visible { outline: 2px solid var(--crm-focus); outline-offset: -1px; }
+.crm-imports [data-slot="card"] { gap: 4px; padding-block: 0; }
+.crm-imports :is([data-slot="card-header"],[data-slot="dialog-header"]) {
+  background: linear-gradient(var(--crm-band),var(--crm-band-strong));
+}
+.crm-imports button { min-height: 26px; border-radius: 0; }
+.crm-imports .crm-import-steps { gap: 2px; }
+.crm-imports .crm-import-steps :is([data-slot="card"],[data-slot="card-content"]) {
+  background: var(--crm-frame);
+}
+.crm-imports .crm-import-steps [data-step-complete="true"] [data-slot="card-content"] { background: var(--crm-selected); }
+.crm-imports .crm-import-steps [data-slot="card-content"] { gap: 4px; padding: 3px 5px; }
+.crm-imports .crm-import-metric { border: 1px solid var(--crm-grid); background: var(--crm-paper); }
+.crm-imports .crm-import-metric > p { font-size: 12px; padding: 2px 4px; }
+.crm-imports .crm-import-metric > p:last-child {
+  color: var(--crm-accent); background: var(--crm-band); border-top: 1px solid var(--crm-grid);
+}
+.crm-imports .crm-import-metric[data-needs-review="true"] > p:first-child { color: #a0242e; }
+.crm-imports.crm-imports-dialog > [data-slot="dialog-header"] { padding: 4px; }

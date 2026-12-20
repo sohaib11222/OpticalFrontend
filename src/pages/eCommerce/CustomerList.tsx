@@ -1,4 +1,5 @@
 import "./customer-desktop.css";
+import "./customer-list-desktop.css";
 import OperationsWorkspace from "@/pages/operations/OperationsWorkspace";
 import SourceLinks from "@/pages/integrations/SourceLinks";
 import { useState } from "react";
@@ -105,7 +106,7 @@ export default function CustomerList() {
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="flex flex-wrap gap-3 items-end">
+          <div className="crm-directory-filters flex flex-wrap gap-3 items-end">
             <div className="flex-1 min-w-52">
               <Label htmlFor="customer-search">
                 {t("customers.searchLabel")}
@@ -150,7 +151,7 @@ export default function CustomerList() {
                 >
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent className="crm-directory-select">
                   <SelectItem value="active">
                     {t("status.active")}
                   </SelectItem>
@@ -176,7 +177,7 @@ export default function CustomerList() {
                 >
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent className="crm-directory-select">
                   <SelectItem value="last_name">
                     {t("customers.sort.lastName")}
                   </SelectItem>
@@ -199,14 +200,14 @@ export default function CustomerList() {
             </p>
           )}
           {loading && <p role="status">{t("customers.loading")}</p>}
-          {canMessage && <div className="space-y-3 rounded-lg border bg-muted/20 p-3"><div className="flex flex-wrap items-center gap-2">
+          {canMessage && <div className="crm-directory-bulk space-y-3 rounded-lg border bg-muted/20 p-3"><div className="flex flex-wrap items-center gap-2">
             <span>{t('ops.selectedCustomers')}: {selectedIds.length}</span>
             <Button variant="outline" disabled={selectionBusy} onClick={() => setSelectedIds([...new Set([...selectedIds, ...(data?.data.map(c => c.id) ?? [])])])}>{t('ops.selectCurrentPage')}</Button>
             <Button variant="outline" disabled={selectionBusy} onClick={() => setSelectedIds([...new Set([...selectedIds, ...(data?.data.filter(c => c.status === 'active').map(c => c.id) ?? [])])])}>{t('ops.selectPage')}</Button>
             <Button variant="outline" disabled={selectionBusy} onClick={() => setSelectedIds([])}>{t('ops.clearSelection')}</Button>
             <Button disabled={!selectedIds.length || selectionBusy} onClick={() => void openBulk('ids', { ids: selectedIds })}>{selectionBusy && <LoaderCircle className="size-4 animate-spin" />}{t('ops.bulkEmail')}</Button>
           </div><div className="flex flex-wrap items-end gap-2 border-t pt-3"><div><Label htmlFor="bulk-range-start">{t('ops.startRow')}</Label><Input id="bulk-range-start" type="number" min="1" value={rangeStart} onChange={(event) => setRangeStart(event.target.value)} className="w-28" /></div><div><Label htmlFor="bulk-range-end">{t('ops.endRow')}</Label><Input id="bulk-range-end" type="number" min="1" value={rangeEnd} onChange={(event) => setRangeEnd(event.target.value)} className="w-28" /></div><Button variant="outline" disabled={selectionBusy || !rangeStart || !rangeEnd || Number(rangeEnd) < Number(rangeStart)} onClick={() => void openBulk('range', { start_row: Number(rangeStart), end_row: Number(rangeEnd) })}>{t('ops.bulkEmailRange')}</Button></div></div>}
-          <Table>
+          <Table className="crm-directory-grid">
             <TableHeader>
               <TableRow>
                 {canMessage && <TableHead><input type="checkbox" aria-label={t('ops.selectCurrentPage')} checked={!!data?.data.length && data.data.every((c) => selectedIds.includes(c.id))} onChange={(event) => setSelectedIds(event.target.checked ? [...new Set([...selectedIds, ...(data?.data.map((c) => c.id) ?? [])])] : selectedIds.filter((id) => !data?.data.some((c) => c.id === id)))} /></TableHead>}
@@ -257,7 +258,7 @@ export default function CustomerList() {
                     </Button>
                     {canMessage && c.status === 'active' && <div className="flex flex-wrap gap-1 mt-2">
                       {c.email && <Button variant="outline" size="sm" onClick={() => navigate('/communications?' + new URLSearchParams({ customer: String(c.id), compose: 'email' }))}>{t('ops.email')}</Button>}
-                      {c.phone && <CustomerWhatsApp customer={c} shopCountry={user?.shop?.country} label={t('ops.whatsapp')} size="sm" />}
+                      <CustomerWhatsApp customer={c} shopCountry={user?.shop?.country} label={t('ops.whatsapp')} size="sm" />
                     </div>}
                   </TableCell>
                 </TableRow>

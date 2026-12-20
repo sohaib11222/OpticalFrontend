@@ -21,6 +21,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { Customer, CustomerEvent, Page } from "../../../../contracts/customers";
 import CustomerWhatsApp from "./CustomerWhatsApp";
+import { customerCellularE164 } from "@/lib/customer-cellular";
+import { whatsappWebUrl } from "../../../../contracts/operations/shared";
 import CustomerForm from "./CustomerForm";
 import CustomerFamilyPanel from "./CustomerFamilyPanel";
 import CustomerPrivacyPanel from "./CustomerPrivacyPanel";
@@ -132,6 +134,9 @@ function CustomerWorkbench({ id, embedded }: { id: string; embedded: boolean }) 
     </div>
   );
 
+  const cellular = customerCellularE164(c, user?.shop?.country);
+  const remindersWhatsAppHref = cellular ? whatsappWebUrl(cellular) : null;
+
   const tabs = [
     { id: "personal", label: t("customers.tabPersonal"), visible: true },
     { id: "optical", label: t("customers.tabOptical"), visible: canReadOptical },
@@ -222,12 +227,12 @@ function CustomerWorkbench({ id, embedded }: { id: string; embedded: boolean }) 
                 {(["optometry", "examination", "optical", "contact_lens"] as const).map((section) => <TabsTrigger key={section} value={section}>{section === "optical" ? (it ? "Prescrizioni e occhiali" : "Prescriptions and glasses") : t(clinicalNames[section])}</TabsTrigger>)}
               </TabsList>
               {clinicalKinds.map((kind) => <TabsContent value={kind} key={kind} className="crm-customer-clinical-content">
-                <OpticalClinicalSheet key={c.id + ":" + kind} customer={c} kind={kind} onChange={history.reload} actionMount={actionMount} onEditingChange={setEditingClinical} />
+                <OpticalClinicalSheet key={c.id + ":" + kind} customer={c} kind={kind} onChange={history.reload} actionMount={actionMount} onEditingChange={setEditingClinical} onLensDocuments={can("files.read") ? () => choose("documents") : undefined} />
               </TabsContent>)}
               <TabsContent value="optical" className="crm-customer-clinical-content"><OpticalCare customer={c} onChange={history.reload} hiddenKinds={[...clinicalKinds]} /></TabsContent>
             </Tabs>
           </TabsContent>
-          {["communications", "reminders", "payments"].map((module) => <TabsContent key={module} value={module} className="crm-customer-pane"><OperationsWorkspace module={module} customerId={c.id} compact /></TabsContent>)}
+          {["communications", "reminders", "payments"].map((module) => <TabsContent key={module} value={module} className="crm-customer-pane"><OperationsWorkspace module={module} customerId={c.id} customerWhatsAppHref={module === "reminders" ? remindersWhatsAppHref : undefined} compact /></TabsContent>)}
           <TabsContent value="cart" className="crm-customer-pane"><CustomerCart customerId={c.id} customerName={c.first_name + " " + c.last_name} onCompleted={reloadCustomer} /></TabsContent>
           <TabsContent value="documents" className="crm-customer-pane"><DocumentsPanel customerId={c.id} onChange={history.reload} /></TabsContent>
           <TabsContent value="agenda" className="crm-customer-pane"><Card><CardContent><ShadcnFullCalendar customerId={c.id} /></CardContent></Card></TabsContent>
@@ -274,7 +279,7 @@ function CustomerWorkbench({ id, embedded }: { id: string; embedded: boolean }) 
           <div className="crm-customer-action-mount" ref={setActionMount} />
           {c.status === "active" && can("communications.send") && can("communications.read") && <>
             {c.email && <Button variant="outline" asChild><Link to={"/communications?" + new URLSearchParams({ customer: String(c.id), compose: "email" })}><Mail aria-hidden="true" />{t("ops.email")}</Link></Button>}
-            {c.phone && <CustomerWhatsApp customer={c} shopCountry={user?.shop?.country} label={t("ops.whatsapp")} clickToChat={embedded} />}
+            <CustomerWhatsApp customer={c} shopCountry={user?.shop?.country} label={t("ops.whatsapp")} clickToChat={embedded} />
           </>}
           {!editingProfile && !editingClinical && can("customers.write") && can("customers.archive") && <Button variant="outline" onClick={() => { setMessage(""); setStatusOpen(true); }}>{c.status === "active" ? <Archive aria-hidden="true" /> : <ArchiveRestore aria-hidden="true" />}{c.status === "active" ? t("customers.archive") : t("customers.restore")}</Button>}
         </div>

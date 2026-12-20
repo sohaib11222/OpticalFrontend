@@ -24,9 +24,21 @@
 }
 .crm-profile-panel > .crm-profile-grid { padding: .22rem; }
 .crm-profile-identity {
-  padding: .2rem;
-  border: 1px solid var(--crm-line);
-  background: var(--crm-frame);
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+.crm-profile-identity > .crm-customer-identity-row > div {
+  border: 0;
+  background: transparent;
+}
+.crm-profile-identity label { min-height: 16px; }
+@media (min-width: 641px) {
+  .crm-profile-identity [data-new-profile="true"] {
+    grid-template-columns: minmax(54px,.55fr) minmax(0,1.55fr) minmax(0,1.55fr) minmax(0,1.95fr);
+  }
 }
 .crm-profile-grid > div { min-inline-size: 0; }
 .crm-profile-form label,
@@ -143,7 +155,6 @@
   .crm-profile-span-9 { grid-column: span 9; }
   .crm-profile-aside { padding-top: 0; border: 1px solid var(--crm-line); background: var(--crm-frame); }
   .crm-profile-form .crm-profile-aside .crm-profile-memo > textarea { min-block-size: 10.5rem; }
-  .crm-profile-identity > div { display: grid; grid-template-rows: auto auto; }
 }
 
 .crm-profile-memo-pair {

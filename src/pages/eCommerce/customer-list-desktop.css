@@ -1,0 +1,38 @@
+
+/* Full customer directory, separate from the compact inline customer picker. */
+.crm-customer-list { font: 12px/1.35 var(--crm-font); color: var(--crm-ink); }
+.crm-customer-list .crm-customer-title { margin-block-end: 4px; }
+.crm-customer-list [data-slot="card"] { border-color: var(--crm-line); border-radius: 0; box-shadow: none; }
+.crm-customer-list [data-slot="card-header"] {
+  color: var(--crm-accent);
+  background: linear-gradient(var(--crm-band), var(--crm-band-strong));
+  border-bottom: 1px solid var(--crm-line);
+  padding: 4px 6px;
+}
+.crm-customer-list [data-slot="card-content"] { padding: 4px; }
+.crm-customer-list [data-slot="card-content"] > :not([hidden]) ~ :not([hidden]) { margin-block-start: 5px; }
+.crm-directory-filters { gap: 4px; }
+.crm-directory-filters > div > label {
+  display: block; padding: 2px 4px; margin: 0;
+  color: var(--crm-accent); background: var(--crm-band);
+  border: 1px solid var(--crm-grid); border-bottom: 0;
+  font: 11px/1.2 var(--crm-font);
+}
+.crm-directory-filters :is(input,button), .crm-directory-bulk input, .crm-directory-select {
+  border-color: var(--crm-line); border-radius: 0; box-shadow: none;
+}
+.crm-directory-filters :is(input,button), .crm-directory-bulk input { height: 26px; min-height: 26px; }
+.crm-directory-filters label + div > svg { top: 50%; transform: translateY(-50%); pointer-events: none; }
+.crm-directory-select [role="option"] { border-radius: 0; padding-block: 4px; }
+.crm-directory-bulk { padding: 4px; border: 1px solid var(--crm-grid); background: var(--crm-frame); }
+.crm-directory-bulk > div + div { margin-block-start: 4px; padding-block-start: 4px; }
+.crm-customer-list .crm-directory-grid { border-collapse: collapse; font-size: 12px; }
+.crm-customer-list .crm-directory-grid :is(th,td) { border: 1px solid var(--crm-grid); padding: 3px 5px; }
+.crm-customer-list .crm-directory-grid th {
+  height: 24px; color: var(--crm-accent); background: var(--crm-band);
+}
+.crm-customer-list .crm-directory-grid td > div { margin-block-start: 2px; }
+.crm-customer-list .crm-directory-grid tbody tr:nth-child(even) { background: var(--crm-frame); }
+.crm-customer-list .crm-directory-grid tbody tr:hover { background: var(--crm-hover); }
+.crm-customer-list :is(button,[role="combobox"],[data-slot="badge"]) { border-radius: 0; }
+.crm-customer-list :is(button,input,a):focus-visible { outline: 2px solid var(--crm-focus); outline-offset: -1px; }

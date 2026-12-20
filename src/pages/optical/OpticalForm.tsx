@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import ContactLensWorkbench from "./ContactLensWorkbench";
+import { readLensWorkspace, serializeLensWorkspace } from "@/lib/contact-lens-workspace";
 import OpticalRecordPicker from "@/components/optical-record-picker";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { api } from "@/auth/session";
@@ -23,6 +25,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { addRecallDays, decimalAcuity, sphereFromAddition } from "@/lib/clinical-entry";
+import { formatClinicalTenths, optometryAdditionPrefill, recallIntervalDays } from "@/lib/optometry-entry";
 import { OpticalAxisGoniometer } from "@/components/optical-axis-goniometer";
 import { calculateAddition, copyEyeData, keratometryRadiusFromDiopters, transposeCylinder, vertexConvertedPower } from "@/lib/optical-calculations";
 type Path = `data.${string}`;
@@ -44,6 +47,10 @@ export default function OpticalForm({
   onSaved,
   inline = false,
   readOnly = false,
+  lensTab = 0,
+  onLensTab,
+  lensCommands,
+  onLensDocuments,
 }: {
   customerId: number;
   definition: OpticalDefinition;
@@ -53,8 +60,14 @@ export default function OpticalForm({
   onSaved: (record: OpticalRecord) => void;
   inline?: boolean;
   readOnly?: boolean;
+  lensTab?: number;
+  onLensTab?: (tab: number) => void;
+  lensCommands?: ReactNode;
+  onLensDocuments?: () => void;
 }) {
   const [key] = useState(() => crypto.randomUUID());
+  const isLensWorkbench = inline && definition.kind === "contact_lens";
+  const [lensModel, setLensModel] = useState(() => isLensWorkbench ? readLensWorkspace(record?.data ?? {}) : null);
   const { t, translateError, formatDate } = useTranslation();
   const [message, setMessage] = useState("");
   const [activeUsage, setActiveUsage] = useState<"distance" | "intermediate" | "near">("distance");
@@ -149,12 +162,16 @@ export default function OpticalForm({
     if (readOnly) return;
     setMessage("");
     try {
-      const clinicalData = Object.fromEntries(
+      let clinicalData = Object.fromEntries(
         Object.entries(values.data || {}).map(([field, value]) => [
           field,
           value === "" || value === undefined ? null : value,
         ]),
       ) as Values["data"];
+      if (isLensWorkbench) {
+        if (!lensModel) return;
+        clinicalData = serializeLensWorkspace(lensModel, clinicalData);
+      }
       if (definition.kind === "optometry") {
         const pairedPd = (right: string, left: string) => {
           const a = Number(clinicalData[right]);
@@ -215,7 +232,13 @@ export default function OpticalForm({
   const fields = Object.entries(definition.fields).filter(([name]) =>
     definition.kind !== "examination" ||
     (!examinationGridKeys.includes(name) && !objectiveMethods.some((method) => name.startsWith(method + "_"))));
-  const [recallDays, setRecallDays] = useState({ first: "", second: "" });
+  const [recallDays, setRecallDays] = useState(() => {
+    const date = inline ? record?.recorded_on.slice(0, 10) : undefined;
+    return {
+      first: String(recallIntervalDays(date, record?.data.next_recall_1) ?? ""),
+      second: String(recallIntervalDays(date, record?.data.next_recall_2) ?? ""),
+    };
+  });
   const applyRecallDays = (slot: "first" | "second") => {
     const date = addRecallDays(getValues("recorded_on"), recallDays[slot]);
     if (!date) { setMessage(t("optical.examination.invalidRecallDays")); return; }
@@ -235,10 +258,11 @@ export default function OpticalForm({
     setValueAs: decimalAcuity,
     validate: (value) => value == null || typeof value === "number" && Number.isFinite(value) || examLabel("invalidAcuity"),
   });
-  const acuityEntry = (name: string, label: string) => <Input
-    aria-label={label} aria-invalid={!!errors.data?.[name]} type="text" placeholder={readOnly ? undefined : "0.8 / 8/10"}
-    className="min-w-16" {...acuityProps(name)}
-  />;
+  const acuityEntry = (name: string, label: string) => inline && readOnly
+    ? <Input aria-label={label} className="min-w-16" type="text" name={"data." + name}
+      value={formatClinicalTenths(data[name])} readOnly />
+    : <Input aria-label={label} aria-invalid={!!errors.data?.[name]} type="text" placeholder="0.8 / 8/10"
+      className="min-w-16" {...acuityProps(name)} />;
   const examCell = (name: string, label: string) => {
     const field = definition.fields[name];
     if (!field) return null;
@@ -315,25 +339,8 @@ export default function OpticalForm({
     </section>;
   };
 
-  const renderContactLensGrids = () => {
-    const groups = [
-      ["lensParameters", ["power", "cylinder", "axis", "base_curve", "diameter"]],
-      ["fittingExam", ["r1_mm", "r1_axis", "r2_mm", "r2_axis", "pupil_diameter", "but_seconds", "schirmer_mm"]],
-    ] as const;
-    return <div className="crm-sheet-method">
-      {groups.map(([group, names]) => examTable(
-        t("optical.sheetUi." + group),
-        names.map((name) => t("optical.sheetUi.lens." + name)),
-        (["od", "os"] as const).map((eye) => ({label: eye.toUpperCase(), names: names.map((name) => eye + "_" + name)}))
-      ))}
-      <div className="crm-sheet-field crm-sheet-notes">
-        <Label htmlFor="optical-notes">{t("optical.optometry.notes")}</Label>
-        <Textarea id="optical-notes" maxLength={definition.fields.notes?.maxLength} {...register("data.notes")} />
-      </div>
-    </div>;
-  };
-  const lensGridKeys = new Set(["notes", ...["od","os"].flatMap((eye) =>
-    ["power","cylinder","axis","base_curve","diameter","r1_mm","r1_axis","r2_mm","r2_axis","pupil_diameter","but_seconds","schirmer_mm"].map((name) => eye + "_" + name))]);
+  const lensGridKeys = new Set(["od", "os"].flatMap((eye) =>
+    ["power","cylinder","axis","base_curve","diameter","r1_mm","r2_mm","r2_axis","pupil_diameter","eyelid_aperture","but_seconds","schirmer_mm"].map((name) => eye + "_" + name)));
   const editableNonGrid = ([name]: [string, OpticalField]) =>
     !inline || (definition.kind === "contact_lens" ? !lensGridKeys.has(name) :
       definition.kind === "examination" ? name !== "observations" : true);
@@ -418,7 +425,11 @@ export default function OpticalForm({
       { id: "intermediate", label: optometryText("intermediate", "Intermediate"), od: "intermediate_od", os: "intermediate_os", odPd: "intermediate_pd_od", osPd: "intermediate_pd_os" },
       { id: "near", label: optometryText("near", "Near"), od: "near_od", os: "near_os", odPd: "near_pd_od", osPd: "near_pd_os" },
     ] as const;
-    const input = (name: string, type: "number" | "text" | "date" = "number", label = name, className = "h-9 min-w-0 rounded-none border-0 bg-transparent px-2 text-center shadow-none focus-visible:ring-1") => (
+    const input = (name: string, type: "number" | "text" | "date" = "number", label = name, className = "h-9 min-w-0 rounded-none border-0 bg-transparent px-2 text-center shadow-none focus-visible:ring-1", onCommit?: (value: string) => void) => {
+      const registration = register(("data." + name) as Path, {
+        setValueAs: (value) => value === "" || value == null ? null : type === "number" ? Number(value) : value,
+      });
+      return (
       <Input
         aria-label={label}
         type={type}
@@ -426,15 +437,18 @@ export default function OpticalForm({
         max={type === "number" && name.endsWith("axis") ? 180 : undefined}
         step={type === "number" ? (name.endsWith("axis") ? 1 : definition.fields[name]?.step || 0.25) : undefined}
         className={className}
-        {...register(("data." + name) as `data.${string}`, {
-          setValueAs: (value) => value === "" || value == null ? null : type === "number" ? Number(value) : value,
-        })}
+        {...registration}
+        onBlur={(event) => {
+          void registration.onBlur(event);
+          onCommit?.(event.currentTarget.value);
+        }}
         onFocus={() => {
           const match = usage.find((row) => name === `${row.od}_axis` || name === `${row.os}_axis`);
           if (match) setActiveUsage(match.id);
         }}
       />
     );
+    };
     const select = (name: string, options: Array<[string, string]>, label = name) => (
       <select
         aria-label={label}
@@ -499,6 +513,17 @@ export default function OpticalForm({
         return range === "near" && existing !== null ? existing.toFixed(2) :
           distance !== null && other !== null ? (other - distance).toFixed(2) : "";
       };
+      const prefillAddition = (range: "intermediate" | "near", eye: "od" | "os", raw: string) => {
+        const fieldsAt = (prefix: string) => ({
+          sphere: getValues(("data." + prefix + "_sphere") as Path),
+          cylinder: getValues(("data." + prefix + "_cylinder") as Path),
+          axis: getValues(("data." + prefix + "_axis") as Path),
+        });
+        const target = range + "_" + eye;
+        for (const [field, next] of Object.entries(optometryAdditionPrefill(fieldsAt(eye), fieldsAt(target), raw))) {
+          setValue(("data." + target + "_" + field) as Path, next, { shouldDirty: true });
+        }
+      };
       const measureLabels = [
         ["sphere", "SPH"], ["cylinder", "CYL"], ["axis", t("optical.sheetUi.axis")],
       ] as const;
@@ -525,7 +550,8 @@ export default function OpticalForm({
                 <th scope="row">{row.label}</th>
                 <td>{row.id === "distance" ? "" : readOnly ? derivedAdd(row.id, eye) :
                   <div className="crm-sheet-add">
-                    {row.id === "near" ? input(eye + "_add", "number", label) : <Input type="text" inputMode="decimal" aria-label={label} value={intermediateAdd[eye]} onChange={(event) => setIntermediateAdd((previous) => ({...previous,[eye]:event.target.value}))} />}
+                    {row.id === "near" ? input(eye + "_add", "number", label, undefined, (raw) => prefillAddition("near", eye, raw)) :
+                      <Input type="text" inputMode="decimal" aria-label={label} value={intermediateAdd[eye]} onBlur={(event) => prefillAddition("intermediate", eye, event.currentTarget.value)} onChange={(event) => setIntermediateAdd((previous) => ({...previous,[eye]:event.target.value}))} />}
                     <button type="button" className="crm-sheet-command" title={examLabel("applyAddition") + " · " + label} aria-label={examLabel("applyAddition") + " · " + label} onClick={() => applySphereAddition(row.id as "intermediate" | "near", eye)}>=</button>
                   </div>}
                 </td>
@@ -544,14 +570,30 @@ export default function OpticalForm({
           </table>
         </section>
       );
-      const recalled = (slot: "first" | "second", index: number) => <>
-        <div className="crm-sheet-field"><Label>{index === 1 ? optometryText("nextRecall", "Next recall") : t("optical.sheetUi.secondRecall")}</Label>{input("next_recall_" + index, "date", "next_recall_" + index)}</div>
-        <div className="crm-sheet-field"><Label>{optometryText("reason", "Reason")}</Label>{input("next_recall_reason_" + index, "text")}</div>
-        {!readOnly && <div className="crm-sheet-recall-days"><Label htmlFor={"recall-days-" + slot}>{examLabel(slot === "first" ? "firstRecallDays" : "secondRecallDays")}</Label>
-          <Input type="text" inputMode="numeric" id={"recall-days-" + slot} value={recallDays[slot]} onChange={(event) => setRecallDays((current) => ({...current,[slot]:event.target.value}))} />
-          <button className="crm-sheet-command" type="button" onClick={() => applyRecallDays(slot)}>{examLabel("applyDays")}</button>
-        </div>}
-      </>;
+      const recalled = (slot: "first" | "second", index: number) => {
+        const recallName = "next_recall_" + index;
+        const intervalLabel = examLabel(slot === "first" ? "firstRecallDays" : "secondRecallDays");
+        const interval = recallIntervalDays(getValues("recorded_on"), data[recallName]);
+        return <>
+          <div className="crm-sheet-field">
+            <Label>{index === 1 ? optometryText("nextRecall", "Next recall") : t("optical.sheetUi.secondRecall")}</Label>
+            <div className="crm-sheet-recall-value">
+              {readOnly ? <output aria-label={intervalLabel} title={intervalLabel}>{interval ?? ""}</output> :
+                <Input type="text" inputMode="numeric" id={"recall-days-" + slot} aria-label={intervalLabel} title={intervalLabel}
+                  value={recallDays[slot]} onChange={(event) => setRecallDays((current) => ({...current,[slot]:event.target.value}))}
+                  onBlur={(event) => {
+                    const field = ("data." + recallName) as Path;
+                    if (getValues(field)) return;
+                    const date = addRecallDays(getValues("recorded_on"), event.currentTarget.value);
+                    if (date) setValue(field, date, { shouldDirty: true });
+                  }} />}
+              {input(recallName, "date", recallName)}
+              {!readOnly && <button className="crm-sheet-command" type="button" aria-label={examLabel("applyDays")} title={examLabel("applyDays")} onClick={() => applyRecallDays(slot)}>=</button>}
+            </div>
+          </div>
+          <div className="crm-sheet-field"><Label>{optometryText("reason", "Reason")}</Label>{input("next_recall_reason_" + index, "text")}</div>
+        </>;
+      };
       return <section className="crm-optometry-sheet crm-sheet-optometry" aria-label={t("optical.form.clinicalMeasurements")}>
         <div className="crm-sheet-opt-grid">
           <aside className="crm-sheet-opt-controls">
@@ -700,11 +742,20 @@ export default function OpticalForm({
   const form = (
         <form onSubmit={save} className={inline ? "crm-sheet-form crm-sheet-form--" + definition.kind : definition.kind === "optometry" ? "space-y-6" : "mt-6 space-y-6"} data-sheet-readonly={inline && readOnly || undefined}>
           {inline && definition.kind === "examination" && <aside className="crm-sheet-exam-controls">{inlineActions()}{recordedDateField()}</aside>}
+          {isLensWorkbench && <ContactLensWorkbench
+            customerId={customerId} model={lensModel} onChange={setLensModel} tab={lensTab} onTab={onLensTab ?? (() => {})}
+            editing={!readOnly && !isSubmitting} controls={readOnly ? lensCommands : lensModel ? inlineActions() : <button type="button" className="crm-sheet-command" onClick={onClose}>{t("common.cancel")}</button>}
+            onDocuments={onLensDocuments}
+            operator={<label className="cl-field"><span>{t("optical.form.practitioner")}</span><input
+              readOnly={readOnly || isSubmitting} maxLength={150} {...register("practitioner", {required:t("optical.form.errors.practitionerRequired")})} />
+              {errors.practitioner && <small role="alert">{errors.practitioner.message}</small>}</label>}
+            date={recordedDateField()}
+          />}
           <fieldset disabled={isSubmitting || readOnly} className={inline ? "crm-sheet-fields" : "space-y-5"}>
             {definition.kind === "optometry" ? renderOptometrySheet() : <>
             {inline && definition.kind === "examination" && renderExaminationGrids()}
             <div className={inline ? "crm-sheet-link-meta" : "contents"}>
-            <div className={inline ? "crm-sheet-meta-fields" : "grid sm:grid-cols-2 gap-4"}>
+            {!isLensWorkbench && <div className={inline ? "crm-sheet-meta-fields" : "grid sm:grid-cols-2 gap-4"}>
               {(!inline || definition.kind !== "examination") && recordedDateField()}
               <div>
                 <Label htmlFor="optical-practitioner">
@@ -722,7 +773,7 @@ export default function OpticalForm({
                   <p role="alert">{errors.practitioner.message}</p>
                 )}
               </div>
-            </div>
+            </div>}
             {["examination", "prescription"].includes(definition.kind) && (
               <Controller
                 name="source_record_id"
@@ -811,7 +862,6 @@ export default function OpticalForm({
             </div>
             {!inline && definition.kind === "examination" && renderExaminationGrids()}
             {inline && definition.kind === "examination" && <div className="crm-sheet-field crm-sheet-notes"><Label htmlFor="optical-observations">{t("optical.field.observations")}</Label><Textarea id="optical-observations" maxLength={definition.fields.observations?.maxLength} {...register("data.observations")} /></div>}
-            {inline && definition.kind === "contact_lens" && renderContactLensGrids()}
             {usesEyePanels ? (inline ?
               <details className="crm-sheet-extra">
                 <summary>{t("optical.sheetUi.additionalMeasurements")}</summary>
@@ -867,7 +917,7 @@ export default function OpticalForm({
               {message}
             </p>
           )}
-          {!readOnly && (!inline || definition.kind === "contact_lens") && <div className={inline ? "crm-sheet-form-actions" : "flex flex-wrap gap-3"}>
+          {!readOnly && !inline && <div className={inline ? "crm-sheet-form-actions" : "flex flex-wrap gap-3"}>
             {definition.kind === "optometry" && <Button type="button" variant="outline" onClick={() => window.print()}>{optometryText("printPdf", "Print / PDF")}</Button>}
             <Button type="submit" disabled={isSubmitting}>
               {isSubmitting ? t("common.saving") : t("optical.form.saveDraft")}

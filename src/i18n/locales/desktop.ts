@@ -11,6 +11,7 @@ export default {
     "desktop.customerCode": "Customer code",
     "desktop.emptyResults": "No matching customers.",
     "desktop.openLabJob": "Open laboratory job",
+    "desktop.whatsappCellularRequired": "Enter a valid number in Cellular to open WhatsApp.",
   },
   it: {
     "desktop.menu": "Menu",
@@ -23,5 +24,6 @@ export default {
     "desktop.customerCode": "Codice cliente",
     "desktop.emptyResults": "Nessun cliente corrispondente.",
     "desktop.openLabJob": "Apri lavorazione",
+    "desktop.whatsappCellularRequired": "Inserisci un numero valido in Cellulare per aprire WhatsApp.",
   },
 } satisfies LocaleModule;

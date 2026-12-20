@@ -14,17 +14,19 @@ import "./optical-clinical-sheet.css";
 type Kind = Extract<OpticalDefinition["kind"], "optometry" | "contact_lens" | "examination">;
 
 export function OpticalClinicalSheet({
-  customer, kind, onChange, actionMount, onEditingChange,
+  customer, kind, onChange, actionMount, onEditingChange, onLensDocuments,
 }: {
   customer: Customer;
   kind: Kind;
   onChange: () => void;
   actionMount?: HTMLElement | null;
   onEditingChange?: (editing: boolean) => void;
+  onLensDocuments?: () => void;
 }) {
   const { user } = useSession();
-  const { t, translateError, formatDate } = useTranslation();
+  const { t, translateError, formatDate, language } = useTranslation();
   const [page, setPage] = useState(1);
+  const [lensTab, setLensTab] = useState(0);
   const [selected, setSelected] = useState<OpticalRecord | null>(null);
   const [editing, setEditing] = useState<OpticalRecord | "new" | null>(null);
   const [related, setRelated] = useState<OpticalRecord | null>(null);
@@ -99,9 +101,30 @@ export function OpticalClinicalSheet({
     }
   };
 
+  const exportLens = async () => {
+    if (!shown || shown.kind !== "contact_lens" || !permitted("optical.export") || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const query = new URLSearchParams({ purpose:"export", format:"json", customer_id:String(customer.id), record_id:String(shown.id) });
+      const result = await api.request<{filename:string;record:OpticalRecord}>("/record-output/optical?" + query);
+      const objectUrl = URL.createObjectURL(new Blob([JSON.stringify(result.record,null,2)],{type:"application/json"}));
+      const link = document.createElement("a");
+      link.href=objectUrl;
+      link.download=result.filename;
+      link.click();
+      window.setTimeout(()=>URL.revokeObjectURL(objectUrl),1000);
+    } catch (cause) {
+      setError(errorText(cause));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const commands = !editing && <>
     {!related && canWrite && <button className="crm-sheet-command" disabled={busy || !definition} type="button" onClick={() => setEditor("new")}><ClipboardPlus aria-hidden="true" />{t("optical.sheetUi.new")}</button>}
     {!related && canWrite && permitted("optical.edit") && record?.status === "draft" && <button className="crm-sheet-command" disabled={busy} type="button" onClick={() => setEditor(record)}><Pencil aria-hidden="true" />{t("optical.care.editDraft")}</button>}
+    {shown?.kind === "contact_lens" && permitted("optical.export") && <button className="crm-sheet-command" type="button" disabled={busy} onClick={() => void exportLens()}>{language === "it" ? "Esporta JSON" : "Export JSON"}</button>}
     {shown && permitted("optical.print") && <Link className="crm-sheet-command" to={path + "/" + shown.id + "/print"} target="_blank" rel="noopener"><Printer aria-hidden="true" />{t("optical.care.printSheet")}</Link>}
   </>;
   const movePage = (offset: number) => {
@@ -139,6 +162,13 @@ export function OpticalClinicalSheet({
         record={editing === "new" ? undefined : editing || shown || undefined}
         onClose={() => setEditor(null)}
         onSaved={(saved) => { setSelected(saved); setPage(1); setEditor(null); refresh(); }}
+        lensTab={lensTab}
+        onLensTab={setLensTab}
+        lensCommands={kind === "contact_lens" && !related && canWrite ? <>
+          <button type="button" className="crm-sheet-command" disabled={busy} onClick={() => setEditor("new")}>{t("optical.sheetUi.new")}</button>
+          <button type="button" className="crm-sheet-command" disabled={busy || record?.status !== "draft" || !permitted("optical.edit")} onClick={() => { if (record) setEditor(record); }}>{t("common.edit")}</button>
+        </> : undefined}
+        onLensDocuments={onLensDocuments}
         inline
         readOnly={!editing}
       />

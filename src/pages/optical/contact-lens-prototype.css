@@ -1,0 +1,43 @@
+.cl-workspace .cl-proto-tab{display:grid;gap:.4rem;min-width:0}
+.cl-workspace .cl-proto-tab .cl-proto-eyes,.cl-workspace .cl-proto-tab .cl-proto-vision{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem}
+.cl-workspace .cl-proto-tab .cl-proto-eye,.cl-workspace .cl-proto-tab aside{min-width:0;border:1px solid var(--crm-line,#abb4c0);background:var(--crm-frame,#eef0f3);padding:.25rem}
+.cl-workspace .cl-proto-tab .cl-proto-band{color:var(--crm-accent,#1f4370);background:var(--crm-band,#d8e3f6);padding:.2rem .35rem;font-weight:bold}
+.cl-workspace .cl-proto-tab .cl-proto-row{display:grid;gap:.25rem;min-width:0}
+.cl-workspace .cl-proto-tab .cl-proto-field{display:grid;min-width:0;gap:.1rem;margin-bottom:.18rem}
+.cl-workspace .cl-proto-tab .cl-proto-field :is(input,textarea,select){width:100%; min-width:0;padding:.15rem .28rem;border:1px solid var(--crm-line,#abb4c0);background:var(--crm-paper,#fff);color:var(--crm-ink,#19222d)}
+.cl-workspace .cl-proto-tab .cl-proto-field textarea{min-height:3.25rem}
+.cl-workspace .cl-proto-tab .cl-proto-field label{font-size:.76rem;font-weight:600}
+.cl-workspace .cl-proto-tab .cl-proto-buttons,.cl-workspace .cl-proto-tab .cl-proto-check{display:flex;align-items:center;gap:.35rem;flex-wrap:wrap}
+.cl-workspace .cl-proto-tab button{align-self:start;justify-self:start;padding:.23rem .5rem;border:1px solid var(--crm-line,#abb4c0);color:var(--crm-accent,#1f4370);background:var(--crm-band,#d8e3f6)}
+.cl-workspace .cl-proto-tab button:disabled{opacity:.6}
+.cl-workspace .cl-proto-tab .cl-proto-supply{display:grid;grid-template-columns:minmax(0,1fr) minmax(8rem,13rem);align-items:start;gap:.4rem}
+.cl-workspace .cl-proto-tab .cl-proto-services{overflow:auto}
+.cl-workspace .cl-proto-tab table{width:100%;border-collapse:collapse}
+.cl-workspace .cl-proto-tab :is(td,th){padding:.15rem;border:1px solid var(--crm-line,#abb4c0);text-align:start}
+.cl-workspace .cl-proto-tab td label{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+.cl-workspace .cl-proto-tab .cl-proto-history{padding:.25rem;border:1px solid var(--crm-line,#abb4c0);max-height:8rem;overflow:auto}
+@media(max-width:1050px){.cl-workspace .cl-proto-tab :is(.cl-proto-eyes,.cl-proto-supply){grid-template-columns:1fr}.cl-workspace .cl-proto-tab .cl-proto-row{grid-template-columns:repeat(auto-fit,minmax(min(7.75rem,100%),1fr)) !important}}
+@media print {
+  body:has(.cl-proto-conformity) * { visibility:hidden !important; }
+  body:has(.cl-proto-conformity) .cl-proto-conformity,
+  body:has(.cl-proto-conformity) .cl-proto-conformity * { visibility:visible !important; }
+  body:has(.cl-proto-conformity) .cl-proto-conformity { position:absolute !important; inset:0 auto auto 0; width:100%; background:white; color:black; }
+  body:has(.cl-proto-conformity) .cl-proto-conformity :is(button,#conf_file,label[for="conf_file"]) { display:none !important; }
+}
+
+.cl-workspace .cl-proto-tab .cl-proto-eyes { gap:24px; }
+.cl-workspace .cl-proto-supply .cl-proto-eyes { gap:12px; }
+.cl-workspace .cl-proto-tab .cl-proto-vision { grid-template-columns:minmax(0,3fr) minmax(0,1fr); }
+.cl-workspace .cl-proto-tab .cl-proto-history { min-height:82px; margin-top:5px; }
+.cl-workspace .cl-proto-tab .cl-proto-field > label { background:var(--crm-band,#d8e3f6); padding-inline:3px; }
+@media(max-width:800px) { .cl-workspace .cl-proto-tab .cl-proto-eyes { gap:8px; } }
+.cl-workspace .cl-proto-conformity > .cl-proto-band { text-align:center; }
+.cl-workspace .cl-proto-conformity > button:last-child { justify-self:center; }
+.cl-workspace .cl-proto-tab:has(#len_dx_rxs) > .cl-proto-buttons { justify-content:center; border:1px solid var(--crm-grid,#d0d5dd); padding:4px; }
+.cl-workspace .cl-proto-tab:has(#ctr_dx_history) > button:last-child { justify-self:center; }
+@media(min-width:801px){
+  .cl-workspace .cl-proto-conformity { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .cl-workspace .cl-proto-conformity > * { grid-column:1/-1; }
+  .cl-workspace .cl-proto-conformity > .cl-proto-row:nth-of-type(1){ display:contents; }
+  .cl-workspace .cl-proto-conformity > .cl-proto-field:has(#conf_file) { grid-column:3; }
+}
