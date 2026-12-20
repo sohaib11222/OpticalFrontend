@@ -34,6 +34,9 @@ import Reminders, {
   Followups,
 } from "../../../../contracts/operations/Reminders";
 import Communications from "../../../../contracts/operations/Communications";
+import CommunicationsHistory from "./CommunicationsHistory";
+import { HomeReminderLayout, HomeFollowupLayout } from "./HomeReminders";
+import { EmployeeHomeHistory, ActivityHomeHistory } from "./HomeWorkforce";
 import Payments from "../../../../contracts/operations/Payments";
 import Daily from "../../../../contracts/operations/Daily";
 
@@ -217,6 +220,7 @@ export default function OperationsWorkspace({
   const { t } = useTranslation();
   const [params] = useSearchParams();
   const location = useLocation();
+  const desktopRoute = location.pathname.replace(/\/$/, "");
   const recipientState = location.state as { recipientIds?: number[]; recipientCount?: number } | null;
   const value = useMemo(
     () => ({
@@ -250,15 +254,15 @@ export default function OperationsWorkspace({
       {module === "variations" && product ? <ProductVariations product={product} /> : module.startsWith("output-") ? (
         <Output module={module.slice(7)} customerId={customerId} compact={compact} />
       ) : module === "employees" ? (
-        <Employees />
+        <Employees HistoryLayout={desktopRoute === "/employees" ? EmployeeHomeHistory : undefined} />
       ) : module === "activity" ? (
-        <ActivityLog />
+        <ActivityLog HistoryLayout={desktopRoute === "/activity" ? ActivityHomeHistory : undefined} />
       ) : module === "reminders" ? (
-        <Reminders customerId={customerId} customerWhatsAppHref={customerWhatsAppHref} />
+        <Reminders customerId={customerId} customerWhatsAppHref={customerWhatsAppHref} HistoryLayout={!customerId && desktopRoute === "/reminders" ? HomeReminderLayout : undefined} />
       ) : module === "followups" ? (
-        <Followups />
+        <Followups HistoryLayout={desktopRoute === "/followups" ? HomeFollowupLayout : undefined} />
       ) : module === "communications" ? (
-        <Communications customerId={customerId} />
+        <Communications customerId={customerId} HistoryLayout={!customerId && desktopRoute === "/communications" ? CommunicationsHistory : undefined} />
       ) : module === "payments" ? (
         <Payments customerId={customerId} compact={compact} />
       ) : (

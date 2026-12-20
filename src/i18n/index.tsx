@@ -21,6 +21,7 @@ import agenda from "./locales/agenda";
 import documents from "./locales/documents";
 import imports_ from "./locales/imports";
 import vista from "./locales/vista";
+import vistaHealth from "./locales/vista-health";
 import workflows from "./locales/workflows";
 import desktop from "./locales/desktop";
 
@@ -46,6 +47,7 @@ const MODULES: LocaleModule[] = [
   documents,
   imports_,
   vista,
+  vistaHealth,
   workflows,
   desktop,
 ];

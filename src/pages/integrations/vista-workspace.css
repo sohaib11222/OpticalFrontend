@@ -1,0 +1,46 @@
+.crm-vista-content { display: grid; gap: 8px; align-content: start; }
+.crm-vista-nav > button { display:block; width:100%; text-align:start; padding: 3px 7px; min-height:22px; }
+.crm-vista-nav > button[aria-current="page"] { background:var(--crm-selected); border:1px solid var(--crm-grid); padding-block:2px; color:var(--crm-accent); font-weight:700; }
+.crm-vista-fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:5px; }
+.crm-vista-record-filters { grid-template-columns:2fr 1fr 1fr; }
+.crm-vista-field { display:flex; min-width:0; flex-direction:column; border:1px solid var(--crm-line); }
+.crm-vista-field > span { padding:0 5px; line-height:16px; min-height:16px; font-size:11px; color:var(--crm-accent); background:linear-gradient(var(--crm-paper),var(--crm-band)); border-bottom:1px solid var(--crm-grid); }
+.crm-vista-field > :is(strong,input) { min-height:22px; min-width:0; width:100%; padding:2px 5px; border:0; border-radius:0; background:var(--crm-paper); color:var(--crm-ink); }
+.crm-vista-field > strong { overflow-wrap:anywhere; }
+.crm-vista-panel { border:1px solid var(--crm-line); margin:0; min-width:0; background:var(--crm-paper); }
+.crm-vista-panel > div { display:grid; justify-items:start; gap:7px; padding:8px; }
+.crm-vista-panel p { margin:0; }
+.crm-vista-panel > .crm-vista-editor { justify-items:stretch; }
+.crm-vista-summary { background:var(--crm-band); color:var(--crm-accent); border:1px solid var(--crm-line); padding:4px 6px; min-height:24px; }
+.crm-vista-alert { background:var(--crm-paper); border:1px solid var(--crm-line); border-inline-start:3px solid #a0242e; color:var(--crm-ink); padding:5px 7px; }
+.crm-vista-table { overflow-x:auto; min-width:0; border:1px solid var(--crm-line); }
+.crm-vista-table table { width:100%; min-width:580px; border-collapse:collapse; font:inherit; }
+.crm-vista-table :is(td,th) { min-width:65px; padding:2px 6px; text-align:start; border-inline-end:1px solid var(--crm-grid); border-bottom:1px solid var(--crm-grid); overflow-wrap:anywhere; }
+.crm-vista-table :is(th,td):last-child { border-inline-end:0; }
+.crm-vista-table tbody tr:last-child td { border-bottom:0; }
+.crm-vista-table th { height:23px; color:var(--crm-accent); background:linear-gradient(var(--crm-band),var(--crm-band-strong)); }
+.crm-vista-table td { height:27px; }
+.crm-vista-table tbody tr:nth-child(even) { background:color-mix(in srgb,var(--crm-frame),var(--crm-paper) 55%); }
+.crm-vista-table tr.is-selected, .crm-vista-table tr:focus-within { background:var(--crm-selected); }
+.crm-vista-button { display:inline-flex; align-items:center; gap:4px; min-height:22px; border:1px solid var(--crm-line); padding:2px 6px; border-radius:0; background:linear-gradient(var(--crm-paper),var(--crm-control)); color:var(--crm-accent); font:inherit; font-weight:700; text-align:start; }
+.crm-vista-button.primary { background:var(--crm-band-strong); }
+.crm-vista-button:disabled { opacity:.6; cursor:not-allowed; }
+.crm-vista-pager, .crm-vista-buttons { display:flex; flex-wrap:wrap; gap:5px; align-items:center; }
+.crm-vista-actions > button { font-size:11px; }
+.crm-vista-connect > div { margin:5px 0; }
+.crm-vista-connect > div > :is(button,p,div) { margin:5px; width:calc(100% - 10px); overflow-wrap:anywhere; }
+.crm-vista-connect button { height:auto; font:inherit; justify-content:start; white-space:normal; }
+.crm-vista-connect > div > button { font-size:11px; }
+.crm-vista-connect p, .crm-vista-connect [role="status"] { font-size:11px; }
+.crm-vista-dialog[role="dialog"] { width:min(790px,calc(100vw - 20px)); max-width:none; max-height:87svh; overflow:auto; gap:0; padding:0; border-radius:0; border:1px solid var(--crm-line); background:var(--crm-paper); color:var(--crm-ink); font:12px/1.35 var(--crm-font); }
+.crm-vista-dialog > div:first-child { gap:0; margin:0; text-align:start; }
+.crm-vista-dialog .crm-home-band { padding:4px 24px 4px 7px; line-height:17px; margin:0; }
+.crm-vista-dialog > div:first-child > p { padding:5px 8px; border-bottom:1px solid var(--crm-grid); color:var(--crm-accent); font:inherit; margin:0; }
+.crm-vista-dialog > button:last-child { inset-block-start:5px; inset-inline-end:6px; }
+.crm-vista-dialog-body { display:grid; gap:8px; padding:8px; min-width:0; }
+.crm-vista-dialog :is(button,a,input):focus-visible { outline:2px solid var(--crm-focus); outline-offset:-2px; }
+.crm-vista-detail-fields { display:grid; min-width:0; gap:5px; grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr)); }
+.crm-vista-detail-fields > div { min-width:0; border:1px solid var(--crm-line); }
+.crm-vista-detail-fields dt { background:var(--crm-band); color:var(--crm-accent); padding:2px 5px; font-weight:700; }
+.crm-vista-detail-fields dd { overflow-wrap:anywhere; margin:0; padding:2px 5px; }
+@media (max-width: 850px) { .crm-vista-record-filters { grid-template-columns: minmax(0,1fr); } }

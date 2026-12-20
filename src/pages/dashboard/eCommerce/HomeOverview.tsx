@@ -10,16 +10,7 @@ import type { Page, Overview } from "../../../../../contracts/operations/types";
 import { wallTime } from "../../../../../contracts/timezone";
 import { addDays, formatHomeDate, totalReceipts, type CashEntry } from "./home-data";
 import "./home-overview.css";
-
-const homeLinks = [
-  ["ops.daily", "/operations", "operations.read"],
-  ["ops.communications", "/communications", "communications.read"],
-  ["ops.reminders", "/reminders", "reminders.read"],
-  ["ops.followups", "/followups", "followups.read"],
-  ["ops.employees", "/employees", "employees.read"],
-  ["ops.audit", "/activity", "audit.read"],
-  ["desktop.support", "/support", "support.read"],
-] as const;
+import { HomeSidebar } from "./HomeSidebar";
 
 const actionLinks = [
   ["home.agenda", "/agenda", "agenda.read", CalendarDays],
@@ -113,23 +104,7 @@ export function HomeOverview({ children, period, setPeriod, refreshReports, repo
     : receipts.data ? (user?.shop?.currency ? cashFormat(0, user.shop.currency) : "0") : dash;
   return <div className="crm-home">
     <div className="crm-home-workbench">
-      <aside className="crm-home-side" aria-label={t("nav.home")}>
-        <h2 className="crm-home-band">{t("nav.home")}</h2>
-        <div className="crm-home-side-links">
-          <Link to="/dashboard" aria-current="page">{t("home.overview")}</Link>
-          {homeLinks.filter(([, , permission]) => can(permission)).map(([key, to]) => <Link key={to} to={to}>{t(key)}</Link>)}
-        </div>
-        <section className="crm-home-side-box"><h2 className="crm-home-band">{t("home.context")}</h2>
-          <p>{shopName}</p><p>{t(language === "it" ? "home.italian" : "home.english")}</p><p>{zone}</p>
-        </section>
-        <section className="crm-home-side-box"><h2 className="crm-home-band">{t("home.quickActions")}</h2>
-          {can("customers.read") && <>
-            <Link to="/customers">{t("customers.quickSearchLabel")}</Link>
-            <Link to="/customer-workspace">{t("home.openSelection")}</Link>
-          </>}
-          <button type="button" onClick={refresh} disabled={busy}>{t("home.refreshList")}</button>
-        </section>
-      </aside>
+      <HomeSidebar current="/dashboard" refresh={refresh} busy={busy} />
       <div className="crm-home-center">
         <h1 className="crm-home-band">{t("nav.home")} / {t("home.overview")}</h1>
         <div className="crm-home-content">

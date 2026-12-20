@@ -1,0 +1,63 @@
+.vista-health-body {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+}
+
+.vista-health-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  margin: 0;
+}
+
+.vista-health-summary > div,
+.vista-health-panel,
+.vista-health-notice {
+  min-width: 0;
+  border: 1px solid #a4b3c5;
+}
+
+.vista-health-summary dt,
+.vista-health-notice {
+  padding: 3px 6px;
+  color: #23415f;
+  background: #e6eef9;
+}
+
+.vista-health-summary dt { border-bottom: 1px solid #a4b3c5; }
+.vista-health-summary dd { margin: 0; padding: 4px 6px; font-weight: 650; overflow-wrap: anywhere; }
+.vista-health-panel > .crm-home-band { margin: 0; }
+.vista-health-copy { display: grid; align-content: start; gap: 4px; padding: 9px; }
+.vista-health-copy p { margin: 0; }
+.vista-health-copy strong { color: #213e5d; }
+#vista-health-mode + .vista-health-copy,
+#vista-health-reconciliation + .vista-health-copy { min-height: 105px; }
+.vista-health-table { overflow-x: auto; }
+.vista-health-table table { width: 100%; border-collapse: collapse; font-size: inherit; }
+.vista-health-table th, .vista-health-table td {
+  border-block-end: 1px solid #a4b3c5;
+  padding: 5px 6px;
+  text-align: left;
+  vertical-align: top;
+}
+.vista-health-table :is(th, td) + :is(th, td) { border-inline-start: 1px solid #a4b3c5; }
+.vista-health-table thead { background: #c1d5e9; color: #213e5d; }
+.vista-health-table tbody th { font-weight: 500; }
+.vista-health-table tbody tr:nth-child(odd) { background: #f1f5f8; }
+.vista-health-table tbody tr:last-child > * { border-block-end: 0; }
+.vista-health-table small { display: block; color: #47617c; }
+.vista-health-button {
+  width: fit-content;
+  padding: 3px 8px;
+  border: 1px solid #a4b3c5;
+  color: #213e5d;
+  background: #e6eef9;
+}
+.vista-health-button:hover:not(:disabled) { background: #cbdff2; }
+.vista-health-button:disabled,
+.vista-health + .crm-home-actions button:disabled { opacity: 0.6; cursor: not-allowed; }
+.vista-health-alert { color: #9a2424; }
+@media (max-width: 600px) {
+  .vista-health-summary { grid-template-columns: 1fr; }
+}

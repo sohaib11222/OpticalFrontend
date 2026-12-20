@@ -1,0 +1,60 @@
+.crm-reminder-workbench .crm-home-content { display: flex; flex-direction: column; }
+.crm-reminder-filters > div { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 5px; }
+.crm-reminder-filters .min-w-40, [role="dialog"]:has([data-reminder-editor]) .min-w-40 { min-width: 0; }
+.crm-reminder-filters .space-y-2 > :not(:last-child), [role="dialog"]:has([data-reminder-editor]) .space-y-2 > :not(:last-child) { margin-block-end: 0; }
+.crm-reminder-filters label, [role="dialog"]:has([data-reminder-editor]) form label {
+  display: block; padding: 1px 4px; color: var(--crm-accent); font-size: 11px; line-height: 14px;
+  background: linear-gradient(var(--crm-paper), var(--crm-band)); border: 1px solid var(--crm-grid);
+}
+.crm-reminder-filters select, [role="dialog"]:has([data-reminder-editor]) form :is(input,select,textarea) {
+  border: 1px solid var(--crm-line); border-top: 0; background: var(--crm-paper); color: var(--crm-ink);
+  min-height: 22px; height: auto; min-width: 0; width: 100%; border-radius: 0; padding: 1px 4px; box-shadow: none; font: inherit;
+}
+.crm-reminder-help { padding: 3px 5px; margin-block: 4px 7px; border: 1px solid var(--crm-grid); background: var(--crm-band); color: var(--crm-accent); }
+.crm-reminder-error { color: var(--destructive); }
+.crm-reminder-table { overflow: auto; max-height: min(47vh, 450px); border: 1px solid var(--crm-grid); }
+.crm-reminder-table table { border-collapse: collapse; min-width: 610px; width: 100%; table-layout: fixed; }
+.crm-reminder-table th:nth-child(1) { width: 16%; }
+.crm-reminder-table th:nth-child(2) { width: 17%; }
+.crm-reminder-table th:nth-child(3) { width: 23%; }
+.crm-reminder-table th:nth-child(4) { width: 23%; }
+.crm-reminder-table :is(th,td) { padding: 3px 5px; text-align: start; border-inline-end: 1px solid var(--crm-grid); border-bottom: 1px solid var(--crm-grid); overflow-wrap: anywhere; }
+.crm-reminder-table :is(th,td):last-child { border-inline-end: 0; }
+.crm-reminder-table tr:last-child td { border-bottom: 0; }
+.crm-reminder-table th { position: sticky; top: 0; height: 23px; background: linear-gradient(var(--crm-band), var(--crm-band-strong)); color: var(--crm-accent); }
+.crm-reminder-table td { height: 27px; vertical-align: top; }
+.crm-reminder-table tr:nth-child(even) { background: color-mix(in srgb,var(--crm-frame),var(--crm-paper) 55%); }
+.crm-reminder-table tr.is-selected { background: var(--crm-selected); }
+.crm-reminder-table td .crm-reminder-select { display: block; width: 100%; text-align: start; font-weight: 700; }
+.crm-reminder-inline { display: flex; gap: 4px 8px; flex-wrap: wrap; align-items: baseline; }
+.crm-reminder-table a, .crm-reminder-summary a { color: var(--crm-accent); text-decoration: underline; }
+.crm-reminder-table td button:not(.crm-reminder-select), .crm-reminder-pager button, [role="dialog"]:has([data-reminder-editor]) form button[data-slot=button] {
+  min-height: 22px; height: auto; padding: 1px 5px; border: 1px solid var(--crm-line); border-radius: 0; box-shadow: none;
+  background: linear-gradient(var(--crm-paper), var(--crm-control)); color: var(--crm-ink); font: inherit;
+}
+.crm-reminder-pager { display: flex; align-items: center; gap: 5px; padding: 2px 4px; margin-block: 4px; background: var(--crm-band); color: var(--crm-accent); border: 1px solid var(--crm-line); }
+.crm-reminder-pager span { margin-inline-end: auto; }
+.crm-reminder-summary { flex: 1; min-height: 138px; border: 1px solid var(--crm-line); margin-top: 5px; }
+.crm-reminder-summary > div { display: grid; gap: 2px; padding: 7px; }
+[role="dialog"]:has([data-reminder-editor]) {
+  max-width: min(660px, calc(100vw - 16px)); max-height: 90svh; border: 1px solid var(--crm-line);
+  padding: 0; border-radius: 0; gap: 0; box-shadow: 0 2px 5px #0004; font: 12px/1.35 var(--crm-font); color: var(--crm-ink);
+}
+[role="dialog"]:has([data-reminder-editor="outcome"]) { max-width: min(395px, calc(100vw - 16px)); }
+[role="dialog"]:has([data-reminder-editor]) > div:first-child {
+  padding: 4px 70px 4px 6px; position: relative; min-height: 27px; justify-content: center;
+  border-bottom: 1px solid var(--crm-line); background: linear-gradient(var(--crm-band), var(--crm-band-strong)); color: var(--crm-accent);
+}
+[role="dialog"]:has([data-reminder-editor]) > div:first-child h2 { font-size: 13px; }
+[role="dialog"]:has([data-reminder-editor]) > div:first-child button { position: absolute; right: 23px; top: 1px; height: 22px; width: 23px; }
+[role="dialog"]:has([data-reminder-editor]) > div:first-child > p { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+[role="dialog"]:has([data-reminder-editor]) > button:last-child { inset-inline-end: 4px; top: 4px; border-radius: 0; }
+[role="dialog"]:has([data-reminder-editor]) form { padding: 8px; background: var(--crm-paper); }
+[role="dialog"]:has([data-reminder-editor]) form > div { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 5px; }
+[role="dialog"]:has([data-reminder-editor]) form > div > :not(:last-child) { margin-block-end: 0; }
+[role="dialog"]:has([data-reminder-editor]) form > div > :is(.space-y-4, p, [role="alert"], :last-child, :has(textarea)) { grid-column: 1 / -1; }
+[role="dialog"]:has([data-reminder-editor]) form > div > :last-child { padding-top: 6px; }
+[role="dialog"]:has([data-reminder-editor]) form button[type="submit"] { background: linear-gradient(var(--crm-band), var(--crm-band-strong)); }
+@media (max-width: 760px) {
+  .crm-reminder-filters > div, [role="dialog"]:has([data-reminder-editor]) form > div { grid-template-columns: minmax(0,1fr); }
+}

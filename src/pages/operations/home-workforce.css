@@ -1,0 +1,55 @@
+.crm-home-workforce .crm-home-content { display:flex; flex-direction:column; }
+.crm-workforce-filters { margin-bottom:7px; }
+.crm-workforce-filters > .flex { gap:4px; }
+.crm-workforce-filters .min-w-40 { min-width:min(100%,105px); }
+.crm-workforce-filters label,
+body:has(.crm-home-workforce) [data-slot=dialog-content] form label {
+  display:block; background:linear-gradient(var(--crm-paper),var(--crm-band)); border:1px solid var(--crm-grid);
+  color:var(--crm-accent); padding:2px 4px; font:11px var(--crm-font);
+}
+.crm-workforce-filters .space-y-2 > :not(:last-child) { margin-block-end:0; }
+.crm-workforce-filters input,
+body:has(.crm-home-workforce) [data-slot=dialog-content] :is(input,select) {
+  min-height:24px; height:24px; border:1px solid var(--crm-line); border-radius:0; box-shadow:none;
+  color:var(--crm-ink); background:var(--crm-paper); padding:2px 5px; font:12px var(--crm-font);
+}
+.crm-workforce-notice { padding:3px 5px; border:1px solid var(--crm-line); background:var(--crm-band); color:var(--crm-accent); margin-bottom:6px; }
+.crm-workforce-grid { overflow:auto; max-height:43vh; border:1px solid var(--crm-grid); }
+.crm-workforce-grid table { width:100%; min-width:520px; border-collapse:collapse; }
+.crm-workforce-grid :is(th,td), .crm-workforce-permissions :is(th,td) {
+  padding:3px 6px; text-align:start; border-inline-end:1px solid var(--crm-grid); border-block-end:1px solid var(--crm-grid); overflow-wrap:anywhere;
+}
+.crm-workforce-grid :is(th,td):last-child { border-inline-end:0; }
+.crm-workforce-grid tr:last-child td { border-block-end:0; }
+.crm-workforce-grid th, .crm-workforce-permissions thead th { position:sticky; top:0; height:22px; background:linear-gradient(var(--crm-band),var(--crm-band-strong)); color:var(--crm-accent); }
+.crm-workforce-grid td { height:26px; }
+.crm-workforce-grid tr:nth-child(even) { background:color-mix(in srgb,var(--crm-frame),var(--crm-paper) 55%); }
+.crm-workforce-grid tr.is-selected { font-weight:bold; background:var(--crm-selected); }
+.crm-workforce-select { width:100%; text-align:start; }
+.crm-workforce-select:hover { text-decoration:underline; }
+.crm-workforce-pager { display:flex; gap:6px; align-items:center; background:var(--crm-band); color:var(--crm-accent); border:1px solid var(--crm-line); margin:4px 0 8px; padding:2px 5px; }
+.crm-workforce-row-actions { display:flex; flex-wrap:wrap; gap:4px; }
+.crm-workforce-pager button,.crm-workforce-row-actions button { min-height:21px; border:1px solid var(--crm-line); background:linear-gradient(var(--crm-paper),var(--crm-control)); padding:1px 5px; }
+.crm-workforce-detail { min-height:140px; flex:1; border:1px solid var(--crm-line); }
+.crm-workforce-detail > div { padding:8px; }
+.crm-home-workforce--activity .crm-home-actions button[data-slot=button] { height:auto; font:inherit; border-radius:0; box-shadow:none; color:var(--crm-ink); justify-content:start; }
+body:has(.crm-home-workforce) [data-slot=dialog-content] {
+  padding:0; border-radius:0; gap:7px; color:var(--crm-ink); background:var(--crm-paper);
+  border:1px solid var(--crm-line); font:12px var(--crm-font);
+}
+body:has(.crm-home-workforce) [data-slot=dialog-header] { background:linear-gradient(var(--crm-band),var(--crm-band-strong)); border-bottom:1px solid var(--crm-line); padding:5px 8px; }
+body:has(.crm-home-workforce) [data-slot=dialog-title] { font:700 13px var(--crm-font); color:var(--crm-accent); }
+body:has(.crm-home-workforce) [data-slot=dialog-content] > :not([data-slot=dialog-header],button) { margin:0 8px 8px; }
+body:has(.crm-home-workforce) [data-slot=dialog-content] [data-slot=button] { min-height:25px; height:auto; padding:3px 8px; border-radius:0; box-shadow:none; font:12px var(--crm-font); }
+body:has(.crm-home-workforce--employees) [data-slot=dialog-content] form:has(.crm-workforce-permissions) > .space-y-4 {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(135px,100%),1fr)); gap:5px;
+}
+body:has(.crm-home-workforce--employees) [data-slot=dialog-content] form:has(.crm-workforce-permissions) > .space-y-4 > :not(.space-y-2) { grid-column:1 / -1; }
+body:has(.crm-home-workforce--employees) [data-slot=dialog-content] form:has(.crm-workforce-permissions) > .space-y-4 > * { margin-block-end:0; min-width:0; }
+.crm-workforce-permissions { border:1px solid var(--crm-line); }
+.crm-workforce-permissions h3 { font-weight:700; padding:4px 6px; background:var(--crm-band); color:var(--crm-accent); }
+.crm-workforce-permissions > div { max-height:42vh; overflow:auto; }
+.crm-workforce-permissions table { min-width:370px; width:100%; border-collapse:collapse; }
+body:has(.crm-home-workforce) [data-slot=dialog-content] .crm-workforce-permissions td label {
+  position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0;
+}

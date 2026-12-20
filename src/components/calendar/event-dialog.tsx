@@ -104,6 +104,8 @@ export function EventDialog({
   customerId,
   onClose,
   onSaved,
+  compact = false,
+  initialOutcome,
 }: {
   event?: Appointment;
   date: string;
@@ -111,6 +113,8 @@ export function EventDialog({
   customerId?: number;
   onClose: () => void;
   onSaved: () => void;
+  compact?: boolean;
+  initialOutcome?: "cancelled";
 }) {
   const { user } = useSession();
   const { t, translateError } = useTranslation();
@@ -121,7 +125,7 @@ export function EventDialog({
   const [startChoice, setStartChoice] = useState(event?.starts_at || "");
   const [endChoice, setEndChoice] = useState(event?.ends_at || "");
   const [busy, setBusy] = useState(false);
-  const [nextStatus, setNextStatus] = useState("");
+  const [nextStatus, setNextStatus] = useState(initialOutcome ?? "");
   const editable =
     user?.permissions.includes("agenda.write") && user.permissions.includes(event ? "agenda.edit" : "agenda.create") &&
     (!event || event.status === "scheduled");
@@ -230,6 +234,8 @@ export function EventDialog({
       } else {
         setMessageKey("agenda.dialog.saveFailed");
       }
+    } finally {
+      setBusy(false);
     }
   };
   return (
@@ -239,7 +245,7 @@ export function EventDialog({
         if (!v && !working) onClose();
       }}
     >
-      <DialogContent className="sm:max-w-xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className={compact ? "crm-agenda-dialog sm:max-w-xl max-h-[90vh] overflow-y-auto" : "sm:max-w-xl max-h-[90vh] overflow-y-auto"}>
         <DialogHeader>
           <DialogTitle>
             {event ? "Appointment #" + event.id : "New appointment"}

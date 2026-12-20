@@ -1,0 +1,64 @@
+.crm-reports .crm-home-content { display: flex; flex-direction: column; gap: 7px; }
+.crm-report-index-action { display: block; width: 100%; text-align: start; min-height: 21px; padding: 3px 7px; font: inherit; }
+.crm-report-filters { display: grid; grid-template-columns: minmax(0,2fr) minmax(0,1fr) minmax(0,1fr); gap: 5px; align-items: start; }
+.crm-report-filters.crm-report-analytics-filters { grid-template-columns: repeat(2,minmax(0,1fr)); max-width: 550px; }
+.crm-report-filters > * { min-width: 0; }
+.crm-report-filters form { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 5px; align-items: start; }
+.crm-report-filters form > button { justify-self: start; }
+.crm-report-filters form > p { align-self: center; padding: 0; font: inherit; color: var(--crm-accent); }
+.crm-report-filters .space-y-2 > :not(:last-child) { margin-block-end: 0; }
+.crm-report-filters label {
+  display: block; padding: 1px 4px; color: var(--crm-accent); font: 11px/14px var(--crm-font);
+  background: linear-gradient(var(--crm-paper), var(--crm-band)); border: 1px solid var(--crm-grid);
+}
+.crm-report-filters :is(input,select,[role=combobox]) {
+  border: 1px solid var(--crm-line); border-top: 0; border-radius: 0; box-shadow: none;
+  background: var(--crm-paper); color: var(--crm-ink); min-height: 22px; height: auto;
+  width: 100%; min-width: 0; margin-top: 0; padding: 1px 4px; font: inherit;
+}
+.crm-report-customer label + input { border-bottom: 1px solid var(--crm-grid); }
+.crm-report-customer .flex { gap: 4px; flex-wrap: wrap; }
+.crm-report-filters button:not([role=combobox]), .crm-report-pager button {
+  min-height: 22px; height: auto; padding: 1px 5px; border: 1px solid var(--crm-line); border-radius: 0; box-shadow: none;
+  font: inherit; background: linear-gradient(var(--crm-paper), var(--crm-control)); color: var(--crm-ink);
+}
+.crm-report-metrics { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 5px; }
+.crm-report-metrics section { min-width: 0; border: 1px solid var(--crm-line); min-height: 56px; }
+.crm-report-metrics strong { display: block; padding: 3px 7px; color: var(--crm-accent); font-size: 16px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.crm-report-panel { min-width: 0; border: 1px solid var(--crm-grid); }
+.crm-report-ledger-scroll { overflow: auto; max-height: min(46vh, 390px); }
+.crm-report-panel table { min-width: 430px; width: 100%; border-collapse: collapse; table-layout: fixed; }
+.crm-report-ledger table { min-width: 700px; }
+.crm-report-ledger th:nth-child(1) { width: 16%; }
+.crm-report-ledger th:nth-child(2) { width: 13%; }
+.crm-report-ledger th:nth-child(3) { width: 16%; }
+.crm-report-ledger th:nth-child(4) { width: 13%; }
+.crm-report-ledger th:nth-child(5) { width: 13%; }
+.crm-report-ledger th:nth-child(6) { width: 12%; }
+.crm-report-panel :is(th,td) {
+  text-align: start; padding: 2px 5px; border-inline-end: 1px solid var(--crm-grid);
+  border-bottom: 1px solid var(--crm-grid); overflow-wrap: anywhere; white-space: normal;
+}
+.crm-report-panel :is(th,td):last-child { border-inline-end: 0; }
+.crm-report-panel tbody tr:last-child td { border-bottom: 0; }
+.crm-report-panel th { height: 23px; background: linear-gradient(var(--crm-band), var(--crm-band-strong)); color: var(--crm-accent); }
+.crm-report-ledger th { position: sticky; top: 0; }
+.crm-report-panel td { height: 26px; }
+.crm-report-ledger td { height: 29px; }
+.crm-report-panel tbody tr:nth-child(even) { background: color-mix(in srgb,var(--crm-frame),var(--crm-paper) 55%); }
+.crm-report-panel tr.is-selected { background: var(--crm-selected); font-weight: 700; }
+.crm-report-ledger td button { width: 100%; text-align: start; }
+.crm-report-ledger td a { color: var(--crm-accent); text-decoration: underline; }
+.crm-report-panel .crm-report-number { text-align: end; font-variant-numeric: tabular-nums; }
+.crm-report-pager, .crm-report-note { padding: 3px 5px; border: 1px solid var(--crm-line); background: var(--crm-band); color: var(--crm-accent); }
+.crm-report-pager :is(p,div) { gap: 4px; font: inherit; color: inherit; }
+.crm-report-analysis-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; }
+.crm-report-analysis-table { overflow: auto; }
+.crm-report-analysis-table + .crm-report-note { margin: 4px; }
+
+@media (max-width: 1120px) { .crm-report-analysis-grid { grid-template-columns: minmax(0,1fr); } }
+@media (max-width: 760px) {
+  .crm-report-filters { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .crm-report-filters form { grid-column: 1 / -1; }
+  .crm-report-metrics { grid-template-columns: minmax(0,1fr); }
+}

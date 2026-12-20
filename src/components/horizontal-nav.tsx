@@ -151,7 +151,11 @@ export function HorizontalNav({ children, toolbarEnd }: { children?: ReactNode; 
 
   const deskTabs = DESK_TABS.flatMap(key => visible.filter(section => section.label === key));
   const ordered = [...deskTabs, ...visible.filter(section => !DESK_TABS.includes(section.label))];
-  const sectionIsActive = (section: NavSection) => [section.to, ...(OWNED_PATHS[section.label] ?? []), ...(section.items ?? []).map(item => item.to)]
+  // The standalone publication editor belongs to Vista; ordinary product screens remain under Inventory.
+  const isVistaPublication = /^\/products\/[^/]+\/vista\/?$/.test(pathname) && visible.some(section => section.label === "nav.vista");
+  const sectionIsActive = (section: NavSection) => isVistaPublication
+    ? section.label === "nav.vista"
+    : [section.to, ...(OWNED_PATHS[section.label] ?? []), ...(section.items ?? []).map(item => item.to)]
     .some(to => !!to && isActive(pathname, to));
 
   return (
@@ -222,6 +226,7 @@ export function HorizontalNav({ children, toolbarEnd }: { children?: ReactNode; 
                 <div key={section.label} data-module={section.label} className="crm-module-group flex items-stretch">
                   <NavLink
                     to={section.to}
+                    end={isVistaPublication}
                     className={({ isActive: activeLink }) => cn(
                       buttonVariants({ variant: "ghost", size: "sm" }),
                       "crm-module-link",
@@ -293,7 +298,7 @@ export function HorizontalNav({ children, toolbarEnd }: { children?: ReactNode; 
         const selected = sectionIsActive(section);
         const label = t(section.label);
         const className = cn("crm-nav-tab", selected && "crm-nav-tab-active");
-        if (section.to) return <NavLink key={section.label} to={section.to} aria-label={t("desktop.moduleTab", { name: label })} className={className}>{label}</NavLink>;
+        if (section.to) return <NavLink key={section.label} to={section.to} end={isVistaPublication} aria-label={t("desktop.moduleTab", { name: label })} className={className}>{label}</NavLink>;
         return <DropdownMenu key={section.label}>
           <DropdownMenuTrigger aria-label={t("desktop.moduleTab", { name: label })} className={className}>{label}<ChevronDown aria-hidden="true" /></DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="crm-nav-menu min-w-52">

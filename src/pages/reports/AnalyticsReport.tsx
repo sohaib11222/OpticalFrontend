@@ -1,22 +1,95 @@
-import { useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useSession } from "@/auth/session";
 import { useApiResource } from "@/hooks/use-api-resource";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useTranslation } from "@/i18n";
+import { ReportMetrics, ReportPanel, ReportsWorkbench } from "./ReportsWorkbench";
 
 type Summary = { currency: string; price_decimals: number; sales_minor: number; reversals_minor: number; net_minor: number };
-type Analytics = { summary: Summary[]; products: { product_id?: number; name: string; sku: string; brand: string; units: number; revenue_minor: number; cost_minor: number }[]; brands: { brand: string; revenue_minor: number; units: number }[]; staff: { name: string; orders: number; revenue_minor: number }[]; inventory: { product_id: number; sku: string; name: string; category?: string | null; on_hand: number; available: number; sold_units: number; turnover: number | null; slow: boolean }[]; suppliers: { supplier?: string | null; purchase_orders: number; open_orders: number }[] };
-const money = (minor: number, summary: Summary | undefined, language: "it" | "en") => summary ? new Intl.NumberFormat(language === "it" ? "it-IT" : "en-GB", { style: "currency", currency: summary.currency }).format(minor / 10 ** summary.price_decimals) : "—";
-const iso = new Date().toISOString().slice(0, 10);
+type Analytics = {
+  summary: Summary[];
+  products: { product_id?: number; name: string; sku: string; brand: string; units: number; revenue_minor: number; cost_minor: number }[];
+  brands: { brand: string; revenue_minor: number; units: number }[];
+  staff: { name: string; orders: number; revenue_minor: number }[];
+  inventory: { product_id: number; sku: string; name: string; category?: string | null; on_hand: number; available: number;
+    sold_units: number; turnover: number | null; slow: boolean }[];
+  suppliers: { supplier?: string | null; purchase_orders: number; open_orders: number }[];
+};
+const money = (minor: number, summary: Summary | undefined, language: "it" | "en") => summary
+  ? new Intl.NumberFormat(language === "it" ? "it-IT" : "en-GB", {
+      style: "currency", currency: summary.currency,
+    }).format(minor / 10 ** summary.price_decimals)
+  : "-";
+
+type ReportRow = { key: string | number; cells: ReactNode[] };
+
+function AnalysisTable({ title, labels, rows, numeric = [], note }: {
+  title: string; labels: string[]; rows: ReportRow[]; numeric?: number[]; note?: string;
+}) {
+  return <ReportPanel title={title}>
+    <div className="crm-report-analysis-table">
+      <table aria-label={title}>
+        <thead><tr>{labels.map((label, index) => <th scope="col" key={label} className={numeric.includes(index) ? "crm-report-number" : undefined}>{label}</th>)}</tr></thead>
+        <tbody>{rows.map(row => <tr key={row.key}>{row.cells.map((cell, index) =>
+          <td key={index} className={numeric.includes(index) ? "crm-report-number" : undefined}>{cell}</td>)}</tr>)}
+        {Array.from({ length: Math.max(0, 4 - rows.length) }, (_, index) =>
+          <tr key={index} aria-hidden="true">{labels.map(label => <td key={label}>&nbsp;</td>)}</tr>)}</tbody>
+      </table>
+    </div>
+    {note && <p className="crm-report-note">{note}</p>}
+  </ReportPanel>;
+}
 
 export default function AnalyticsReport() {
   const { t, language } = useTranslation();
-  const { user } = useSession(); const can = Boolean(user?.permissions.includes("reports.advanced")); const [period, setPeriod] = useState({ from: iso.slice(0, 8) + "01", to: iso }); const [revision, setRevision] = useState(0); const q = useApiResource<Analytics>(`/reports/analytics?${new URLSearchParams(period)}`, revision); const total = q.data?.summary[0];
+  const { user } = useSession();
+  const can = !!user?.permissions.includes("reports.advanced");
+  const iso = new Date().toISOString().slice(0, 10);
+  const [period, setPeriod] = useState({ from: iso.slice(0, 8) + "01", to: iso });
+  const start = useRef<HTMLInputElement>(null);
+  const q = useApiResource<Analytics>(can ? "/reports/analytics?" + new URLSearchParams(period) : null);
+  const total = q.data?.summary[0];
+  const currency = (value: number) => money(value, total, language);
   if (!can) return <p role="alert">{t("statistics.noAccess")}</p>;
-  return <div className="space-y-5"><div className="flex flex-wrap items-end justify-between gap-3"><div><h1 className="text-2xl font-semibold">{t("statistics.title")}</h1><p className="text-muted-foreground">{t("statistics.subtitle")}</p></div><div className="flex flex-wrap items-end gap-2"><label className="text-sm">{t("statistics.from")}<Input className="mt-1" type="date" value={period.from} onChange={(e) => setPeriod((p) => ({ ...p, from: e.target.value }))} /></label><label className="text-sm">{t("statistics.to")}<Input className="mt-1" type="date" value={period.to} onChange={(e) => setPeriod((p) => ({ ...p, to: e.target.value }))} /></label><Button onClick={() => setRevision((v) => v + 1)}>{t("common.refresh")}</Button></div></div>{q.error && <p role="alert" className="text-destructive">{t("statistics.loadFailed")}</p>}{total && <div className="grid gap-4 md:grid-cols-3"><Metric label={t("statistics.netTurnover")} value={money(total.net_minor, total, language)} /><Metric label={t("statistics.sales")} value={money(total.sales_minor, total, language)} /><Metric label={t("statistics.reversals")} value={money(total.reversals_minor, total, language)} /></div>}<div className="grid gap-5 xl:grid-cols-2"><Panel title={t("statistics.bestSelling")}><Table><TableHeader><TableRow><TableHead>{t("statistics.product")}</TableHead><TableHead>{t("statistics.brand")}</TableHead><TableHead>{t("statistics.units")}</TableHead><TableHead>{t("statistics.revenue")}</TableHead><TableHead>{t("statistics.grossMargin")}</TableHead></TableRow></TableHeader><TableBody>{q.data?.products.map((p, index) => <TableRow key={`${p.product_id}-${index}`}><TableCell>{p.name}<p className="text-xs text-muted-foreground">{p.sku}</p></TableCell><TableCell>{p.brand || "—"}</TableCell><TableCell>{p.units}</TableCell><TableCell>{money(p.revenue_minor, total, language)}</TableCell><TableCell>{money(p.revenue_minor - p.cost_minor, total, language)}</TableCell></TableRow>)}</TableBody></Table></Panel><Panel title={t("statistics.brands")}><Table><TableHeader><TableRow><TableHead>{t("statistics.brand")}</TableHead><TableHead>{t("statistics.units")}</TableHead><TableHead>{t("statistics.revenue")}</TableHead></TableRow></TableHeader><TableBody>{q.data?.brands.map((b) => <TableRow key={b.brand}><TableCell>{b.brand}</TableCell><TableCell>{b.units}</TableCell><TableCell>{money(b.revenue_minor, total, language)}</TableCell></TableRow>)}</TableBody></Table></Panel><Panel title={t("statistics.employeePerformance")}><Table><TableHeader><TableRow><TableHead>{t("statistics.employee")}</TableHead><TableHead>{t("statistics.orders")}</TableHead><TableHead>{t("statistics.revenue")}</TableHead></TableRow></TableHeader><TableBody>{q.data?.staff.map((s) => <TableRow key={s.name}><TableCell>{s.name}</TableCell><TableCell>{s.orders}</TableCell><TableCell>{money(s.revenue_minor, total, language)}</TableCell></TableRow>)}</TableBody></Table></Panel><Panel title={t("statistics.supplierPerformance")}><Table><TableHeader><TableRow><TableHead>{t("statistics.supplier")}</TableHead><TableHead>{t("statistics.purchaseOrders")}</TableHead><TableHead>{t("statistics.openOrders")}</TableHead></TableRow></TableHeader><TableBody>{q.data?.suppliers.map((s, index) => <TableRow key={`${s.supplier}-${index}`}><TableCell>{s.supplier || t("statistics.unassigned")}</TableCell><TableCell>{s.purchase_orders}</TableCell><TableCell>{s.open_orders}</TableCell></TableRow>)}</TableBody></Table></Panel></div><Panel title={t("statistics.inventory")}><Table><TableHeader><TableRow><TableHead>{t("statistics.product")}</TableHead><TableHead>{t("statistics.category")}</TableHead><TableHead>{t("statistics.onHandAvailable")}</TableHead><TableHead>{t("statistics.unitsSold")}</TableHead><TableHead>{t("statistics.turnover")}</TableHead><TableHead>{t("statistics.state")}</TableHead></TableRow></TableHeader><TableBody>{q.data?.inventory.map((item) => <TableRow key={item.product_id}><TableCell>{item.name}<p className="text-xs text-muted-foreground">{item.sku}</p></TableCell><TableCell>{item.category || "—"}</TableCell><TableCell>{item.on_hand} / {item.available}</TableCell><TableCell>{item.sold_units}</TableCell><TableCell>{item.turnover ?? "—"}</TableCell><TableCell>{item.slow ? t("statistics.slow") : t("statistics.active")}</TableCell></TableRow>)}</TableBody></Table><p className="mt-4 text-xs text-muted-foreground">{t("statistics.marginNote")}</p></Panel></div>;
+  return <ReportsWorkbench current="analytics" title={t("statistics.title")} subtitle={t("statistics.subtitle")}
+    refresh={q.reload} busy={q.loading} focusFilters={() => start.current?.focus()}>
+    <div className="crm-report-filters crm-report-analytics-filters" role="group" aria-label={language === "it" ? "Filtri di analisi" : "Analytics filters"}>
+      <div><label htmlFor="analytics-from">{t("statistics.from")}</label>
+        <input type="date" id="analytics-from" ref={start} value={period.from} onChange={e => setPeriod(p => ({ ...p, from: e.target.value }))} /></div>
+      <div><label htmlFor="analytics-to">{t("statistics.to")}</label>
+        <input type="date" id="analytics-to" value={period.to} onChange={e => setPeriod(p => ({ ...p, to: e.target.value }))} /></div>
+    </div>
+    {q.error && <p role="alert" className="text-destructive">{t("statistics.loadFailed")}</p>}
+    {q.loading && <p role="status" className="sr-only">{t("reports.loading")}</p>}
+    <ReportMetrics values={[
+      { label: t("statistics.netTurnover"), value: total ? currency(total.net_minor) : "-" },
+      { label: t("statistics.sales"), value: total ? currency(total.sales_minor) : "-" },
+      { label: t("statistics.reversals"), value: total ? currency(total.reversals_minor) : "-" },
+    ]} />
+    <div className="crm-report-analysis-grid">
+      <AnalysisTable title={t("statistics.bestSelling")} labels={[t("statistics.product"), t("statistics.brand"), t("statistics.units"), t("statistics.revenue"), t("statistics.grossMargin")]}
+        numeric={[2, 3, 4]} rows={(q.data?.products ?? []).map((product, index) => ({
+          key: `${product.product_id}-${index}`,
+          cells: [<>{product.name}<p className="text-xs text-muted-foreground">{product.sku}</p></>, product.brand || "-", product.units,
+            currency(product.revenue_minor), currency(product.revenue_minor - product.cost_minor)],
+        }))} />
+      <AnalysisTable title={t("statistics.brands")} labels={[t("statistics.brand"), t("statistics.units"), t("statistics.revenue")]}
+        numeric={[1, 2]} rows={(q.data?.brands ?? []).map(brand => ({
+          key: brand.brand, cells: [brand.brand, brand.units, currency(brand.revenue_minor)],
+        }))} />
+      <AnalysisTable title={t("statistics.employeePerformance")} labels={[t("statistics.employee"), t("statistics.orders"), t("statistics.revenue")]}
+        numeric={[1, 2]} rows={(q.data?.staff ?? []).map((staff, index) => ({
+          key: staff.name + "-" + index, cells: [staff.name, staff.orders, currency(staff.revenue_minor)],
+        }))} />
+      <AnalysisTable title={t("statistics.supplierPerformance")} labels={[t("statistics.supplier"), t("statistics.purchaseOrders"), t("statistics.openOrders")]}
+        numeric={[1, 2]} rows={(q.data?.suppliers ?? []).map((row, index) => ({
+          key: `${row.supplier}-${index}`, cells: [row.supplier || t("statistics.unassigned"), row.purchase_orders, row.open_orders],
+        }))} />
+    </div>
+    <AnalysisTable title={t("statistics.inventory")} labels={[t("statistics.product"), t("statistics.category"), t("statistics.onHandAvailable"),
+      t("statistics.unitsSold"), t("statistics.turnover"), t("statistics.state")]} numeric={[2, 3, 4]} note={t("statistics.marginNote")}
+      rows={(q.data?.inventory ?? []).map(item => ({
+        key: item.product_id, cells: [<>{item.name}<p className="text-xs text-muted-foreground">{item.sku}</p></>, item.category || "-",
+          `${item.on_hand} / ${item.available}`, item.sold_units, item.turnover ?? "-", item.slow ? t("statistics.slow") : t("statistics.active")],
+      }))} />
+  </ReportsWorkbench>;
 }
-function Metric({ label, value }: { label: string; value: string }) { return <Card><CardContent className="p-5"><p className="text-sm text-muted-foreground">{label}</p><p className="mt-1 text-2xl font-semibold">{value}</p></CardContent></Card>; }
-function Panel({ title, children }: { title: string; children: React.ReactNode }) { return <Card><CardHeader><CardTitle>{title}</CardTitle></CardHeader><CardContent className="overflow-x-auto">{children}</CardContent></Card>; }

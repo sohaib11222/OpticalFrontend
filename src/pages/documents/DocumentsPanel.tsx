@@ -1,5 +1,5 @@
 import UploadProcessingStatus from "@/components/UploadProcessingStatus";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { api, useSession } from "@/auth/session";
 import { ApiError } from "../../../../contracts/session";
 import type { PrivateDocument } from "../../../../contracts/documents";
@@ -28,6 +28,7 @@ import {
 } from "@/components/ui/dialog";
 import { FileCard } from "@/components/file-manager/file-card";
 import DocumentUpload from "./DocumentUpload";
+import DocumentsWorkbench, { documentAccess, type DocumentsView } from "./DocumentsWorkbench";
 import { useTranslation } from "@/i18n";
 
 function DocumentDetails({
@@ -48,7 +49,7 @@ function DocumentDetails({
   const [message, setMessage] = useState("");
   const canWrite = user?.permissions.includes("files.write") && user.permissions.includes("files.edit");
   const canArchive = user?.permissions.includes("files.write") && user.permissions.includes("files.archive");
-  const available = file.scan_status === "clean" && !file.archived_at;
+  const { available, canPreview } = documentAccess(file);
 
   const action = async (type: "metadata" | "archive" | "rescan") => {
     setBusy(true);
@@ -155,9 +156,7 @@ function DocumentDetails({
                 <Button variant="outline" asChild>
                   <a href={"/api/v1/private-files/" + file.id}>{t("documents.download")}</a>
                 </Button>
-                {["image/png", "image/jpeg", "application/pdf"].includes(
-                  file.mime,
-                ) && (
+                {canPreview && (
                   <Button variant="outline" asChild>
                     <a
                       target="_blank"
@@ -182,7 +181,7 @@ function DocumentDetails({
                 </Button>
               )}
           </div>
-          {available && file.mime.startsWith("image/") && (
+          {canPreview && file.mime.startsWith("image/") && (
             <img
               className="max-h-80 w-full rounded-lg object-contain border"
               src={"/api/v1/documents/" + file.id + "/preview"}
@@ -223,9 +222,13 @@ function DocumentDetails({
 export default function DocumentsPanel({
   customerId,
   onChange,
+  standalone = false,
+  output,
 }: {
   customerId?: number;
   onChange?: () => void;
+  standalone?: boolean;
+  output?: ReactNode;
 }) {
   const { user } = useSession();
   const { t, translateError, formatDate } = useTranslation();
@@ -235,6 +238,13 @@ export default function DocumentsPanel({
   const [archived, setArchived] = useState(false);
   const [page, setPage] = useState(1);
   const [grid, setGrid] = useState(false);
+  const [view, setView] = useState<DocumentsView>("archive");
+  const [filterCustomer, setFilterCustomer] = useState<number | null>(null);
+  const canRead = !!user?.permissions.includes("files.read");
+  const canFindCustomer = canRead && !!user?.permissions.includes("customers.read");
+  const canUpload = canRead && !!user?.permissions.includes("files.write") && user.permissions.includes("files.create");
+  const effectiveCustomer = customerId ?? (standalone && canFindCustomer ? filterCustomer : null);
+  const waitingForCustomer = standalone && view === "customer" && !effectiveCustomer;
   const [upload, setUpload] = useState(false);
   const [selected, setSelected] = useState<PrivateDocument | null>(null);
   const query = new URLSearchParams({
@@ -244,10 +254,10 @@ export default function DocumentsPanel({
     archived: archived ? "1" : "0",
     page: String(page),
   });
-  if (customerId) query.set("customer_id", String(customerId));
+  if (effectiveCustomer) query.set("customer_id", String(effectiveCustomer));
   const { data, error, loading, reload } = useApiResource<
     Page<PrivateDocument>
-  >("/documents?" + query);
+  >(standalone && (!canRead || waitingForCustomer) ? null : "/documents?" + query);
   const pending = data?.data.some((f) => f.scan_status === "pending");
   useEffect(() => {
     if (!pending) return;
@@ -260,6 +270,25 @@ export default function DocumentsPanel({
     reload();
     onChange?.();
   };
+
+  if (standalone) return <>
+    <DocumentsWorkbench view={view} setView={(next) => {
+      setView(next); setPage(1);
+      if (next === "images") {
+        if (!["customer_image", "glasses_image"].includes(category)) setCategory("customer_image");
+      } else if (view === "images") setCategory("");
+      if (next === "archive") setFilterCustomer(null);
+    }} search={search} setSearch={(v) => { setSearch(v); setPage(1); }}
+      category={category} setCategory={(v) => { setCategory(v); setPage(1); }} scan={scan} setScan={(v) => { setScan(v); setPage(1); }}
+      filterCustomer={filterCustomer} setFilterCustomer={(v) => { setFilterCustomer(v); setPage(1); }}
+      waitingForCustomer={waitingForCustomer} canFindCustomer={canFindCustomer} canRead={canRead}
+      archived={archived} toggleArchived={() => { setArchived(v => !v); setPage(1); }}
+      grid={grid} toggleGrid={() => setGrid(v => !v)} page={page} setPage={setPage}
+      data={data} error={error} loading={loading} reload={reload} open={setSelected}
+      upload={canUpload ? () => setUpload(true) : undefined} output={output} />
+    {upload && canUpload && <DocumentUpload customerId={customerId} onClose={() => setUpload(false)} onSaved={updated} />}
+    {selected && canRead && <DocumentDetails file={selected} onClose={() => setSelected(null)} onSaved={updated} />}
+  </>;
 
   return (
     <Card>
