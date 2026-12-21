@@ -87,7 +87,7 @@ export function VistaSignIn({ connect = false }: { connect?: boolean }) {
 }
 
 export default function VistaCallback() {
-  const { accept } = useSession();
+  const { accept, loading } = useSession();
   const navigate = useNavigate();
   const { t, translateError } = useTranslation();
   const started = useRef(false);
@@ -100,7 +100,7 @@ export default function VistaCallback() {
   const [renewalUrl, setRenewalUrl] = useState<string | null>(null);
 
   useEffect(() => {
-    if (started.current) return;
+    if (loading || started.current) return;
     started.current = true;
     const q = new URLSearchParams(window.location.search);
     const code = q.get("code");
@@ -134,7 +134,7 @@ export default function VistaCallback() {
           e instanceof Error ? translateError(e.message) : t("vista.authError"),
         );
       });
-  }, [accept, navigate, t, translateError]);
+  }, [accept, loading, navigate, t, translateError]);
 
   return (
     <AuthShell>

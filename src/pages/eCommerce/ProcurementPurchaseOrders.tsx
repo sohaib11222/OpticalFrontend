@@ -39,8 +39,11 @@ export default function PurchaseOrders() {
   const k = (key: string) => t("inventoryOps." + key);
   const has = (permission: string) => Boolean(user?.permissions.includes(permission));
   const canWrite = has("procurement.write");
+  const hasAction = (action: string) => !user?.role?.startsWith("operator_") || has(action);
+  const canCost = has("financial.cost");
+  const canAccounting = has("financial.accounting");
   const canStock = canWrite && has("stock.write");
-  const canCreate = canWrite && has("suppliers.read") && has("stock.read") && has("products.read");
+  const canCreate = canWrite && hasAction("procurement.create") && canCost && has("suppliers.read") && has("stock.read") && has("products.read");
   const [page, setPage] = useState(1);
   const [supplierFilter, setSupplierFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
@@ -50,14 +53,14 @@ export default function PurchaseOrders() {
   const query = new URLSearchParams({ page: String(page), ...(supplierFilter && { supplier_id: supplierFilter }), ...(statusFilter && { status: statusFilter }) });
   const list = useApiResource<Page<PurchaseOrder>>("/purchase-orders?" + query);
   const suppliers = useApiResource<Page<Supplier>>(has("suppliers.read") ? pageUrl("/suppliers", { active: "1" }) : null);
-  const selectedId = id ?? (canStock && linkedId && /^\d+$/.test(linkedId) ? Number(linkedId) : null);
+  const selectedId = id ?? (canStock && hasAction("procurement.receive") && linkedId && /^\d+$/.test(linkedId) ? Number(linkedId) : null);
   const clearReceiptLink = () => setParams(current => {
     const next = new URLSearchParams(current);
     next.delete("receiptOrder");
     return next;
   }, { replace: true });
   const indexActions = <>{canCreate && <PurchaseOrderDraft suppliers={suppliers.data?.data ?? []} supplierError={suppliers.error} onSaved={newId=>{setId(newId);list.reload();}} />}<button type="button" disabled={list.loading} onClick={list.reload}>{t("common.refresh")}</button></>;
-  if (selectedId !== null) return <PurchaseOrderDetail key={selectedId} id={selectedId} canWrite={canWrite} canStock={canStock} receiveInDialog={id === null && linkedId !== null} onBack={() => {setId(null);if(linkedId) clearReceiptLink();list.reload();}} onChange={list.reload} />;
+  if (selectedId !== null) return <PurchaseOrderDetail key={selectedId} id={selectedId} canWrite={canWrite} canStock={canStock} canCost={canCost} canAccounting={canAccounting} receiveInDialog={id === null && linkedId !== null} onBack={() => {setId(null);if(linkedId) clearReceiptLink();list.reload();}} onChange={list.reload} />;
   const supplierOptions = [...new Map([...(suppliers.data?.data ?? []), ...(list.data?.data ?? []).map(po => po.supplier)].map(s => [s.id, s])).values()];
   return <div className="purchase-order-desk">
     <div className="po-fields">
@@ -67,9 +70,9 @@ export default function PurchaseOrders() {
     </div>
     {list.error && <p role="alert">{translateError(list.error)}</p>}
     {list.loading && <p role="status">{t("common.loading")}</p>}
-    <Grid label={k("purchaseOrders")} headers={[k("order"),k("supplier"),k("location"),k("expected"),k("status"),k("invoice")]}>
-      {list.data?.data.map(order=><tr key={order.id}><th scope="row"><button type="button" onClick={()=>{setId(order.id);}}>{order.number}</button></th><td>{order.supplier.name}</td><td>{order.location.name}</td><td>{date(order.expected_on) || t("common.dash")}</td><td>{status(t,order.status)}</td><td>{status(t,"invoice_"+order.invoice_status)}</td></tr>)}
-      {!list.loading && !list.data?.data.length && <tr><td colSpan={6}>{l("No matching purchase orders.","Nessun ordine di acquisto corrispondente.")}</td></tr>}
+    <Grid label={k("purchaseOrders")} headers={[k("order"),k("supplier"),k("location"),k("expected"),k("status"),...(canAccounting ? [k("invoice")] : [])]}>
+      {list.data?.data.map(order=><tr key={order.id}><th scope="row"><button type="button" onClick={()=>{setId(order.id);}}>{order.number}</button></th><td>{order.supplier.name}</td><td>{order.location.name}</td><td>{date(order.expected_on) || t("common.dash")}</td><td>{status(t,order.status)}</td>{canAccounting && <td>{status(t,"invoice_"+order.invoice_status)}</td>}</tr>)}
+      {!list.loading && !list.data?.data.length && <tr><td colSpan={canAccounting ? 6 : 5}>{l("No matching purchase orders.","Nessun ordine di acquisto corrispondente.")}</td></tr>}
     </Grid>
     <div className="po-buttons">
       <button type="button" disabled={page<=1 || list.loading} onClick={()=>setPage(page-1)}>{l("Previous","Indietro")}</button>
@@ -150,12 +153,16 @@ function PurchaseOrderDraft({ suppliers, supplierError, onSaved }: {
     </DialogFooter>
   </DialogContent></Dialog>;
 }
-function PurchaseOrderDetail({ id, canWrite, canStock, receiveInDialog, onBack, onChange }: {
-  id:number; canWrite:boolean; canStock:boolean; receiveInDialog:boolean; onBack:()=>void; onChange:()=>void;
+function PurchaseOrderDetail({ id, canWrite, canStock, canCost, canAccounting, receiveInDialog, onBack, onChange }: {
+  id:number; canWrite:boolean; canStock:boolean; canCost:boolean; canAccounting:boolean; receiveInDialog:boolean; onBack:()=>void; onChange:()=>void;
 }) {
   const { t, translateError, language }=useTranslation();
   const k=(key:string)=>t("inventoryOps."+key);
   const l=(en:string,it:string)=>language==="it"?it:en;
+  const { user } = useSession();
+  const hasAction = (action: string) => !user?.role?.startsWith("operator_") || user.permissions.includes(action);
+  const canReceive = canStock && hasAction("procurement.receive");
+  const canReturn = canStock && hasAction("procurement.return");
   const details=useApiResource<{data:OrderDetail}>("/purchase-orders/"+id);
   const po=details.data?.data;
   const [mode,setMode]=useState<"receive"|"batches"|"invoice">("receive");
@@ -171,8 +178,8 @@ function PurchaseOrderDetail({ id, canWrite, canStock, receiveInDialog, onBack, 
   const lock=useRef(false);
   const requests=useRef<Record<string,{fingerprint:string;key:string}>>({});
   const blocked=busy || details.loading || Boolean(details.error) || !po || po.version<requiredVersion;
-  const receivable=Boolean(canStock && po && ["ordered","partially_received"].includes(po.status));
-  const invoiceable=Boolean(canWrite && po && ["partially_received","received"].includes(po.status));
+  const receivable=Boolean(canReceive && po && ["ordered","partially_received"].includes(po.status));
+  const invoiceable=Boolean(canAccounting && canWrite && hasAction("procurement.verify_invoice") && po && ["partially_received","received"].includes(po.status));
   const batchLine=po?.items.find(line=>line.id===target?.lineId);
   const selectedBatch=batchLine?.batches?.find(batch=>batch.id===target?.batchId);
   const max=selectedBatch && batchLine ? returnable(selectedBatch,batchLine) : 0;
@@ -216,10 +223,10 @@ function PurchaseOrderDetail({ id, canWrite, canStock, receiveInDialog, onBack, 
   </fieldset>);
   return <div className="purchase-order-desk">
     <Actions>
-      {canWrite && po?.status==="draft" && <button type="button" disabled={blocked} onClick={()=>void mutate("transition",{action:"order"},k("purchaseOrderUpdated"))}>{l("Mark ordered","Segna come ordinato")}</button>}
-      {canWrite && po && ["draft","ordered"].includes(po.status) && <button type="button" disabled={blocked} onClick={()=>void mutate("transition",{action:"cancel"},k("purchaseOrderUpdated"))}>{k("cancel")}</button>}
+      {canWrite && hasAction("procurement.edit") && po?.status==="draft" && <button type="button" disabled={blocked} onClick={()=>void mutate("transition",{action:"order"},k("purchaseOrderUpdated"))}>{l("Mark ordered","Segna come ordinato")}</button>}
+      {canWrite && hasAction("procurement.archive") && po && ["draft","ordered"].includes(po.status) && <button type="button" disabled={blocked} onClick={()=>void mutate("transition",{action:"cancel"},k("purchaseOrderUpdated"))}>{k("cancel")}</button>}
       {receivable && mode==="receive" && !showReceiptDialog && <button type="button" aria-label={k("receiveOutstanding")} disabled={blocked || !validReceipt} onClick={()=>receiveEntered()}>{k("receive")}</button>}
-      {canStock && mode==="batches" && selectedBatch && <button type="button" disabled={blocked || !Number.isInteger(quantity) || quantity<1 || quantity>max || reason.trim().length<3} onClick={()=>void mutate("return",{reason:reason.trim(),items:[{id:batchLine!.id,batch_id:selectedBatch.id,quantity}]},k("supplierReturnRecorded"),true,()=>setTarget(undefined))}>{l("Record supplier return","Registra reso al fornitore")}</button>}
+      {canReturn && mode==="batches" && selectedBatch && <button type="button" disabled={blocked || !Number.isInteger(quantity) || quantity<1 || quantity>max || reason.trim().length<3} onClick={()=>void mutate("return",{reason:reason.trim(),items:[{id:batchLine!.id,batch_id:selectedBatch.id,quantity}]},k("supplierReturnRecorded"),true,()=>setTarget(undefined))}>{l("Record supplier return","Registra reso al fornitore")}</button>}
       {invoiceable && mode==="invoice" && <button type="button" disabled={blocked || !invoiceValues.number.trim()} onClick={()=>void mutate("transition",{action:"verify_invoice",invoice_number:invoiceValues.number.trim(),invoice_due_on:invoiceValues.due || null},k("purchaseOrderUpdated"),false,()=>setInvoice(undefined))}>{k("verifyInvoice")}</button>}
       <button type="button" disabled={busy || details.loading} onClick={()=>{setError("");details.reload();}}>{t("common.refresh")}</button>
       <button type="button" disabled={busy} onClick={onBack}>{l("Back to orders","Torna agli ordini")}</button>
@@ -227,16 +234,16 @@ function PurchaseOrderDetail({ id, canWrite, canStock, receiveInDialog, onBack, 
     {!showReceiptDialog && (error || details.error) && <p role="alert">{error || translateError(details.error)}</p>}
     {details.loading && <p role="status">{k("loadingPurchaseOrder")}</p>}
     {!po ? null : <>
-      <div className="po-fields"><Field label={k("order")}><output>{po.number}</output></Field><Field label={k("supplier")}><output>{po.supplier.name}</output></Field><Field label={k("location")}><output>{po.location.name}</output></Field><Field label={k("status")}><output>{status(t,po.status)}</output></Field><Field label={k("invoice")}><output>{status(t,"invoice_"+po.invoice_status)}</output></Field></div>
+      <div className="po-fields"><Field label={k("order")}><output>{po.number}</output></Field><Field label={k("supplier")}><output>{po.supplier.name}</output></Field><Field label={k("location")}><output>{po.location.name}</output></Field><Field label={k("status")}><output>{status(t,po.status)}</output></Field>{canAccounting && <Field label={k("invoice")}><output>{status(t,"invoice_"+po.invoice_status)}</output></Field>}</div>
       <nav className="po-buttons po-tabs" aria-label={k("purchaseOrders")}>
         <button type="button" disabled={busy} aria-pressed={mode==="receive"} onClick={()=>setMode("receive")}>{l("Receipt and traceability","Ricezione e tracciabilità")}</button>
         <button type="button" disabled={busy} aria-pressed={mode==="batches"} onClick={()=>setMode("batches")}>{l("Batches and returns","Lotti e resi")}</button>
-        <button type="button" disabled={busy} aria-pressed={mode==="invoice"} onClick={()=>setMode("invoice")}>{k("invoice")}</button>
+        {canAccounting && <button type="button" disabled={busy} aria-pressed={mode==="invoice"} onClick={()=>setMode("invoice")}>{k("invoice")}</button>}
       </nav>
       {mode==="receive" && <Section title={l("Receipt and traceability","Ricezione e tracciabilità")}>
         <p>{k("purchaseOrderReceiptDescription")}</p>
-        <Grid label={l("Purchase order items","Righe ordine di acquisto")} headers={[k("product"),l("Ordered","Ordinato"),l("Received","Ricevuto"),l("Outstanding","Residuo"),k("unitNetCost"),l("Batches","Lotti")]}>
-          {po.items.map(line=><tr key={line.id}><th scope="row">{line.product_name} · {line.product_sku}</th><td>{line.ordered_quantity}</td><td>{line.received_quantity}</td><td>{remaining(line)}</td><td>{money(line.unit_cost_minor,line.price_decimals,language)}</td><td>{line.batches?.length ? line.batches.map(batch=><div key={batch.id}><button type="button" onClick={()=>{setTarget({batchId:batch.id,lineId:line.id});setQuantity(1);setReason(t("inventoryOps.supplierReturnReason"));setMode("batches");}}>{batch.lot_number}</button> {date(batch.expires_on)}</div>) : t("common.dash")}</td></tr>)}
+        <Grid label={l("Purchase order items","Righe ordine di acquisto")} headers={[k("product"),l("Ordered","Ordinato"),l("Received","Ricevuto"),l("Outstanding","Residuo"),...(canCost ? [k("unitNetCost")] : []),l("Batches","Lotti")]}>
+          {po.items.map(line=><tr key={line.id}><th scope="row">{line.product_name} · {line.product_sku}</th><td>{line.ordered_quantity}</td><td>{line.received_quantity}</td><td>{remaining(line)}</td>{canCost && <td>{typeof line.unit_cost_minor === "number" ? money(line.unit_cost_minor,line.price_decimals,language) : t("common.dash")}</td>}<td>{line.batches?.length ? line.batches.map(batch=><div key={batch.id}><button type="button" onClick={()=>{setTarget({batchId:batch.id,lineId:line.id});setQuantity(1);setReason(t("inventoryOps.supplierReturnReason"));setMode("batches");}}>{batch.lot_number}</button> {date(batch.expires_on)}</div>) : t("common.dash")}</td></tr>)}
         </Grid>
         {receivable && !showReceiptDialog && <div className="po-receipt">
           <h3 className="crm-home-band">{k("receive")}</h3>
@@ -261,13 +268,13 @@ function PurchaseOrderDetail({ id, canWrite, canStock, receiveInDialog, onBack, 
         <Grid label={l("Received batches","Lotti ricevuti")} headers={[k("batchLot"),k("product"),k("location"),l("On hand","Giacenza"),k("expiry")]}>
           {po.items.flatMap(line=>(line.batches??[]).map(batch=><tr key={batch.id} className={selectedBatch?.id===batch.id?"po-selected":undefined}><th scope="row"><button type="button" aria-pressed={selectedBatch?.id===batch.id} onClick={()=>{setTarget({batchId:batch.id,lineId:line.id});setQuantity(1);setReason(t("inventoryOps.supplierReturnReason"));}}>{batch.lot_number}</button></th><td>{line.product_name}</td><td>{po.location.name}</td><td>{batch.quantity_on_hand}</td><td>{date(batch.expires_on) || t("common.dash")}</td></tr>))}
         </Grid>
-        {canStock && selectedBatch && max>0 && <fieldset disabled={blocked} className="po-fields">
+        {canReturn && selectedBatch && max>0 && <fieldset disabled={blocked} className="po-fields">
           <Field label={k("batchLot")}><output>{selectedBatch.lot_number}</output></Field>
           <Field label={l("Return quantity","Quantità da rendere")}><input type="number" min={1} max={max} value={quantity} onChange={e=>setQuantity(Number(e.target.value))}/></Field>
           <Field label={t("common.reason")}><input minLength={3} maxLength={2000} value={reason} onChange={e=>setReason(e.target.value)}/></Field>
         </fieldset>}
       </Section>}
-      {mode==="invoice" && <Section title={k("invoice")}>
+      {canAccounting && mode==="invoice" && <Section title={k("invoice")}>
         <p>{l("Verification records the supplier invoice. It does not pay or transmit it.","La verifica registra la fattura fornitore. Non la paga e non la trasmette.")}</p>
         <fieldset disabled={!invoiceable || blocked} className="po-fields">
           <Field label={k("supplierInvoiceNumber")}><input maxLength={100} value={invoiceValues.number} onChange={e=>setInvoice({...invoiceValues,number:e.target.value})}/></Field>

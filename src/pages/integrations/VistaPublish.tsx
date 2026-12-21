@@ -1,3 +1,4 @@
+import { SessionImage } from "@/components/SessionMedia";
 import {
   VistaEditorProvider,
   VistaImagePicker,
@@ -408,6 +409,7 @@ export default function VistaPublish({
                 theme="shop"
                 request={api.request}
                 imageBase="/api/v1"
+                Image={SessionImage}
                 refresh={refresh}
                 t={t}
               >

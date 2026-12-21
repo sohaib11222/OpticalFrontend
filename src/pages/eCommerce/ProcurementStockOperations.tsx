@@ -25,8 +25,12 @@ type TransferAction = "dispatch" | "receive";
 export default function StockOperations() {
   const { user } = useSession();
   const canWrite = user?.permissions.includes("stock.write") === true;
+  const hasAction = (action: string) => !user?.role?.startsWith("operator_") || user.permissions.includes(action);
+  const canPostTransfer = canWrite && hasAction("stock.transfer_post");
+  const canCreateTransfer = canWrite && hasAction("stock.transfer_create");
+  const canCreateLocation = canWrite && hasAction("stock.location_create");
   const canReadProducts = user?.permissions.includes("products.read") === true;
-  const canReceive = canWrite && user?.permissions.includes("procurement.read") === true && user.permissions.includes("procurement.write");
+  const canReceive = canWrite && hasAction("procurement.receive") && user?.permissions.includes("procurement.read") === true && user.permissions.includes("procurement.write");
   const { t, translateError, language } = useTranslation();
   const tr = (en: string, it: string) => language === "it" ? it : en;
   const [locationKind, setLocationKind] = useState("");
@@ -50,7 +54,7 @@ export default function StockOperations() {
   const visibleLocations = allLocations.filter(location => !locationKind || location.location_type === locationKind);
   const reason = (error: unknown, fallback: string) => error instanceof Error ? translateError(error.message) : fallback;
   async function transition() {
-    if (!canWrite || !pending || transitionBusy) return;
+    if (!canPostTransfer || !pending || transitionBusy) return;
     const { transfer, action } = pending;
     setTransitionBusy(true);
     setTransitionError("");
@@ -105,24 +109,24 @@ export default function StockOperations() {
         <CardContent>
           <label>{t("inventoryOps.status")} <select value={transferStatus} onChange={e => {setTransferStatus(e.target.value); setTransferPage(1);}}><option value="">{tr("All statuses", "Tutti gli stati")}</option>{["draft","in_transit","received","cancelled"].map(s => <option value={s} key={s}>{status(t,s)}</option>)}</select></label>
           {feedback(transfers, !transfers.data?.data.length)}
-          <Table><TableHeader><TableRow>{["transfer","fromLocation","toLocation","status"].map(key => <TableHead key={key}>{t("inventoryOps." + key)}</TableHead>)}{canWrite && <TableHead>{t("desktop.actions")}</TableHead>}</TableRow></TableHeader>
+          <Table><TableHeader><TableRow>{["transfer","fromLocation","toLocation","status"].map(key => <TableHead key={key}>{t("inventoryOps." + key)}</TableHead>)}{canPostTransfer && <TableHead>{t("desktop.actions")}</TableHead>}</TableRow></TableHeader>
             <TableBody>{transfers.data?.data.map(transfer => {
               const action: TransferAction | null = transfer.status === "draft" ? "dispatch" : transfer.status === "in_transit" ? "receive" : null;
               return <TableRow key={transfer.id}><TableCell>{transfer.number}</TableCell><TableCell>{transfer.from_location.name}</TableCell><TableCell>{transfer.to_location.name}</TableCell><TableCell><Badge variant="secondary">{status(t,transfer.status)}</Badge></TableCell>
-                {canWrite && <TableCell>{action ? <Button size="sm" onClick={() => {setTransitionError(""); setPending({transfer,action});}}>{t("inventoryOps." + action)}</Button> : "—"}</TableCell>}</TableRow>;
+                {canPostTransfer && <TableCell>{action ? <Button size="sm" onClick={() => {setTransitionError(""); setPending({transfer,action});}}>{t("inventoryOps." + action)}</Button> : "—"}</TableCell>}</TableRow>;
             })}</TableBody>
           </Table>
           {pages(transferPage, transfers.data?.last_page, setTransferPage, transfers.loading)}
         </CardContent>
       </Card>
     </div>
-    {canWrite && <InventoryActions><div className="crm-stock-side">
+    {(canCreateLocation || canCreateTransfer) && <InventoryActions><div className="crm-stock-side">
       <Card><CardHeader><CardTitle>{t("desktop.actions")}</CardTitle></CardHeader><CardContent>
-        <LocationDialog onSaved={locations.reload} />
-        {canReadProducts ? <TransferDialog locations={allLocations} onSaved={() => {setTransferStatus("");setTransferPage(1);transfers.reload();}} /> : <p>{tr("Product access is required to select transfer items.", "Per selezionare gli articoli serve il permesso di lettura prodotti.")}</p>}
+        {canCreateLocation && <LocationDialog onSaved={locations.reload} />}
+        {canCreateTransfer && (canReadProducts ? <TransferDialog locations={allLocations} onSaved={() => {setTransferStatus("");setTransferPage(1);transfers.reload();}} /> : <p>{tr("Product access is required to select transfer items.", "Per selezionare gli articoli serve il permesso di lettura prodotti.")}</p>)}
       </CardContent></Card>
     </div></InventoryActions>}
-    {canWrite && pending && <Dialog open onOpenChange={open => {if (!open && !transitionBusy) setPending(null);}}><DialogContent className="crm-procurement-dialog"><DialogHeader>
+    {canPostTransfer && pending && <Dialog open onOpenChange={open => {if (!open && !transitionBusy) setPending(null);}}><DialogContent className="crm-procurement-dialog"><DialogHeader>
       <DialogTitle>{t("inventoryOps." + pending.action)}</DialogTitle><DialogDescription>{pending.transfer.number} · {pending.transfer.from_location.name} → {pending.transfer.to_location.name}</DialogDescription>
       </DialogHeader>{transitionError && <p className="crm-procurement-dialog-body" role="alert">{transitionError}</p>}
       <DialogFooter><Button variant="outline" size="sm" disabled={transitionBusy} onClick={() => setPending(null)}>{t("inventoryOps.cancel")}</Button><Button size="sm" disabled={transitionBusy || !!transitionError} onClick={() => void transition()}>{t("inventoryOps." + pending.action)}</Button></DialogFooter>

@@ -64,7 +64,15 @@ export default function FoundationHome() {
     }
   };
   if (active) {
-    return <Navigate to="/dashboard" replace />;
+    const routes: [string, string][] = [
+      ["reports.read", "/dashboard"], ["customers.read", "/customer-workspace"],
+      ["orders.read", "/orders"], ["laboratory.read", "/laboratory"], ["stock.read", "/inventory"],
+      ["agenda.read", "/agenda"], ["payments.read", "/payments"], ["employees.read", "/employees"],
+    ];
+    const home = routes.find(([permission]) => user.permissions.includes(permission))?.[1];
+    if (home) return <Navigate to={home} replace />;
+    if (user.permissions.includes("financial.accounting") && user.permissions.includes("accounting.read"))
+      return <Navigate to="/administration" replace />;
   }
   return (
     <div className="space-y-6">

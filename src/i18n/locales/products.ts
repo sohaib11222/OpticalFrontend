@@ -141,6 +141,8 @@ const en: Record<string, string> = {
   "products.priceHint":
     "Use a decimal point. Prices on confirmed orders are preserved when catalog prices change.",
   "products.priceLabel": "Price ({currency})",
+  "products.purchaseCost": "Purchase cost",
+  "products.averageCost": "Average cost",
   "products.chooseCurrency": "choose currency",
   "products.requiredField": "{label} is required",
   "products.mustBeZeroOrGreater": "Must be zero or greater",
@@ -382,6 +384,8 @@ const it: Record<string, string> = {
   "products.priceHint":
     "Usa il punto decimale. I prezzi degli ordini confermati vengono mantenuti quando cambiano i prezzi di catalogo.",
   "products.priceLabel": "Prezzo ({currency})",
+  "products.purchaseCost": "Costo di acquisto",
+  "products.averageCost": "Costo medio",
   "products.chooseCurrency": "scegli la valuta",
   "products.requiredField": "{label} è obbligatorio",
   "products.mustBeZeroOrGreater": "Deve essere zero o superiore",

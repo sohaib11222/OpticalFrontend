@@ -74,7 +74,7 @@ export function HorizontalNav({ children, toolbarEnd }: { children?: ReactNode; 
   const navigate = useNavigate();
   const active = canAccessVerifiedAccount(user) && user?.shop?.status === "active";
   const can = (permission: string) => !!active && Boolean(user?.permissions.includes(permission));
-  const canOpenAdministration = can("accounting.read") || can("fiscal.read") || can("compliance.read");
+  const canOpenAdministration = can("financial.accounting") && (can("accounting.read") || can("fiscal.read") || can("compliance.read"));
   const canOpenMarketing = can("communications.read");
 
   const sections: NavSection[] = [
@@ -100,9 +100,9 @@ export function HorizontalNav({ children, toolbarEnd }: { children?: ReactNode; 
     { label: "nav.laboratory", to: "/laboratory", Icon: FlaskConical, show: can("laboratory.read") },
     {
       label: "nav.inventory",
-      to: "/products",
+      to: can("products.read") ? "/products" : "/inventory/operations",
       Icon: PackageSearch,
-      show: can("products.read") || can("stock.read"),
+      show: can("products.read") || can("stock.read") || can("procurement.read") || can("suppliers.read"),
       items: [
         { to: "/products", label: "nav.products", Icon: Box, show: can("products.read") },
         { to: "/inventory/operations", label: "inventoryOps.title", Icon: Truck, show: can("stock.read") || can("procurement.read") || can("suppliers.read") },
@@ -119,7 +119,7 @@ export function HorizontalNav({ children, toolbarEnd }: { children?: ReactNode; 
         { to: "/employees", label: "ops.employees", Icon: UserCog, show: can("employees.read") },
       ],
     },
-    { label: "nav.reports", to: "/reports/sales", Icon: BarChart3, show: can("reports.read") },
+    { label: "nav.reports", to: "/reports/sales", Icon: BarChart3, show: can("reports.read") && can("financial.turnover") },
     { label: "nav.statistics", to: "/reports/analytics", Icon: LineChart, show: can("reports.advanced") },
     {
       label: "nav.marketing",

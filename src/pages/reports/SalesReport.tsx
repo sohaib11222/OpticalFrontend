@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { useSession } from "@/auth/session";
+import { api, useSession } from "@/auth/session";
 import { useTranslation } from "@/i18n";
 import { useApiResource } from "@/hooks/use-api-resource";
 import CustomerPicker from "@/components/customer-picker";
@@ -33,7 +33,7 @@ export default function SalesReport() {
   const [exportError, setExportError] = useState("");
   const [busy, setBusy] = useState(false);
   const filters = useRef<HTMLDivElement>(null);
-  const canRead = !!user?.permissions.includes("reports.read");
+  const canRead = !!user?.permissions.includes("reports.read") && user.permissions.includes("financial.turnover");
   const canBrowseCustomers = !!user?.permissions.includes("customers.read");
   const canExport = canRead && !!user?.permissions.includes("reports.export");
   const query = new URLSearchParams({ ...period, page: String(page) });
@@ -47,10 +47,7 @@ export default function SalesReport() {
     setBusy(true);
     setExportError("");
     try {
-      const response = await fetch("/api/v1/reports/sales/export?" + query, {
-        credentials: "same-origin",
-        headers: { Accept: "text/csv" },
-      });
+      const response = await api.download("/reports/sales/export?" + query);
       if (!response.ok) {
         const e = await response.json();
         throw new Error(e.message || t("reports.exportFailed"));
@@ -74,7 +71,7 @@ export default function SalesReport() {
   return <ReportsWorkbench current="sales" title={t("nav.salesReport")} subtitle={t("reports.subtitle")}
     refresh={r.reload} busy={r.loading}
     focusFilters={() => filters.current?.querySelector<HTMLInputElement>("input")?.focus()}
-    selection={selected ? "/orders/" + selected.order_id : undefined}
+    selection={selected && user?.permissions.includes("orders.read") ? "/orders/" + selected.order_id : undefined}
     csv={canExport ? { caption: t("reports.export"), run: () => void download(), disabled: busy || r.loading || !r.data } : undefined}>
     <div className="crm-report-filters" ref={filters} role="group" aria-label={language === "it" ? "Filtri del report" : "Report filters"}>
       <ReportPeriod value={period} zone={zone} onChange={v => { setPeriod(v); changeFilter(); }} />
@@ -101,7 +98,7 @@ export default function SalesReport() {
               const customerName = [snapshot?.first_name, snapshot?.last_name].filter(Boolean).join(" ") || dash;
               return <tr key={row.id} onClick={() => setSelectedId(row.id)} className={selected?.id === row.id ? "is-selected" : undefined}>
                 <td><button type="button" aria-pressed={selected?.id === row.id} onClick={() => setSelectedId(row.id)}>{formatDateTime(row.created_at, zone)}</button></td>
-                <td><Link to={"/orders/" + row.order_id}>{row.order?.number ?? "#" + row.order_id}</Link></td>
+                <td>{user?.permissions.includes("orders.read") ? <Link to={"/orders/" + row.order_id}>{row.order?.number ?? "#" + row.order_id}</Link> : row.order?.number ?? "#" + row.order_id}</td>
                 <td>{customerName}</td><td>{row.actor?.name ?? dash}</td>
                 <td className="crm-report-number">{row.kind === "reversal" ? "-" : ""}{amount(row.amount_minor, row.currency, row.price_decimals)}</td>
                 <td>{t("status." + row.kind)} #{row.id}</td>

@@ -1,3 +1,4 @@
+import { SessionFileLink } from "@/components/SessionMedia";
 import { useRef, useState, type ReactNode } from "react";
 import { Download, Eye, FilePlus, FolderOpen, Search } from "lucide-react";
 import { useSession } from "@/auth/session";
@@ -133,9 +134,9 @@ export default function DocumentsWorkbench(p: {
         <button type="button" disabled={!p.canRead} onClick={() => searchRef.current?.focus()}><Search aria-hidden="true" />{t("documents.search")}</button>
         {p.upload && <button type="button" onClick={p.upload}><FilePlus aria-hidden="true" />{t("documents.upload")}</button>}
         <button type="button" disabled={!selected || p.loading} onClick={() => selected && p.open(selected)}><FolderOpen aria-hidden="true" />{t("documents.open")}</button>
-        {canPreview && selected ? <a href={`/api/v1/documents/${selected.id}/preview`} target="_blank" rel="noopener"><Eye aria-hidden="true" />{t("documents.preview")}</a>
+        {canPreview && selected ? <SessionFileLink preview fileName={selected.filename} href={`/api/v1/documents/${selected.id}/preview`} target="_blank" rel="noopener"><Eye aria-hidden="true" />{t("documents.preview")}</SessionFileLink>
           : <button type="button" disabled><Eye aria-hidden="true" />{t("documents.preview")}</button>}
-        {available && selected ? <a href={`/api/v1/private-files/${selected.id}`}><Download aria-hidden="true" />{t("documents.download")}</a>
+        {available && selected ? <SessionFileLink fileName={selected.filename} href={`/api/v1/private-files/${selected.id}`}><Download aria-hidden="true" />{t("documents.download")}</SessionFileLink>
           : <button type="button" disabled><Download aria-hidden="true" />{t("documents.download")}</button>}
         {p.canRead && p.output}
       </aside>

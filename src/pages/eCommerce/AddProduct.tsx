@@ -119,6 +119,7 @@ function ProductEditor({ product }: { product?: Product }) {
     !user.permissions.includes(product ? "products.edit" : "products.create")
   )
     return <p role="alert">{t("error.cannotEditProducts")}</p>;
+  const canCost = user.permissions.includes("financial.cost");
   if (product?.status === "archived")
     return (
       <div className="space-y-3">
@@ -172,13 +173,14 @@ function ProductEditor({ product }: { product?: Product }) {
       className="crm-product-edit"
       onSubmit={form.handleSubmit(async (values) => {
         try {
-          const { initial_quantity, optical_attributes, tags, ...v } = values;
+          const { initial_quantity, optical_attributes, tags, cost, ...v } = values;
           const r = await api.request<{ data: Product }>(
             "/products" + (product ? "/" + product.id : ""),
             {
               method: product ? "PATCH" : "POST",
               body: JSON.stringify({
                 ...v,
+                ...(canCost ? { cost } : {}),
                 optical_attributes: Object.fromEntries(optical_attributes.split("\n").map((line) => line.split(":")).filter(([key, value]) => key.trim() && value?.trim()).map(([key, value]) => [key.trim(), value.trim()])),
                 tags: tags.split(",").map((tag) => tag.trim()).filter(Boolean),
                 ...(product
@@ -324,9 +326,9 @@ function ProductEditor({ product }: { product?: Product }) {
                 }),
                 { max: 24 },
               )}
-              {field(
+              {canCost && field(
                 "cost",
-                "Purchase cost (" + (currency ?? "") + ")",
+                t("products.purchaseCost") + " (" + (currency ?? "") + ")",
                 { max: 24 },
               )}
               <p className="text-sm text-muted-foreground">

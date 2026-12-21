@@ -24,6 +24,11 @@ export default function Suppliers() {
   const { t, translateError } = useTranslation();
   const { user } = useSession();
   const canWrite = Boolean(user?.permissions.includes("suppliers.write"));
+  const hasAction = (action: string) => !user?.role?.startsWith("operator_") || user.permissions.includes(action);
+  const canCreate = canWrite && hasAction("suppliers.create");
+  const canEdit = canWrite && hasAction("suppliers.edit");
+  const canSeeCost = !!user?.permissions.includes("financial.cost");
+  const canAccounting = !!user?.permissions.includes("financial.accounting");
   const [search, setSearch] = useState("");
   const [kind, setKind] = useState("");
   const [active, setActive] = useState("");
@@ -58,10 +63,10 @@ export default function Suppliers() {
           <label>{t("inventoryOps.status")}<select aria-label={t("inventoryOps.status")} value={active} onChange={(e) => { setActive(e.target.value); setPage(1); }}><option value="">{t("common.all")}</option><option value="1">{t("inventoryOps.active")}</option><option value="0">{t("inventoryOps.inactive")}</option></select></label>
         </div>
         {r.error && <p role="alert">{translateError(r.error)}</p>}
-        <Table aria-busy={r.loading}><TableHeader><TableRow>{["code", "company", "type", "contact", "phone", "terms", "status"].map((key) => <TableHead key={key}>{t("inventoryOps." + key)}</TableHead>)}<TableHead>{t("common.actions")}</TableHead></TableRow></TableHeader>
+        <Table aria-busy={r.loading}><TableHeader><TableRow>{["code", "company", "type", "contact", "phone", ...(canAccounting ? ["terms"] : []), "status"].map((key) => <TableHead key={key}>{t("inventoryOps." + key)}</TableHead>)}<TableHead>{t("common.actions")}</TableHead></TableRow></TableHeader>
           <TableBody>{r.data?.data.map((s) => <TableRow key={s.id}>
-            <TableCell>{s.code}</TableCell><TableCell><strong>{s.name}</strong></TableCell><TableCell>{t("inventoryOps.supplierType." + s.kind)}</TableCell><TableCell>{s.contact_name || s.email || "-"}</TableCell><TableCell>{s.phone || "-"}</TableCell><TableCell>{s.payment_terms || "-"}</TableCell><TableCell><span data-active={s.active} className="crm-supplier-status">{t(s.active ? "inventoryOps.active" : "inventoryOps.inactive")}</span></TableCell>
-            <TableCell><div className="crm-supplier-buttons"><Button className="crm-inventory-command" size="sm" variant="outline" onClick={e => openPrices(s, e.currentTarget)}><List aria-hidden="true" />{t("inventoryOps.priceList")}</Button>{canWrite && <Button className="crm-inventory-command" size="sm" variant="outline" onClick={e => openEditor(s, e.currentTarget)}>{t("inventoryOps.edit")}</Button>}</div></TableCell>
+            <TableCell>{s.code}</TableCell><TableCell><strong>{s.name}</strong></TableCell><TableCell>{t("inventoryOps.supplierType." + s.kind)}</TableCell><TableCell>{s.contact_name || s.email || "-"}</TableCell><TableCell>{s.phone || "-"}</TableCell>{canAccounting && <TableCell>{s.payment_terms || "-"}</TableCell>}<TableCell><span data-active={s.active} className="crm-supplier-status">{t(s.active ? "inventoryOps.active" : "inventoryOps.inactive")}</span></TableCell>
+            <TableCell><div className="crm-supplier-buttons">{canSeeCost && <Button className="crm-inventory-command" size="sm" variant="outline" onClick={e => openPrices(s, e.currentTarget)}><List aria-hidden="true" />{t("inventoryOps.priceList")}</Button>}{canEdit && <Button className="crm-inventory-command" size="sm" variant="outline" onClick={e => openEditor(s, e.currentTarget)}>{t("inventoryOps.edit")}</Button>}</div></TableCell>
           </TableRow>)}</TableBody></Table>
         {!r.loading && !r.error && !r.data?.data.length && <p role="status">{t("common.noResults")}</p>}
         <div className="crm-supplier-pagination">
@@ -72,15 +77,15 @@ export default function Suppliers() {
       </div>
     </section>
     <InventoryActions><div className="crm-supplier-rail">
-      {canWrite && <Button ref={addButton} className="crm-inventory-command" size="sm" onClick={e => openEditor("new", e.currentTarget)}><Plus aria-hidden="true" />{t("inventoryOps.addSupplier")}</Button>}
+      {canCreate && <Button ref={addButton} className="crm-inventory-command" size="sm" onClick={e => openEditor("new", e.currentTarget)}><Plus aria-hidden="true" />{t("inventoryOps.addSupplier")}</Button>}
       <Button className="crm-inventory-command" size="sm" variant="outline" onClick={r.reload}><RefreshCw aria-hidden="true" />{t("common.refresh")}</Button>
     </div></InventoryActions>
-    {canWrite && editing && <SupplierDialog key={"supplier-" + cycle} open={editOpen} supplier={editing === "new" ? undefined : editing} onClose={() => setEditOpen(false)} onSave={save} onCloseAutoFocus={restoreFocus} />}
-    {selected && <PriceListDialog key={"prices-" + cycle} open={priceOpen} supplier={selected} canWrite={canWrite} onClose={() => setPriceOpen(false)} onCloseAutoFocus={restoreFocus} />}
+    {canWrite && editing && <SupplierDialog key={"supplier-" + cycle} canAccounting={canAccounting} open={editOpen} supplier={editing === "new" ? undefined : editing} onClose={() => setEditOpen(false)} onSave={save} onCloseAutoFocus={restoreFocus} />}
+    {canSeeCost && selected && <PriceListDialog key={"prices-" + cycle} open={priceOpen} supplier={selected} canCreate={canCreate} canEdit={canEdit} onClose={() => setPriceOpen(false)} onCloseAutoFocus={restoreFocus} />}
   </div>;
 }
 
-function SupplierDialog({ open, supplier, onClose, onSave, onCloseAutoFocus }: { open: boolean; supplier?: Supplier; onClose: () => void; onSave: (values: Record<string, unknown>) => Promise<void>; onCloseAutoFocus: (event: Event) => void }) {
+function SupplierDialog({ open, supplier, canAccounting, onClose, onSave, onCloseAutoFocus }: { open: boolean; canAccounting: boolean; supplier?: Supplier; onClose: () => void; onSave: (values: Record<string, unknown>) => Promise<void>; onCloseAutoFocus: (event: Event) => void }) {
   const { t, translateError } = useTranslation();
   const [values, setValues] = useState({ code: supplier?.code ?? "", name: supplier?.name ?? "", kind: supplier?.kind ?? "supplier", contact_name: supplier?.contact_name ?? "", email: supplier?.email ?? "", phone: supplier?.phone ?? "", payment_terms: supplier?.payment_terms ?? "", active: supplier?.active ?? true });
   const lock = useRef(false);
@@ -91,7 +96,10 @@ function SupplierDialog({ open, supplier, onClose, onSave, onCloseAutoFocus }: {
     event.preventDefault();
     if (lock.current || !values.code.trim() || !values.name.trim()) return;
     lock.current = true; setBusy(true); setError("");
-    try { await onSave({ ...values, ...(supplier ? { version: supplier.version } : {}) }); }
+    try {
+      const { payment_terms, ...fields } = values;
+      await onSave({ ...fields, ...(canAccounting ? { payment_terms } : {}), ...(supplier ? { version: supplier.version } : {}) });
+    }
     catch (e) { setError(e instanceof Error ? translateError(e.message) : t("inventoryOps.supplierSaveFailed")); }
     finally { lock.current = false; setBusy(false); }
   };
@@ -100,7 +108,7 @@ function SupplierDialog({ open, supplier, onClose, onSave, onCloseAutoFocus }: {
     <form onSubmit={submit}>
       <div className="crm-procurement-dialog-body">
       <fieldset disabled={busy} className="crm-procurement-fields">
-        {(["code", "name", "contact_name", "email", "phone", "payment_terms"] as const).map((key, i) => <Field key={key} label={t("inventoryOps." + ["code", "companyName", "contactName", "email", "phone", "paymentTerms"][i])} value={values[key]} onChange={(value) => change(key, value)} />)}
+        {(["code", "name", "contact_name", "email", "phone", "payment_terms"] as const).map((key, i) => (key !== "payment_terms" || canAccounting) && <Field key={key} label={t("inventoryOps." + ["code", "companyName", "contactName", "email", "phone", "paymentTerms"][i])} value={values[key]} onChange={(value) => change(key, value)} />)}
         <label><span>{t("inventoryOps.type")}</span><select aria-label={t("inventoryOps.type")} value={values.kind} onChange={(event) => change("kind", event.target.value)}>{kinds.map((value) => <option value={value} key={value}>{t("inventoryOps.supplierType." + value)}</option>)}</select></label>
         <div className="crm-procurement-checks"><label><input type="checkbox" checked={values.active} onChange={(event) => change("active", event.target.checked)} /> {t("inventoryOps.active")}</label></div>
       </fieldset>
@@ -111,10 +119,10 @@ function SupplierDialog({ open, supplier, onClose, onSave, onCloseAutoFocus }: {
   </DialogContent></Dialog>;
 }
 
-function PriceListDialog({ open, supplier, canWrite, onClose, onCloseAutoFocus }: { open: boolean; supplier: Supplier; canWrite: boolean; onClose: () => void; onCloseAutoFocus: (event: Event) => void }) {
+function PriceListDialog({ open, supplier, canCreate, canEdit, onClose, onCloseAutoFocus }: { open: boolean; supplier: Supplier; canCreate: boolean; canEdit: boolean; onClose: () => void; onCloseAutoFocus: (event: Event) => void }) {
   const { t, translateError, language } = useTranslation();
   const { user } = useSession();
-  const canSelectProduct = canWrite && Boolean(user?.permissions.includes("products.read"));
+  const canSelectProduct = canCreate && Boolean(user?.permissions.includes("products.read"));
   const formId = useId();
   const lock = useRef(false);
   const [page, setPage] = useState(1);
@@ -127,7 +135,7 @@ function PriceListDialog({ open, supplier, canWrite, onClose, onCloseAutoFocus }
   const [error, setError] = useState("");
   const save = async (event: FormEvent) => {
     event.preventDefault();
-    if (!canWrite || (!editing && !canSelectProduct) || lock.current || !line.product_id || !line.cost.trim()) return;
+    if (!(editing ? canEdit : canSelectProduct) || lock.current || !line.product_id || !line.cost.trim()) return;
     lock.current = true; setBusy(true); setError("");
     try {
       await api.request(path + (editing ? "/" + editing.id : ""), { method: editing ? "PATCH" : "POST", body: JSON.stringify({ product_id: Number(line.product_id), supplier_sku: line.supplier_sku || null, cost: line.cost, active: line.active, ...(editing && { valid_from: editing.valid_from ?? null, valid_until: editing.valid_until ?? null }) }) });
@@ -135,15 +143,15 @@ function PriceListDialog({ open, supplier, canWrite, onClose, onCloseAutoFocus }
     } catch (e) { setError(e instanceof Error ? translateError(e.message) : t("inventoryOps.priceListSaveFailed")); }
     finally { lock.current = false; setBusy(false); }
   };
-  const showForm = canWrite && (canSelectProduct || editing);
+  const showForm = editing ? canEdit : canSelectProduct;
   const cancelEdit = () => { setEditing(null); setLine(emptyPrice); setError(""); };
   return <Dialog open={open} onOpenChange={(next) => !next && !lock.current && onClose()}><DialogContent className="crm-procurement-dialog crm-procurement-dialog-wide" onCloseAutoFocus={onCloseAutoFocus}>
     <DialogHeader><DialogTitle>{t("inventoryOps.priceListFor", { supplier: supplier.name })}</DialogTitle><DialogDescription>{t("inventoryOps.priceListDescription")}</DialogDescription></DialogHeader>
     <div className="crm-procurement-dialog-body">
     {r.error && <p role="alert">{translateError(r.error)}</p>}
-    <Table aria-busy={r.loading}><TableHeader><TableRow>{["product", "supplierSku", "netCost", "status"].map((key) => <TableHead key={key}>{t("inventoryOps." + key)}</TableHead>)}{canWrite && <TableHead>{t("common.actions")}</TableHead>}</TableRow></TableHeader>
+    <Table aria-busy={r.loading}><TableHeader><TableRow>{["product", "supplierSku", "netCost", "status"].map((key) => <TableHead key={key}>{t("inventoryOps." + key)}</TableHead>)}{canEdit && <TableHead>{t("common.actions")}</TableHead>}</TableRow></TableHeader>
       <TableBody>{r.data?.data.map((item) => <TableRow key={item.id}><TableCell>{item.product?.name ?? item.product_id}<p>{item.product?.sku}</p></TableCell><TableCell>{item.supplier_sku || "-"}</TableCell><TableCell className="text-end">{money(item.cost_minor, item.price_decimals, language, item.currency)}</TableCell><TableCell>{t(item.active ? "inventoryOps.active" : "inventoryOps.inactive")}</TableCell>
-        {canWrite && <TableCell><Button size="sm" variant="outline" onClick={() => { setError(""); setEditing(item); setLine({ product_id: String(item.product_id), supplier_sku: item.supplier_sku ?? "", cost: (item.cost_minor / 10 ** item.price_decimals).toFixed(item.price_decimals), active: item.active }); }}>{t("inventoryOps.edit")}</Button></TableCell>}
+        {canEdit && <TableCell><Button size="sm" variant="outline" onClick={() => { setError(""); setEditing(item); setLine({ product_id: String(item.product_id), supplier_sku: item.supplier_sku ?? "", cost: (item.cost_minor / 10 ** item.price_decimals).toFixed(item.price_decimals), active: item.active }); }}>{t("inventoryOps.edit")}</Button></TableCell>}
       </TableRow>)}</TableBody></Table>
     <div className="crm-supplier-pagination"><Button size="sm" variant="outline" disabled={r.loading || page === 1} onClick={() => setPage((p) => p - 1)}>{t("common.previous")}</Button><span>{r.data?.current_page ?? page} / {r.data?.last_page ?? 1}</span><Button size="sm" variant="outline" disabled={r.loading || page >= (r.data?.last_page ?? 1)} onClick={() => setPage((p) => p + 1)}>{t("common.next")}</Button></div>
     {showForm && <form id={formId} onSubmit={save} className="crm-procurement-panel">

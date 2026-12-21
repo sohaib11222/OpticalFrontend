@@ -1,3 +1,4 @@
+import { SessionImage } from "@/components/SessionMedia";
 import { useState } from "react";
 import { useTranslation } from "@/i18n";
 import { useApiResource } from "@/hooks/use-api-resource";
@@ -93,7 +94,7 @@ export function ProductPhoto({
   large?: boolean;
 }) {
   return product.primary_image_id ? (
-    <img
+    <SessionImage
       src={"/api/v1/catalog-images/" + product.primary_image_id}
       alt={product.name}
       loading="lazy"

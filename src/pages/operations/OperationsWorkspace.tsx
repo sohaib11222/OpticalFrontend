@@ -1,3 +1,4 @@
+import { SessionImage } from "@/components/SessionMedia";
 import ProductVariations from "../../../../contracts/operations/ProductVariations";
 import type { Product } from "../../../../contracts/commerce";
 import LanguageToggle from "@/components/LanguageToggle";
@@ -263,7 +264,7 @@ export default function OperationsWorkspace({
     return null;
   return (
     <Context.Provider value={value}>
-      {module === "variations" && product ? <ProductVariations product={product} /> : module.startsWith("output-") ? (
+      {module === "variations" && product ? <ProductVariations Image={SessionImage} product={product} /> : module.startsWith("output-") ? (
         <Output module={module.slice(7)} customerId={customerId} compact={compact} />
       ) : module === "employees" ? (
         <Employees HistoryLayout={desktopRoute === "/employees" ? EmployeeHomeHistory : undefined} />

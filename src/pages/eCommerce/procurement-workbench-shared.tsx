@@ -7,8 +7,8 @@ import type { Product } from "../../../../contracts/commerce";
 export type Supplier = { id: number; code: string; name: string; kind: "supplier" | "laboratory" | "carrier"; contact_name?: string | null; email?: string | null; phone?: string | null; payment_terms?: string | null; active: boolean; version: number };
 export type Location = { id: number; code: string; name: string; location_type: string; is_default: boolean; active: boolean };
 export type Batch = { id: number; product_id: number; location_id: number; lot_number: string; expires_on?: string | null; received_quantity: number; quantity_on_hand: number; status: string; product?: Pick<Product, "name" | "sku">; location?: Location };
-export type PurchaseItem = { id: number; product_id: number; product_name: string; product_sku: string; ordered_quantity: number; received_quantity: number; returned_quantity: number; unit_cost_minor: number; price_decimals: number; product: Product; batches?: Batch[] };
-export type PurchaseOrder = { id: number; number: string; status: string; supplier_id: number; location_id: number; expected_on?: string | null; invoice_number?: string | null; invoice_status: string; notes?: string | null; version: number; supplier: Supplier; location: Location; items: PurchaseItem[] };
+export type PurchaseItem = { id: number; product_id: number; product_name: string; product_sku: string; ordered_quantity: number; received_quantity: number; returned_quantity: number; unit_cost_minor?: number; price_decimals: number; product: Product; batches?: Batch[] };
+export type PurchaseOrder = { id: number; number: string; status: string; supplier_id: number; location_id: number; expected_on?: string | null; invoice_number?: string | null; invoice_status?: string; notes?: string | null; version: number; supplier: Supplier; location: Location; items: PurchaseItem[] };
 export type Transfer = { id: number; number: string; status: string; from_location_id: number; to_location_id: number; version: number; from_location: Location; to_location: Location };
 export type Line = { product_id: number; quantity: number; unit_cost: string };
 

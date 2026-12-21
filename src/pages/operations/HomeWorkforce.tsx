@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Pencil, RefreshCw, UserPlus } from "lucide-react";
+import { KeyRound, LockKeyhole, Pencil, RefreshCw, UserPlus } from "lucide-react";
 import { useTranslation } from "@/i18n";
 import { HomeSidebar } from "@/pages/dashboard/eCommerce/HomeSidebar";
 import type { EmployeeHistoryProps, ActivityHistoryProps, WorkforceState } from "../../../../contracts/operations/Employees";
@@ -53,56 +53,67 @@ function Feedback<T>({ state }: { state: WorkforceState<T> }) {
     {state.busy && <p className="sr-only" role="status">{t("ops.loading")}</p>}</>;
 }
 
-export function EmployeeHomeHistory({ state, page, setPage, filter, notices, canEdit, edit, invite, renew }: EmployeeHistoryProps) {
-  const { t, language } = useTranslation();
+export function EmployeeHomeHistory({ state, page, setPage, filter, notices, canEdit, canReset, edit, invite, renew, resetPin, resetPassword }: EmployeeHistoryProps) {
+  const { t } = useTranslation();
   const [selectedId, setSelected] = useState<number>();
   const employees = state.data?.data ?? [];
   const selected = employees.find(e => e.id === selectedId) ?? employees[0];
   const selectedCanEdit = !!selected && canEdit(selected);
   return <Desk path="/employees" title={t("ops.employees")} refresh={() => void state.reload()} busy={state.busy}
     filters={filter} notices={<><p className="crm-workforce-notice">{t("ops.employeeHelp")}</p><Feedback state={state} />{notices}</>}
-    headers={["ops.name", "ops.email", "ops.role", "ops.status", "ops.actions"].map(k => t(k))}
+    headers={["ops.name", "ops.operator.username", "ops.role", "ops.status", "ops.operator.pinStatus"].map(k => t(k))}
     rows={employees.map(employee => ({
       id: employee.id,
       cells: [
         <button className="crm-workforce-select" type="button" aria-pressed={employee.id === selected?.id} onClick={() => setSelected(employee.id)}>{employee.name}</button>,
-        employee.email, t("ops." + employee.role), t("ops." + employee.status),
-        canEdit(employee) ? <div className="crm-workforce-row-actions">
-          {edit && <button type="button" onClick={() => edit(employee)}>{t("ops.edit")}</button>}
-          {renew && employee.status === "invited" && <button type="button" onClick={() => renew(employee)}>{t("ops.renewInvitation")}</button>}
-        </div> : employee.role === "owner" ? (language === "it" ? "Protetto" : "Protected") : null,
+        employee.username ?? "—",
+        employee.role === "owner" ? t("ops.operator.protectedOwner") : t("ops." + employee.role),
+        t(employee.status === "suspended" ? "ops.operator.inactive" : employee.status === "invited" ? "ops.operator.pending" : "ops." + employee.status),
+        t(employee.status !== "active" ? "ops.operator.pinUnavailable" : employee.pin_set ? "ops.operator.pinSet" : "ops.operator.pinNotSet"),
       ],
     }))}
     selectedId={selected?.id} page={page} last={state.data?.last_page ?? 1} setPage={setPage}
     actions={<>
-      {invite && <button type="button" onClick={invite}><UserPlus aria-hidden="true" />{t("ops.inviteEmployee")}</button>}
+      {invite && <button type="button" onClick={invite}><UserPlus aria-hidden="true" />{t("ops.operator.add")}</button>}
       {invite && edit && <button type="button" disabled={!selectedCanEdit || state.busy} onClick={() => selected && edit(selected)}><Pencil aria-hidden="true" />{t("ops.edit")}</button>}
+      {invite && resetPassword && <button type="button" disabled={!selected || !canReset?.(selected, "password") || state.busy}
+        onClick={() => selected && resetPassword(selected)}><KeyRound aria-hidden="true" />{t("ops.operator.resetPassword")}</button>}
+      {invite && resetPin && <button type="button" disabled={!selected || !canReset?.(selected, "pin") || state.busy}
+        onClick={() => selected && resetPin(selected)}><LockKeyhole aria-hidden="true" />{t("ops.operator.resetPin")}</button>}
       {invite && renew && <button type="button" disabled={!selectedCanEdit || state.busy || selected?.status !== "invited"} onClick={() => selected && renew(selected)}><RefreshCw aria-hidden="true" />{t("ops.renewInvitation")}</button>}
     </>}
-    detailTitle={language === "it" ? "Dipendente selezionato" : "Selected employee"}
+    detailTitle={t("ops.operator.selected")}
     detail={selected && <>
       <strong>{selected.name}</strong>
-      <p>{t("ops.role")}: {t("ops." + selected.role)} · {t("ops.status")}: {t("ops." + selected.status)}</p>
+      <p>{t("ops.role")}: {t("ops." + selected.role)} · {t("ops.status")}: {t(selected.status === "suspended" ? "ops.operator.inactive" : selected.status === "invited" ? "ops.operator.pending" : "ops." + selected.status)}</p>
+      <p>{t("ops.operator.email")}: {selected.email}</p>
+      {selected.role === "owner" && <p>{t("ops.operator.protectedOwner")}</p>}
       {selectedCanEdit && <p>{t("ops.permissionHelp")}</p>}
     </>}
   />;
 }
 
-export function ActivityHomeHistory({ state, page, setPage, filters, output }: ActivityHistoryProps) {
+export function ActivityHomeHistory({ state, page, setPage, filters, output, timezone }: ActivityHistoryProps) {
   const { t, language } = useTranslation();
   const rows = state.data?.data ?? [];
-  const format = (value: string) => new Date(value).toLocaleString(language === "it" ? "it-IT" : "en-GB");
+  const format = (value: string) => new Date(value).toLocaleString(language === "it" ? "it-IT" : "en-GB", { timeZone: timezone || undefined });
+  const actionLabel = (action: string, target?: string | null) => {
+    if (action === "operator.switched" && target) return t("ops.operator.auditSwitchedTo", { name: target });
+    const key = "ops.operator.auditAction." + action;
+    const label = t(key);
+    return label !== key ? label : action;
+  };
   return <Desk path="/activity" title={t("ops.audit")} refresh={() => void state.reload()} busy={state.busy}
     filters={filters} notices={<Feedback state={state} />} actions={output}
     headers={["ops.date", "ops.actor", "ops.action", "ops.record"].map(k => t(k))}
     rows={rows.map(row => ({
       id: row.id,
-      cells: [format(row.created_at), row.actor?.name ?? String(row.actor_id ?? ""), row.action,
+      cells: [format(row.created_at), row.actor_name ?? row.actor?.name ?? String(row.actor_id ?? ""), actionLabel(row.action, row.target_operator_name),
         [row.subject_type, row.subject_id].filter(value => value != null).join(" #")],
     }))}
     page={page} last={state.data?.last_page ?? 1} setPage={setPage}
     detailTitle={language === "it" ? "Informazioni sul registro" : "Audit information"}
     detail={<><strong>{language === "it" ? "Il registro è di sola lettura." : "The activity log is read-only."}</strong>
-      <p>{language === "it" ? "Filtra per azione, ID utente o data. L’esportazione richiede il relativo permesso." : "Filter by action, user ID, or dates. Export is available only to authorized users."}</p></>}
+      <p>{t("ops.operator.auditHelp")} {timezone && t("ops.operator.auditZone")}</p></>}
   />;
 }

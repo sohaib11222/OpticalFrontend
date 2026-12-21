@@ -44,7 +44,7 @@ type Dashboard = {
 export default function EcommerceDashboard() {
   const { user } = useSession();
   if (user?.permissions.includes("reports.read")) return <ShopDashboard />;
-  return <HomeOverview><OperationsWorkspace module="daily" compact /></HomeOverview>;
+  return <HomeOverview>{user?.permissions.includes("operations.read") && <OperationsWorkspace module="daily" compact />}</HomeOverview>;
 }
 function ShopDashboard() {
   const { user } = useSession();
@@ -58,11 +58,16 @@ function ShopDashboard() {
   const query = new URLSearchParams(period);
   const r = useApiResource<Dashboard>("/dashboard?" + query);
   const d = r.data;
+  const can = (permission: string) => !!user?.permissions.includes(permission);
+  const canTurnover = can("financial.turnover");
+  const canOrders = can("orders.read");
+  const canStock = can("stock.read");
   const cards = [
     [
       "dashboard.card.confirmedOrders",
       "confirmed_orders",
       "/orders?status=confirmed",
+      "orders.read",
       ShoppingBag,
       "text-[var(--crm-accent)]",
     ],
@@ -70,6 +75,7 @@ function ShopDashboard() {
       "dashboard.card.activeCustomers",
       "active_customers",
       "/customers",
+      "customers.read",
       Users,
       "text-[var(--crm-accent)]",
     ],
@@ -77,6 +83,7 @@ function ShopDashboard() {
       "dashboard.card.lowStockProducts",
       "low_stock_products",
       "/inventory?low=1",
+      "stock.read",
       PackageSearch,
       "text-[var(--crm-accent)]",
     ],
@@ -84,6 +91,7 @@ function ShopDashboard() {
       "dashboard.card.todayAppointments",
       "today_appointments",
       "/agenda",
+      "agenda.read",
       CalendarDays,
       "text-[var(--crm-accent)]",
     ],
@@ -99,9 +107,9 @@ function ShopDashboard() {
           </p>
         </div>
         <div className="flex gap-2">
-          <Button asChild variant="outline">
+          {canTurnover && <Button asChild variant="outline">
             <Link to={"/reports/sales?" + query}>{t("nav.salesReport")}</Link>
-          </Button>
+          </Button>}
           <Button onClick={r.reload} variant="outline" disabled={r.loading}>
             {t("dashboard.refresh")}
           </Button>
@@ -119,7 +127,7 @@ function ShopDashboard() {
       )}
       {r.loading && <p role="status">{t("dashboard.loading")}</p>}
       <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-4">
-        {cards.map(([labelKey, key, to, Icon, gradient]) => (
+        {cards.filter(([, , , permission]) => can(permission)).map(([labelKey, key, to, , Icon, gradient]) => (
           <Card key={key}>
             <CardContent className="flex justify-between items-center p-6">
               <div>
@@ -138,7 +146,7 @@ function ShopDashboard() {
           </Card>
         ))}
       </div>
-      <div className="grid gap-6 md:grid-cols-3">
+      {canTurnover && <div className="grid gap-6 md:grid-cols-3">
         {(d?.summary.length
           ? d.summary
           : [
@@ -171,9 +179,9 @@ function ShopDashboard() {
             </Card>
           )),
         )}
-      </div>
-      <OperationsWorkspace module="daily" compact />
-      {d && (
+      </div>}
+      {can("operations.read") && <OperationsWorkspace module="daily" compact />}
+      {canTurnover && d && (
         <SalesAnalysisCard
           daily={d.daily}
           currency={d.currency ?? t("dashboard.shopCurrency")}
@@ -182,7 +190,7 @@ function ShopDashboard() {
         />
       )}
       <div className="grid grid-cols-12 gap-6">
-        <Card className="col-span-12 xl:col-span-8">
+        {canOrders && <Card className={canStock ? "col-span-12 xl:col-span-8" : "col-span-12"}>
           <CardHeader>
             <CardTitle>{t("dashboard.recentOrders")}</CardTitle>
           </CardHeader>
@@ -217,20 +225,20 @@ function ShopDashboard() {
             </Table>
             {d && !d.recent_orders.length && <p>{t("dashboard.noOrders")}</p>}
           </CardContent>
-        </Card>
-        <Card className="col-span-12 xl:col-span-4">
+        </Card>}
+        {canStock && <Card className={canOrders ? "col-span-12 xl:col-span-4" : "col-span-12"}>
           <CardHeader>
             <CardTitle>{t("dashboard.lowStock")}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
             {d?.low_stock.map((b) => (
               <div key={b.id} className="border-b pb-3">
-                <Link
+                {can("products.read") ? <Link
                   className="font-medium underline"
                   to={"/products/" + b.product_id}
                 >
                   {b.product?.name}
-                </Link>
+                </Link> : <strong>{b.product?.name}</strong>}
                 <p className="text-sm">
                   {t("dashboard.availableThreshold", {
                     available: b.available,
@@ -246,7 +254,7 @@ function ShopDashboard() {
               <Link to="/inventory?low=1">{t("dashboard.viewAllLowStock")}</Link>
             </Button>
           </CardContent>
-        </Card>
+        </Card>}
       </div>
       {d && (
         <Card>
@@ -254,27 +262,27 @@ function ShopDashboard() {
             <CardTitle>{t("dashboard.operationalSummary")}</CardTitle>
           </CardHeader>
           <CardContent className="grid gap-4 md:grid-cols-3">
-            <p>
+            {can("customers.read") && <p>
               {t("dashboard.newCustomers", {
                 count: d.counts.new_customers ?? 0,
               })}
-            </p>
-            <p>
+            </p>}
+            {canOrders && <p>
               {t("dashboard.newOrders", {
                 count: d.counts.period_orders ?? 0,
               })}
-            </p>
-            <p>
+            </p>}
+            {can("agenda.read") && <p>
               {t("dashboard.visitsInPeriod", {
                 count: d.counts.period_appointments ?? 0,
               })}
-            </p>
-            <p>
+            </p>}
+            {can("products.read") && <p>
               {t("dashboard.activeProducts", {
                 count: d.counts.active_products ?? 0,
               })}
-            </p>
-            <p>
+            </p>}
+            {canStock && <><p>
               {t("dashboard.unitsOnHand", {
                 count: d.counts.on_hand_units ?? 0,
               })}
@@ -283,13 +291,13 @@ function ShopDashboard() {
               {t("dashboard.unitsReserved", {
                 count: d.counts.reserved_units ?? 0,
               })}
-            </p>
+            </p></>}
           </CardContent>
         </Card>
       )}
-      <p className="text-sm text-muted-foreground">
+      {canTurnover && <p className="text-sm text-muted-foreground">
         {t("dashboard.footnote")}
-      </p>
+      </p>}
     </div>
     </HomeOverview>
   );

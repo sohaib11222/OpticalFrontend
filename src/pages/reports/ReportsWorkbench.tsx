@@ -16,7 +16,7 @@ export function ReportsWorkbench({ current, title, subtitle, refresh, busy, csv,
   const { user } = useSession();
   const it = language === "it";
   const name = t("nav.reports");
-  const sales = user?.permissions.includes("reports.read");
+  const sales = user?.permissions.includes("reports.read") && user.permissions.includes("financial.turnover");
   const analytics = user?.permissions.includes("reports.advanced");
   return <div className="crm-home crm-reports">
     <div className="crm-home-workbench">

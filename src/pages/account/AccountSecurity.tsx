@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
+import { ApiError, canAccessVerifiedAccount, type ApiEnvelope, type SessionUser } from "../../../../contracts/session";
 import { api, useSession } from "@/auth/session";
 import { useTranslation } from "@/i18n";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
@@ -9,6 +10,47 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 import "./account-security-desktop.css";
+
+function OperatorPinPanel() {
+  const { user, accept } = useSession();
+  const { t, translateError } = useTranslation();
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+  if (!canAccessVerifiedAccount(user) || !user.store_code || user.shop?.status !== "active") return null;
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const element = event.currentTarget;
+    const values = Object.fromEntries(new FormData(element));
+    setError(""); setDone(false);
+    if (values.pin !== values.pin_confirmation) { setError(t("operator.pinMismatch")); return; }
+    setBusy(true);
+    try {
+      const { data } = await api.request<ApiEnvelope<SessionUser>>("/auth/operators/pin", { method: "PUT", body: JSON.stringify(values) });
+      accept(data); element.reset(); setDone(true);
+    } catch (e) { setError(e instanceof ApiError ? translateError(e.message) : t("common.connectionFailed")); }
+    finally { setBusy(false); }
+  };
+  return <Card id="operator-pin">
+    <CardHeader><CardTitle>{t("operator.pinTitle")}</CardTitle></CardHeader>
+    <CardContent className="grid gap-3 max-w-lg">
+      <p>{t(user.pin_set ? "operator.pinSet" : "operator.pinUnset")}</p>
+      <p>{t("operator.storeCode")}: <strong>{user.store_code}</strong>{user.operator_username && <> · {t("operator.username")}: <strong>{user.operator_username}</strong></>}</p>
+      <form className="grid gap-3" onSubmit={event => void submit(event)}>
+        <p>{t("operator.pinHelp")}</p>
+        <div className="crm-operator-field"><Label htmlFor="set-pin-password">{t("operator.currentPassword")}</Label>
+          <Input id="set-pin-password" name="password" type="password" autoComplete="current-password" required /></div>
+        <div className="crm-operator-field"><Label htmlFor="set-pin">{t("operator.pin")}</Label>
+          <Input id="set-pin" name="pin" type="password" autoComplete="off" inputMode="numeric" pattern="[0-9]{6,10}" maxLength={10} required /></div>
+        <div className="crm-operator-field"><Label htmlFor="set-pin-confirm">{t("operator.pinConfirm")}</Label>
+          <Input id="set-pin-confirm" name="pin_confirmation" type="password" autoComplete="off" inputMode="numeric" pattern="[0-9]{6,10}" maxLength={10} required /></div>
+        {error && <p role="alert" className="text-destructive">{error}</p>}
+        {done && <p role="status">{t("operator.pinSaved")}</p>}
+        <div><Button disabled={busy}>{t(busy ? "common.pleaseWait" : "operator.pinSave")}</Button></div>
+      </form>
+    </CardContent>
+  </Card>;
+}
 
 type Stage = "start" | "code" | "verified";
 
@@ -115,6 +157,7 @@ export function AccountSecurityPanel({ embedded = false }: { embedded?: boolean 
         {actions}
       </CardContent>}
     </Card>
+    <OperatorPinPanel />
   </div>;
 }
 

@@ -25,9 +25,10 @@ export default function FinancialAdministration() {
   const { user } = useSession();
   const { t } = useTranslation();
   const [params] = useSearchParams();
-  const accounting = Boolean(user?.permissions.includes("accounting.read"));
-  const fiscal = Boolean(user?.permissions.includes("fiscal.read"));
-  const compliance = Boolean(user?.permissions.includes("compliance.read"));
+  const canFinance = user?.permissions.includes("financial.accounting") === true;
+  const accounting = canFinance && user?.permissions.includes("accounting.read");
+  const fiscal = canFinance && user?.permissions.includes("fiscal.read");
+  const compliance = canFinance && user?.permissions.includes("compliance.read");
   if (!accounting && !fiscal && !compliance) return <section className="crm-finance-desk"><h1>{t("admin.title")}</h1><p role="alert">{t("admin.noAccess")}</p></section>;
   const active = accounting ? (params.get("tab") === "cash" ? "cash" : "payables") : fiscal ? "fiscal" : "compliance";
   return <Tabs defaultValue={active} className="crm-finance-desk">
@@ -248,7 +249,7 @@ function CashAndBank() {
     setExporting(true); setExportError("");
     const { from, to } = dateRange;
     try {
-      const response = await fetch(`/api/v1/administration/accountant-export?${new URLSearchParams({ from, to })}`, { credentials: "same-origin" });
+      const response = await api.download(`/administration/accountant-export?${new URLSearchParams({ from, to })}`);
       if (!response.ok) {
         const payload = await response.json().catch(() => null);
         throw new Error(payload?.message || t("admin.exportFailed"));

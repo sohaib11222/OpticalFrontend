@@ -1,3 +1,4 @@
+import { SessionFileLink } from "@/components/SessionMedia";
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { FolderOpen, Plus, RefreshCw } from "lucide-react";
@@ -172,7 +173,7 @@ function Detail({ ticketId, onClose, onChanged }: { ticketId: number; onClose: (
         <h3 className="crm-home-band">{label("attachments")}</h3>
         <div className="crm-support-buttons">
           {ticket.attachments.map(({ id, file }) => file && (
-            file.scan_status === "clean" ? <a className="crm-support-button" key={id} href={`/api/v1/support/tickets/${ticket.id}/attachments/${id}`}>{file.title || file.filename} · {label("clean")}</a>
+            file.scan_status === "clean" ? <SessionFileLink fileName={file.filename} className="crm-support-button" key={id} href={`/api/v1/support/tickets/${ticket.id}/attachments/${id}`}>{file.title || file.filename} · {label("clean")}</SessionFileLink>
               : <span key={id} className="crm-support-file-state">{file.title || file.filename} · {label(file.scan_status)}</span>
           ))}
         </div>

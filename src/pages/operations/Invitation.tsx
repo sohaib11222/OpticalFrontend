@@ -35,6 +35,7 @@ export default function Invitation() {
         token,
         password: data.get("password"),
         password_confirmation: data.get("password_confirmation"),
+        ...(data.get("pin") || data.get("pin_confirmation") ? { pin: data.get("pin"), pin_confirmation: data.get("pin_confirmation") } : {}),
       });
       setDone(true);
       window.history.replaceState(null, "", window.location.pathname);
@@ -77,6 +78,14 @@ export default function Invitation() {
                 required
                 minLength={12}
               />
+              <fieldset className="grid gap-2 border p-3">
+                <legend>{t("operator.pinTitle")}</legend>
+                <p className="text-sm text-muted-foreground">{t("operator.pinHelp")}</p>
+                <Label htmlFor="invite-pin">{t("operator.pin")}</Label>
+                <Input id="invite-pin" name="pin" type="password" autoComplete="off" inputMode="numeric" maxLength={10} pattern="[0-9]{6,10}" />
+                <Label htmlFor="invite-pin-confirm">{t("operator.pinConfirm")}</Label>
+                <Input id="invite-pin-confirm" name="pin_confirmation" type="password" autoComplete="off" inputMode="numeric" maxLength={10} pattern="[0-9]{6,10}" />
+              </fieldset>
               {error && (
                 <p role="alert" className="text-destructive">
                   {error}

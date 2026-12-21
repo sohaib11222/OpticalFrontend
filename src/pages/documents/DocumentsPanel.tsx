@@ -1,3 +1,4 @@
+import { SessionFileLink, SessionImage } from "@/components/SessionMedia";
 import UploadProcessingStatus from "@/components/UploadProcessingStatus";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api, useSession } from "@/auth/session";
@@ -154,17 +155,18 @@ function DocumentDetails({
             {available && (
               <>
                 <Button variant="outline" asChild>
-                  <a href={"/api/v1/private-files/" + file.id}>{t("documents.download")}</a>
+                  <SessionFileLink href={"/api/v1/private-files/" + file.id} fileName={file.filename}>{t("documents.download")}</SessionFileLink>
                 </Button>
                 {canPreview && (
                   <Button variant="outline" asChild>
-                    <a
+                    <SessionFileLink
+                      fileName={file.filename} preview
                       target="_blank"
                       rel="noopener"
                       href={"/api/v1/documents/" + file.id + "/preview"}
                     >
                       {t("documents.preview")}
-                    </a>
+                    </SessionFileLink>
                   </Button>
                 )}
               </>
@@ -182,7 +184,7 @@ function DocumentDetails({
               )}
           </div>
           {canPreview && file.mime.startsWith("image/") && (
-            <img
+            <SessionImage
               className="max-h-80 w-full rounded-lg object-contain border"
               src={"/api/v1/documents/" + file.id + "/preview"}
               alt={file.title || file.filename}

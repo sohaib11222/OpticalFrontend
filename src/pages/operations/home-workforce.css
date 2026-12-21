@@ -108,3 +108,37 @@ body:has(.crm-home-workforce--employees) form:has(input[type=email]) .crm-workfo
 body:has(.crm-home-workforce--employees) form:has(input[type=email]):has(.crm-workforce-permissions) .flex:last-child button {
   min-height:25px; height:auto; border-radius:0; box-shadow:none; padding:3px 8px; font:12px var(--crm-font);
 }
+/* Shop operator workbench: preserve the existing square workforce/modal chrome. */
+.crm-operator-filters, .crm-operator-fields { display:grid; gap:5px; grid-template-columns:repeat(3,minmax(0,1fr)); }
+.crm-operator-filters { grid-template-columns:minmax(0,2fr) repeat(2,minmax(0,1fr)); }
+.crm-operator-filters > div, .crm-operator-fields > div, .crm-operator-matrix-toolbar > div { min-width:0; }
+.crm-operator-editor { display:grid; gap:8px; }
+.crm-operator-tabs { display:flex; gap:4px; border-bottom:1px solid var(--crm-line); padding-bottom:3px; }
+.crm-operator-tabs button { flex:0 1 146px; padding:4px 8px; min-height:26px; text-align:start; border:1px solid var(--crm-line); background:var(--crm-control); }
+.crm-operator-tabs button[aria-selected=true] { color:var(--crm-paper); background:var(--crm-accent); font-weight:700; }
+.crm-operator-fields .space-y-2 > * { margin-block:0; }
+.crm-operator-credentials { border:1px solid var(--crm-line); margin-top:7px; }
+.crm-operator-credentials h3 { padding:3px 6px; background:var(--crm-band); color:var(--crm-accent); font-weight:bold; }
+.crm-operator-credentials p, .crm-operator-editor [role=tabpanel] > p { padding:4px 6px; margin:0; }
+.crm-operator-matrix-toolbar { display:flex; gap:5px; align-items:end; margin-bottom:4px; }
+.crm-operator-permissions table { min-width:750px; }
+.crm-operator-permissions thead th:first-child { width:22%; }
+.crm-operator-permissions thead th:not(:first-child) { width:13%; }
+.crm-operator-permissions .crm-operator-na { font-size:10px; color:var(--crm-accent); opacity:.75; }
+.crm-operator-rule { width:100%; min-width:92px; }
+.crm-operator-advanced { border:1px solid var(--crm-grid); margin-top:5px; }
+.crm-operator-advanced summary { padding:4px 6px; background:var(--crm-band); color:var(--crm-accent); font-weight:bold; cursor:pointer; }
+.crm-operator-advanced .crm-workforce-permissions > div { max-height:26vh; }
+.crm-operator-footer { display:flex; justify-content:end; gap:5px; border-top:1px solid var(--crm-grid); padding-top:5px; }
+@media (max-width:640px) {
+  .crm-operator-filters, .crm-operator-fields { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .crm-operator-filters > div:first-child { grid-column:1 / -1; }
+  .crm-operator-matrix-toolbar { align-items:stretch; flex-direction:column; }
+}
+@media (max-width:360px) {
+  .crm-operator-fields { grid-template-columns:minmax(0,1fr); }
+  .crm-operator-footer { flex-wrap:wrap; }
+}
+body:has(.crm-home-workforce--employees) [role=dialog]:has(.crm-operator-editor) { width:min(680px,calc(100vw - 24px)); max-width:none; }
+body:has(.crm-home-workforce--employees) [role=dialog]:has(.crm-operator-permissions) { width:min(826px,calc(100vw - 24px)); }
+.crm-operator-editor [role=tabpanel] { min-width:0; }

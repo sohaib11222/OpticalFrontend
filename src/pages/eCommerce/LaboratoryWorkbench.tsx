@@ -102,8 +102,12 @@ export default function LaboratoryWorkbench({ Details, Catalogue }: {
     if (openId) editor.current?.scrollIntoView({ block: "start" });
   }, [openId]);
   const refresh = () => { jobs.reload(); setRefreshToken(value => value + 1); };
+  const strictActions = user?.role?.startsWith("operator_") === true;
+  const labCan = (permission: string) => permission !== "laboratory.write"
+    ? can(permission) : can(permission) && (!strictActions || can("laboratory.edit"));
+  const canCancel = can("laboratory.write") && (!strictActions || can("laboratory.archive"));
   const commitTransition = async (job: LaboratoryJob, action: LaboratoryAction | "cancel", reason?: string) => {
-    if (transitionBusy || (action === "cancel" ? !can("laboratory.write") || !reason || reason.trim().length < 3 : !canAdvanceLaboratory(action, can))) return;
+    if (transitionBusy || (action === "cancel" ? !canCancel || !reason || reason.trim().length < 3 : !canAdvanceLaboratory(action, labCan))) return;
     setTransitionBusy(true);
     setTransitionError(undefined);
     try {
@@ -118,7 +122,7 @@ export default function LaboratoryWorkbench({ Details, Catalogue }: {
   };
   const transition = async (job: LaboratoryJob, action: LaboratoryAction | "cancel") => {
     if (action !== "cancel") return commitTransition(job, action);
-    if (!transitionBusy && can("laboratory.write")) {
+    if (!transitionBusy && canCancel) {
       setTransitionError(undefined);
       cancellationOrigin.current = document.activeElement;
       setCancellation({ open: true, job, reason: "" });
@@ -211,7 +215,7 @@ export default function LaboratoryWorkbench({ Details, Catalogue }: {
         <h2 className="crm-home-band">{t("desktop.actions")}</h2>
         <button type="button" onClick={() => searchField.current?.focus()}><Search aria-hidden="true" />{t("common.search")}</button>
         <button type="button" disabled={!preview || jobs.loading} onClick={() => preview && open(preview)}><Pencil aria-hidden="true" />{t("lab.open")}</button>
-        <button type="button" disabled={!nextAction || jobs.loading || transitionBusy || !canAdvanceLaboratory(nextAction, can)}
+        <button type="button" disabled={!nextAction || jobs.loading || transitionBusy || !canAdvanceLaboratory(nextAction, labCan)}
           title={nextAction ? t("lab.action." + nextAction) : undefined}
           onClick={() => preview && nextAction && void transition(preview, nextAction)}>
           <CheckCircle2 aria-hidden="true" />{nextAction === "deliver" ? t("lab.action.deliver") : it ? "Avanza" : "Advance"}

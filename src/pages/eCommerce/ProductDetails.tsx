@@ -1,3 +1,4 @@
+import { SessionImage } from "@/components/SessionMedia";
 import OperationsWorkspace from "@/pages/operations/OperationsWorkspace";
 import VistaPublish from "@/pages/integrations/VistaPublish";
 import { useEffect, useState, useRef } from "react";
@@ -239,9 +240,9 @@ export default function ProductDetails() {
                   value: p.low_stock_threshold,
                 })}
               </p>
-              <p className="text-sm text-muted-foreground">
-                Purchase cost: {p.currency} {((p.cost_minor ?? 0) / 10 ** p.price_decimals).toFixed(p.price_decimals)} · Average cost: {p.currency} {((p.average_cost_minor ?? 0) / 10 ** p.price_decimals).toFixed(p.price_decimals)}
-              </p>
+              {user?.permissions.includes("financial.cost") && p.cost_minor !== undefined && <p className="text-sm text-muted-foreground">
+                {t("products.purchaseCost")}: {p.currency} {((p.cost_minor ?? 0) / 10 ** p.price_decimals).toFixed(p.price_decimals)} · {t("products.averageCost")}: {p.currency} {((p.average_cost_minor ?? 0) / 10 ** p.price_decimals).toFixed(p.price_decimals)}
+              </p>}
             </CardContent>
           </Card>
           </section>
@@ -300,7 +301,7 @@ export default function ProductDetails() {
                   .map((i) => (
                     <div key={i.id} className="space-y-3 rounded-md border p-4">
                       {i.scan_status === "clean" ? (
-                        <img
+                        <SessionImage
                           className="h-36 w-full object-contain"
                           src={"/api/v1/catalog-images/" + i.id}
                           alt={i.filename}

@@ -26,6 +26,8 @@ import {
 type Mode = "login" | "register" | "forgot" | "reset";
 type Values = {
   email: string;
+  store_code?: string;
+  username?: string;
   password?: string;
   password_confirmation?: string;
   name?: string;
@@ -33,7 +35,7 @@ type Values = {
 };
 function defaultDestination(user: SessionUser | null | undefined) {
   return user?.shop?.status === "active" && (user.email_verified || user.email_verification_required === false)
-    ? "/dashboard"
+    ? user.permissions.includes("reports.read") ? "/dashboard" : "/"
     : "/";
 }
 export default function AuthPage({ mode }: { mode: Mode }) {
@@ -41,6 +43,7 @@ export default function AuthPage({ mode }: { mode: Mode }) {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const { accept, user, loading } = useSession();
+  const [operatorLogin, setOperatorLogin] = useState(false);
   const [message, setMessage] = useState("");
   // Server-provided error text (already localised via translateError) and a
   // translation KEY for static failures, so a language switch updates the banner.
@@ -56,13 +59,22 @@ export default function AuthPage({ mode }: { mode: Mode }) {
     () =>
       z
         .object({
-          email: z.email(),
+          email: z.string(),
+          store_code: z.string().optional(),
+          username: z.string().optional(),
           password: z.string().optional(),
           password_confirmation: z.string().optional(),
           name: z.string().optional(),
           shop_name: z.string().optional(),
         })
         .superRefine((v, c) => {
+          if (mode === "login" && operatorLogin) {
+            for (const key of ["store_code", "username"] as const) {
+              if (!v[key]?.trim()) c.addIssue({ code: "custom", path: [key], message: t("common.required") });
+            }
+          } else if (!z.email().safeParse(v.email.trim()).success) {
+            c.addIssue({ code: "custom", path: ["email"], message: t(v.email.trim() ? "operator.credentials" : "common.required") });
+          }
           if (mode !== "forgot" && !v.password)
             c.addIssue({
               code: "custom",
@@ -97,12 +109,13 @@ export default function AuthPage({ mode }: { mode: Mode }) {
                   message: t("common.required"),
                 });
         }),
-    [mode, t],
+    [mode, operatorLogin, t],
   );
   const {
     register,
     handleSubmit,
     setError,
+    clearErrors,
     formState: { errors, isSubmitting },
   } = useForm<Values>({
     resolver: zodResolver(schema),
@@ -116,7 +129,9 @@ export default function AuthPage({ mode }: { mode: Mode }) {
       if (mode === "login" || mode === "register") {
         const result = await api.auth<ApiEnvelope<SessionUser>>(
           mode === "login" ? "/login" : "/register",
-          values,
+          mode === "login" && operatorLogin
+            ? { store_code: values.store_code?.trim(), username: values.username?.trim(), password: values.password }
+            : mode === "login" ? { email: values.email.trim(), password: values.password } : values,
         );
         accept(result.data);
         navigate(safeReturn(params.get("redirectTo"), defaultDestination(result.data)), { replace: true });
@@ -131,7 +146,7 @@ export default function AuthPage({ mode }: { mode: Mode }) {
       }
     } catch (e) {
       if (e instanceof ApiError) {
-        setFailure(translateError(e.message));
+        setFailure(mode === "login" && operatorLogin && e.status === 422 ? t("operator.credentials") : translateError(e.message));
         for (const [key, messages] of Object.entries(e.errors))
           setError(key as keyof Values, {
             message: translateError(messages[0]),
@@ -145,8 +160,9 @@ export default function AuthPage({ mode }: { mode: Mode }) {
       <Input
         id={name}
         type={type}
+        autoCapitalize={name === "store_code" || name === "username" ? "none" : undefined}
         autoComplete={
-          name === "password"
+          name === "username" ? "username" : name === "password"
             ? mode === "login"
               ? "current-password"
               : "new-password"
@@ -182,6 +198,13 @@ export default function AuthPage({ mode }: { mode: Mode }) {
             </CardDescription>
           </CardHeader>
           <CardContent>
+            {mode === "login" && <div className="flex gap-1 mb-4" role="group" aria-label={t("auth.login.title")}>
+              {[false, true].map(value => <Button key={String(value)} type="button" aria-pressed={operatorLogin === value}
+                variant={operatorLogin === value ? "default" : "outline"}
+                onClick={() => { clearErrors(); setFailure(""); setFailureKey(null); setOperatorLogin(value); }}>
+                {t(value ? "operator.operatorSignIn" : "operator.emailSignIn")}
+              </Button>)}
+            </div>}
             <form onSubmit={submit} className="grid gap-5" noValidate>
               {mode === "register" && (
                 <>
@@ -189,7 +212,10 @@ export default function AuthPage({ mode }: { mode: Mode }) {
                   {field("shop_name", t("auth.field.shopName"))}
                 </>
               )}
-              {field("email", t("auth.field.email"), "email")}
+              {mode === "login" && operatorLogin ? <>
+                {field("store_code", t("operator.storeCode"))}
+                {field("username", t("operator.username"))}
+              </> : field("email", t("auth.field.email"), "email")}
               {mode !== "forgot" &&
                 field("password", t("auth.field.password"), "password")}
               {["register", "reset"].includes(mode) &&

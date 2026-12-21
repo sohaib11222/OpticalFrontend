@@ -79,19 +79,20 @@ export function HomeOverview({ children, period, setPeriod, refreshReports, repo
   const dash = t("common.dash");
   const day = (value: string) => formatHomeDate(value, language);
   const dates = new URLSearchParams({ from: today, to: today });
+  const canSeeReceipts = can("accounting.read") && can("financial.accounting");
   const agenda = useApiResource<{ data: Appointment[] }>(can("agenda.read") ? "/appointments?" + new URLSearchParams({ from: today, to: addDays(today, 1) }) : null);
   const jobs = useApiResource(can("laboratory.read") ? "/laboratory-jobs" : null, undefined, loadLaboratory);
   const ops = useApiResource<Overview>(can("operations.read") ? "/operations" : null);
-  const receipts = useApiResource(can("accounting.read") ? "/administration/cash-movements?" + dates : null, undefined, loadReceipts);
+  const receipts = useApiResource(canSeeReceipts ? "/administration/cash-movements?" + dates : null, undefined, loadReceipts);
   const refresh = () => {
     if (can("agenda.read")) agenda.reload();
     if (can("laboratory.read")) jobs.reload();
     if (can("operations.read")) ops.reload();
-    if (can("accounting.read")) receipts.reload();
+    if (canSeeReceipts) receipts.reload();
     refreshReports?.();
   };
   const busy = reportsBusy || (can("agenda.read") && agenda.loading) || (can("laboratory.read") && jobs.loading) ||
-    (can("operations.read") && ops.loading) || (can("accounting.read") && receipts.loading);
+    (can("operations.read") && ops.loading) || (canSeeReceipts && receipts.loading);
   const appointmentRows = agenda.data?.data ?? [];
   const preset = !period || (period.from === today && period.to === today) ? "today"
     : period.from === today.slice(0, 8) + "01" && period.to === today ? "month" : "custom";
@@ -127,7 +128,7 @@ export function HomeOverview({ children, period, setPeriod, refreshReports, repo
             {can("agenda.read") && <Link to="/agenda"><span className="crm-home-band">{t("home.appointments")}</span><strong>{agenda.error ? dash : agenda.data ? appointmentRows.filter(a => a.status === "scheduled" && wallTime(a.starts_at, zone).slice(0, 10) === today).length : dash}</strong></Link>}
             {can("orders.read") && can("operations.read") && <Link to="/operations?filter=incomplete_order"><span className="crm-home-band">{t("home.openOrders")}</span><strong>{ops.error ? dash : ops.data?.counts.incomplete_order ?? dash}</strong></Link>}
             {can("laboratory.read") && <Link to="/laboratory?status=ready"><span className="crm-home-band">{t("home.ready")}</span><strong>{jobs.error ? dash : jobs.data?.ready ?? dash}</strong></Link>}
-            {can("accounting.read") && <Link to="/administration?tab=cash"><span className="crm-home-band">{t("home.receipts")}</span><strong>{receipts.error ? dash : todayReceipts}</strong>{receipts.error && <span role="alert">{t("home.loadFailed")}</span>}</Link>}
+            {canSeeReceipts && <Link to="/administration?tab=cash"><span className="crm-home-band">{t("home.receipts")}</span><strong>{receipts.error ? dash : todayReceipts}</strong>{receipts.error && <span role="alert">{t("home.loadFailed")}</span>}</Link>}
           </div>
           <div className="crm-home-pair">
             {can("agenda.read") && <HomeGrid title={t("home.todayAgenda")} headers={[t("home.time"), t("ops.customer"), t("home.reason"), t("common.status")]} state={agenda} rows={appointmentRows.slice(0, 6).map(a => ({
