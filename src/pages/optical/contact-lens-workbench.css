@@ -22,10 +22,8 @@
 .cl-workspace .cl-barcode svg,.cl-workspace .cl-copy svg{width:15px;height:15px}
 .cl-workspace .cl-context{display:grid;gap:4px}
 .cl-workspace [role=status]{margin:4px 0;padding:4px;border:1px solid var(--sheet-line,#d0d5dd);overflow-wrap:anywhere}
-.cl-workspace .cl-catalog{width:min(580px,90vw);max-height:80vh;overflow:auto;margin:auto;padding:12px;border:1px solid var(--sheet-edge,#aeb8c3);background:var(--sheet-body,#fff);color:inherit}
-.cl-workspace .cl-catalog::backdrop{background:#19222d88}
-.cl-workspace .cl-catalog-results{display:grid;gap:3px;margin-block:4px}
-.cl-workspace .cl-catalog-results button{text-align:left}
+.cl-catalog .cl-catalog-results{display:grid;gap:3px;margin-block:4px}
+.cl-catalog .cl-catalog-results button{text-align:left;justify-content:flex-start;white-space:normal}
 .crm-clinical-sheet .crm-sheet-form--contact_lens{display:block}
 .crm-sheet-form--contact_lens .cl-workspace [role=tabpanel]{min-width:0}
 @media(max-width:850px){.cl-workspace{grid-template-columns:minmax(0,1fr) 26px}.cl-workspace .cl-side{grid-column:1;grid-row:1;flex-direction:row;flex-wrap:wrap;border-bottom:1px solid var(--sheet-line,#d0d5dd)}.cl-workspace .cl-context{display:flex;flex-wrap:wrap}.cl-workspace .cl-page{grid-column:1;grid-row:2}.cl-workspace .cl-rail{grid-column:2;grid-row:1/3}}

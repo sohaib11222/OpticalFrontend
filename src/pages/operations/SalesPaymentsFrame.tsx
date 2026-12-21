@@ -2,12 +2,12 @@ import { Link } from "react-router-dom";
 import { useSession } from "@/auth/session";
 import { useTranslation } from "@/i18n";
 import LanguageToggle from "@/components/LanguageToggle";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { MountedDialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { UI } from "../../../../contracts/operations/shared";
 import "@/pages/dashboard/eCommerce/home-overview.css";
 import "./sales-payments-desktop.css";
 
-export function salesPaymentUI(base: UI): UI {
+export function salesPaymentUI(base: UI, customerScoped = false): UI {
   return {
     ...base,
     Panel: function SalesPaymentPanel({ title, children, actions }) {
@@ -17,7 +17,7 @@ export function salesPaymentUI(base: UI): UI {
       const can = (key: string) => Boolean(user?.permissions.includes(key));
       return <div className="crm-home crm-sales-payments">
         <div className="crm-home-workbench">
-          <aside className="crm-home-side">
+          {!customerScoped && <aside className="crm-home-side">
             <h2 className="crm-home-band">{t("nav.sales")}</h2>
             <nav className="crm-home-side-links" aria-label={it ? "Sezioni vendite" : "Sales sections"}>
               {can("orders.read") && <>
@@ -32,9 +32,9 @@ export function salesPaymentUI(base: UI): UI {
               <p>{user?.shop?.name ?? t("common.dash")}</p>
               <p>{t(it ? "home.italian" : "home.english")}</p>
             </section>
-          </aside>
+          </aside>}
           <section className="crm-home-center" aria-labelledby="sales-payments-title">
-            <h1 id="sales-payments-title" className="crm-home-band"><span aria-hidden="true">{t("nav.sales")} / </span>{title}</h1>
+            <h1 id="sales-payments-title" className="crm-home-band"><span aria-hidden="true">{t(customerScoped ? "nav.customers" : "nav.sales")} / </span>{title}</h1>
             <div className="crm-home-content crm-payments-content">{children}</div>
           </section>
           <aside className="crm-home-actions" aria-label={t("desktop.actions")}>
@@ -58,16 +58,16 @@ export function salesPaymentUI(base: UI): UI {
       </div>;
     },
     Dialog: function SalesPaymentDialog({ title, children, onClose }) {
-      return <Dialog open onOpenChange={open => { if (!open) onClose(); }}>
+      return <MountedDialog onDismiss={onClose}>
         <DialogContent className="crm-home crm-payment-dialog max-h-[90vh] overflow-y-auto">
           <DialogHeader className="crm-payment-dialog-title">
             <DialogTitle>{title}</DialogTitle>
             <LanguageToggle />
             <DialogDescription className="sr-only">{title}</DialogDescription>
           </DialogHeader>
-          <div className="crm-payment-dialog-content">{children}</div>
+          <DialogBody className="crm-payment-dialog-content">{children}</DialogBody>
         </DialogContent>
-      </Dialog>;
+      </MountedDialog>;
     },
   };
 }

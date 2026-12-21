@@ -4,6 +4,10 @@ import { Link, useSearchParams } from "react-router-dom";
 import { api, useSession } from "@/auth/session";
 import { useApiResource } from "@/hooks/use-api-resource";
 import { useTranslation } from "@/i18n";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { formatHomeDate } from "@/pages/dashboard/eCommerce/home-data";
 import "@/pages/dashboard/eCommerce/home-overview.css";
 import type { LaboratoryJob } from "../../../../contracts/commerce";
@@ -39,6 +43,9 @@ export default function LaboratoryWorkbench({ Details, Catalogue }: {
   const [date, setDate] = useState("");
   const [selectedId, setSelectedId] = useState<number>();
   const [transitionBusy, setTransitionBusy] = useState(false);
+  const [cancellation, setCancellation] = useState<{ open: boolean; job: LaboratoryJob; reason: string } | null>(null);
+  const dismissCancellation = () => setCancellation(current => current ? { ...current, open: false } : null);
+  const cancellationOrigin = useRef<Element | null>(null);
   const [transitionError, setTransitionError] = useState<{ id: number; message: string }>();
   const [refreshToken, setRefreshToken] = useState(0);
   const searchField = useRef<HTMLInputElement>(null);
@@ -95,20 +102,27 @@ export default function LaboratoryWorkbench({ Details, Catalogue }: {
     if (openId) editor.current?.scrollIntoView({ block: "start" });
   }, [openId]);
   const refresh = () => { jobs.reload(); setRefreshToken(value => value + 1); };
-  const transition = async (job: LaboratoryJob, action: LaboratoryAction | "cancel") => {
-    if (transitionBusy || (action === "cancel" ? !can("laboratory.write") : !canAdvanceLaboratory(action, can))) return;
-    const reason = action === "cancel" ? window.prompt(t("lab.cancelReason")) : null;
-    if (action === "cancel" && !reason?.trim()) return;
+  const commitTransition = async (job: LaboratoryJob, action: LaboratoryAction | "cancel", reason?: string) => {
+    if (transitionBusy || (action === "cancel" ? !can("laboratory.write") || !reason || reason.trim().length < 3 : !canAdvanceLaboratory(action, can))) return;
     setTransitionBusy(true);
     setTransitionError(undefined);
     try {
       await api.post("/laboratory-jobs/" + job.id + "/" + action, {
         version: job.version, creation_key: crypto.randomUUID(), ...(reason ? { reason } : {}),
       });
+      if (action === "cancel") dismissCancellation();
       refresh();
     } catch (problem) {
       setTransitionError({ id: job.id, message: problem instanceof Error ? translateError(problem.message) : t("lab.updateFailed") });
     } finally { setTransitionBusy(false); }
+  };
+  const transition = async (job: LaboratoryJob, action: LaboratoryAction | "cancel") => {
+    if (action !== "cancel") return commitTransition(job, action);
+    if (!transitionBusy && can("laboratory.write")) {
+      setTransitionError(undefined);
+      cancellationOrigin.current = document.activeElement;
+      setCancellation({ open: true, job, reason: "" });
+    }
   };
   const headers = [t("lab.job"), t("lab.order"), t("lab.customer"), t("lab.laboratory"), t("lab.expectedDelivery"), t("lab.status")];
   if (!can("laboratory.read")) return <p role="alert">{t("lab.noAccess")}</p>;
@@ -207,5 +221,29 @@ export default function LaboratoryWorkbench({ Details, Catalogue }: {
       </aside>
     </div>
     {can("shop.update") && <div className="crm-laboratory-catalogue" id="service-catalogue"><Catalogue /></div>}
+    {cancellation && <Dialog open={cancellation.open} onOpenChange={open => { if (!open && !transitionBusy) dismissCancellation(); }}>
+      <DialogContent onCloseAutoFocus={event => {
+        if (cancellationOrigin.current instanceof HTMLElement && cancellationOrigin.current.isConnected) {
+          event.preventDefault();
+          cancellationOrigin.current.focus();
+        }
+      }}>
+        <DialogHeader><DialogTitle>{t("lab.cancelJob")}</DialogTitle><DialogDescription>{cancellation.job.number}</DialogDescription></DialogHeader>
+        <form className="grid gap-3" onSubmit={event => {
+          event.preventDefault();
+          if (cancellation.open) void commitTransition(cancellation.job, "cancel", cancellation.reason);
+        }}>
+          <div><Label htmlFor="lab-cancellation-reason">{t("lab.cancelReason")}</Label>
+            <Input id="lab-cancellation-reason" value={cancellation.reason} required minLength={3} maxLength={2000} disabled={transitionBusy}
+              onChange={event => setCancellation({ ...cancellation, reason: event.target.value })} />
+          </div>
+          {transitionError?.id === cancellation.job.id && <p role="alert" className="text-destructive">{transitionError.message}</p>}
+          <DialogFooter>
+            <Button type="button" variant="outline" disabled={transitionBusy} onClick={dismissCancellation}>{t("common.cancel")}</Button>
+            <Button type="submit" variant="destructive" disabled={transitionBusy || cancellation.reason.trim().length < 3}>{t("lab.cancelJob")}</Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>}
   </div>;
 }

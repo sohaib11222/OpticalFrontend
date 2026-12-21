@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { api, useSession } from "@/auth/session";
 import { useApiResource } from "@/hooks/use-api-resource";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ActionConfirmation } from "@/components/ui/action-confirmation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -94,6 +95,7 @@ export default function VistaPublish({
   const [key, setKey] = useState(crypto.randomUUID());
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [cancelOperationId, setCancelOperationId] = useState<number | null>(null);
   const notifiedOperations = useRef(new Map<number, string>());
   const pub = q.data?.data;
   const pending = q.data?.operations.some((o) =>
@@ -381,14 +383,7 @@ export default function VistaPublish({
                     <Button
                       variant="outline"
                       disabled={busy}
-                      onClick={() => {
-                        if (window.confirm(t("vista.cancelConfirm")))
-                          void action(
-                            "/integrations/vista/operations/" +
-                              o.id +
-                              "/cancel",
-                          );
-                      }}
+                      onClick={() => setCancelOperationId(o.id)}
                     >
                       {t("vista.cancelPublication")}
                     </Button>
@@ -532,6 +527,7 @@ export default function VistaPublish({
           </section>
         )}
       </CardContent>
+      <ActionConfirmation open={cancelOperationId !== null} title={t("vista.cancelPublication")} description={t("vista.cancelConfirm")} action={t("vista.cancelPublication")} danger busy={busy} onClose={() => setCancelOperationId(null)} onConfirm={() => { if (cancelOperationId === null || busy) return; const id = cancelOperationId; setCancelOperationId(null); void action("/integrations/vista/operations/" + id + "/cancel"); }} />
     </Card>
   );
   return editor ? <VistaPublishDesk productId={product.id} refresh={refreshDesk}

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { FileDown, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
+import { CsvExportButton } from "@/components/crm-csv-export";
 import { Link } from "react-router-dom";
 import { useSession } from "@/auth/session";
 import { useTranslation } from "@/i18n";
@@ -24,7 +25,7 @@ export function ReportsWorkbench({ current, title, subtitle, refresh, busy, csv,
         <nav className="crm-home-side-links" aria-label={it ? "Sezioni report" : "Report sections"}>
           {sales && <Link to="/reports/sales" aria-current={current === "sales" ? "page" : undefined}>{t("nav.salesReport")}</Link>}
           {analytics && <Link to="/reports/analytics" aria-current={current === "analytics" ? "page" : undefined}>{it ? "Analisi" : "Analytics"}</Link>}
-          {csv && <button type="button" className="crm-report-index-action" onClick={csv.run} disabled={csv.disabled}>{it ? "Esportazioni" : "Exports"}</button>}
+          {csv && <CsvExportButton className="crm-report-index-action" onClick={csv.run} disabled={csv.disabled}>{it ? "Esportazioni" : "Exports"}</CsvExportButton>}
         </nav>
         <section className="crm-home-side-box"><h2 className="crm-home-band">{t("home.context")}</h2>
           <p>{user?.shop?.name ?? t("common.dash")}</p><p>{t(it ? "home.italian" : "home.english")}</p><p>{user?.shop?.timezone ?? "UTC"}</p>
@@ -47,7 +48,7 @@ export function ReportsWorkbench({ current, title, subtitle, refresh, busy, csv,
       <aside className="crm-home-actions" aria-label={t("desktop.actions")}>
         <h2 className="crm-home-band">{t("desktop.actions")}</h2>
         <button type="button" onClick={refresh} disabled={busy}><RefreshCw aria-hidden="true" />{t("reports.refresh")}</button>
-        {csv && <button type="button" disabled={csv.disabled} onClick={csv.run}><FileDown aria-hidden="true" />{csv.caption}</button>}
+        {csv && <CsvExportButton disabled={csv.disabled} onClick={csv.run}>{csv.caption}</CsvExportButton>}
       </aside>
     </div>
   </div>;

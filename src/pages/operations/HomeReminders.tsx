@@ -11,8 +11,8 @@ import "./home-reminders.css";
 type SheetRow = { id: number; cells: ReactNode[] };
 type SheetAction = { caption: string; run?: () => void; icon: typeof Plus };
 
-function Sheet({ current, title, help, filters, rows, columns, selectedId, choose, actions, summary, details, busy, error, refresh, pager }: {
-  current: string; title: string; help: string; filters?: ReactNode;
+function Sheet({ current, title, help, filters, rows, columns, selectedId, choose, actions, summary, details, busy, error, refresh, pager, customerScoped }: {
+  current: string; title: string; help: string; filters?: ReactNode; customerScoped?: boolean;
   rows: SheetRow[]; columns: string[]; selectedId?: number; choose: (id: number) => void;
   actions: SheetAction[]; summary: string; details?: ReactNode; busy: boolean; error: string; refresh: () => void;
   pager?: { page: number; last: number; setPage: (page: number) => void };
@@ -20,9 +20,9 @@ function Sheet({ current, title, help, filters, rows, columns, selectedId, choos
   const { t } = useTranslation();
   return <div className="crm-home crm-reminder-workbench">
     <div className="crm-home-workbench">
-      <HomeSidebar current={current} refresh={refresh} busy={busy} />
+      {!customerScoped && <HomeSidebar current={current} refresh={refresh} busy={busy} />}
       <div className="crm-home-center">
-        <h1 className="crm-home-band">{t("nav.home")} / {title}</h1>
+        <h1 className="crm-home-band">{t(customerScoped ? "nav.customers" : "nav.home")} / {title}</h1>
         <div className="crm-home-content">
           {filters && <div className="crm-reminder-filters" role="group" aria-label={title}>{filters}</div>}
           <p className="crm-reminder-help">{help}</p>
@@ -67,7 +67,11 @@ function SelectRow({ title, active, select }: { title: string; active: boolean; 
   return <button type="button" className="crm-reminder-select" aria-pressed={active} onClick={select}>{title}</button>;
 }
 
-export function HomeReminderLayout(props: ReminderHistoryProps) {
+export function CustomerReminderLayout(props: ReminderHistoryProps) {
+  return <HomeReminderLayout {...props} customerScoped />;
+}
+
+export function HomeReminderLayout(props: ReminderHistoryProps & { customerScoped?: boolean }) {
   const { t, language } = useTranslation();
   const isItalian = language === "it";
   const [selectedId, setSelectedId] = useState<number>();
@@ -85,7 +89,7 @@ export function HomeReminderLayout(props: ReminderHistoryProps) {
     {row.optical_record_id && row.customer_id && <Link to={"/customers/" + row.customer_id}>{t("ops.examination")} #{row.optical_record_id}</Link>}
   </>;
   return <Sheet
-    current="/reminders" title={t("ops.reminders")} help={t("ops.reminderHelp")} filters={props.filters}
+    current="/reminders" customerScoped={props.customerScoped} title={t("ops.reminders")} help={t("ops.reminderHelp")} filters={props.filters}
     busy={props.state.busy} error={props.state.error} refresh={props.refresh}
     selectedId={selected?.id} choose={setSelectedId}
     actions={props.create ? [{ caption: t("ops.addReminder"), run: props.create, icon: Plus }, ...commands(selectedActions)] : []}

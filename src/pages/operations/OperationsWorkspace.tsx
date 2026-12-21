@@ -2,6 +2,7 @@ import ProductVariations from "../../../../contracts/operations/ProductVariation
 import type { Product } from "../../../../contracts/commerce";
 import LanguageToggle from "@/components/LanguageToggle";
 import Output from "../../../../contracts/operations/Output";
+import { CsvDateRangeDialog } from "@/components/crm-csv-export";
 import { useId, useMemo } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { api, useSession } from "@/auth/session";
@@ -12,7 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
-  Dialog,
+  MountedDialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
@@ -35,13 +36,14 @@ import Reminders, {
 } from "../../../../contracts/operations/Reminders";
 import Communications from "../../../../contracts/operations/Communications";
 import CommunicationsHistory from "./CommunicationsHistory";
-import { HomeReminderLayout, HomeFollowupLayout } from "./HomeReminders";
+import { CustomerReminderLayout, HomeReminderLayout, HomeFollowupLayout } from "./HomeReminders";
 import { EmployeeHomeHistory, ActivityHomeHistory } from "./HomeWorkforce";
 import Payments from "../../../../contracts/operations/Payments";
 import { salesPaymentUI } from "./SalesPaymentsFrame";
 import Daily from "../../../../contracts/operations/Daily";
 
 const ui: UI = {
+  CsvExport: CsvDateRangeDialog,
   Panel: ({ title, children, actions }) => (
     <Card>
       {(title || actions) && (
@@ -160,21 +162,16 @@ const ui: UI = {
     );
   },
   Dialog: ({ title, children, onClose }) => (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open) onClose();
-      }}
-    >
+    <MountedDialog onDismiss={onClose}>
       <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <LanguageToggle />
-          <DialogDescription>{title}</DialogDescription>
+          <DialogDescription className="sr-only">{title}</DialogDescription>
         </DialogHeader>
         {children}
       </DialogContent>
-    </Dialog>
+    </MountedDialog>
   ),
   Alert: ({ children, error }) => (
     <div
@@ -195,6 +192,7 @@ const ui: UI = {
   ),
 };
 const paymentsUi = salesPaymentUI(ui);
+const customerPaymentsUi = salesPaymentUI(ui, true);
 const permissions: Record<string, string> = {
   employees: "employees.read",
   activity: "audit.read",
@@ -208,12 +206,14 @@ const permissions: Record<string, string> = {
 export default function OperationsWorkspace({
   module = "daily",
   customerId,
+  customerName,
   customerWhatsAppHref,
   compact = false,
   product,
 }: {
   module?: string;
   customerId?: number;
+  customerName?: string;
   customerWhatsAppHref?: string | null;
   compact?: boolean;
   product?: Product;
@@ -223,15 +223,24 @@ export default function OperationsWorkspace({
   const [params] = useSearchParams();
   const location = useLocation();
   const desktopRoute = location.pathname.replace(/\/$/, "");
-  const standalonePayments = module === "payments" && !customerId && desktopRoute === "/payments";
+  const desktopPayments = module === "payments" && (customerId != null || desktopRoute === "/payments");
+  const fixedCustomerLabel = customerId == null ? undefined : customerName || t("customers.pickerNumber", { value: customerId });
+  const workspaceParams = useMemo(() => {
+    if (customerId == null) return params;
+    const scoped = new URLSearchParams(params);
+    // An unrelated balance/order deep link or recipient batch cannot change the selected record context.
+    for (const name of ["id", "order", "customers"]) scoped.delete(name);
+    scoped.set("customer", String(customerId));
+    return scoped;
+  }, [params, customerId]);
   const recipientState = location.state as { recipientIds?: number[]; recipientCount?: number } | null;
   const value = useMemo(
     () => ({
-      ui: standalonePayments ? paymentsUi : ui,
+      ui: desktopPayments ? customerId == null ? paymentsUi : customerPaymentsUi : ui,
       request: api.request,
       can: (p: string) => !!user?.permissions.includes(p),
       t,
-      params,
+      params: workspaceParams,
       actorId: user?.id ?? 0,
       timezone: user?.shop?.timezone ?? "UTC",
       invitationUrl: (token: string) => {
@@ -242,10 +251,10 @@ export default function OperationsWorkspace({
         url.searchParams.set("token", token);
         return url.toString();
       },
-      initialRecipientIds: Array.isArray(recipientState?.recipientIds) ? recipientState.recipientIds.filter((id): id is number => Number.isInteger(id) && id > 0) : [],
-      initialRecipientCount: Number.isInteger(recipientState?.recipientCount) ? Math.max(0, recipientState?.recipientCount ?? 0) : 0,
+      initialRecipientIds: !customerId && Array.isArray(recipientState?.recipientIds) ? recipientState.recipientIds.filter((id): id is number => Number.isInteger(id) && id > 0) : [],
+      initialRecipientCount: !customerId && Number.isInteger(recipientState?.recipientCount) ? Math.max(0, recipientState?.recipientCount ?? 0) : 0,
     }),
-    [user, t, params, recipientState, standalonePayments],
+    [user, t, workspaceParams, recipientState, desktopPayments, customerId],
   );
   if (
     !module.startsWith("output-") &&
@@ -261,13 +270,13 @@ export default function OperationsWorkspace({
       ) : module === "activity" ? (
         <ActivityLog HistoryLayout={desktopRoute === "/activity" ? ActivityHomeHistory : undefined} />
       ) : module === "reminders" ? (
-        <Reminders customerId={customerId} customerWhatsAppHref={customerWhatsAppHref} HistoryLayout={!customerId && desktopRoute === "/reminders" ? HomeReminderLayout : undefined} />
+        <Reminders customerId={customerId} fixedCustomerLabel={fixedCustomerLabel} customerWhatsAppHref={customerWhatsAppHref} HistoryLayout={customerId ? CustomerReminderLayout : desktopRoute === "/reminders" ? HomeReminderLayout : undefined} />
       ) : module === "followups" ? (
         <Followups HistoryLayout={desktopRoute === "/followups" ? HomeFollowupLayout : undefined} />
       ) : module === "communications" ? (
-        <Communications customerId={customerId} HistoryLayout={!customerId && desktopRoute === "/communications" ? CommunicationsHistory : undefined} />
+        <Communications customerId={customerId} HistoryLayout={customerId || desktopRoute === "/communications" ? CommunicationsHistory : undefined} />
       ) : module === "payments" ? (
-        <Payments customerId={customerId} compact={compact} desktop={standalonePayments ? language === "it" ? {
+        <Payments customerId={customerId} fixedCustomerLabel={fixedCustomerLabel} compact={compact} desktop={desktopPayments ? language === "it" ? {
           balances: "Saldi clienti", movements: "Movimenti", scope: "Ambito", payment: "Pagamento", reversal: "Storno",
           listScope: "Crediti del negozio. La ricerca filtra per riferimento; il CSV segue le date.",
           customerScope: "Elenco e CSV limitati al cliente selezionato.",

@@ -102,6 +102,7 @@ export function EventDialog({
   date,
   zone,
   customerId,
+  scopedCustomer,
   onClose,
   onSaved,
   compact = false,
@@ -111,6 +112,7 @@ export function EventDialog({
   date: string;
   zone: string;
   customerId?: number;
+  scopedCustomer?: NonNullable<Appointment["customer"]>;
   onClose: () => void;
   onSaved: () => void;
   compact?: boolean;
@@ -140,7 +142,7 @@ export function EventDialog({
     defaultValues: {
       title: event?.title || "",
       notes: event?.notes || "",
-      customer_id: event?.customer_id || customerId || null,
+      customer_id: scopedCustomer?.id ?? event?.customer_id ?? customerId ?? null,
       optical_record_id: event?.optical_record_id || null,
       order_id: event?.order_id || null,
       start: event
@@ -175,7 +177,7 @@ export function EventDialog({
         body: JSON.stringify({
           title: values.title,
           notes: values.notes,
-          customer_id: values.customer_id,
+          customer_id: scopedCustomer?.id ?? values.customer_id,
           optical_record_id: values.optical_record_id,
           order_id: values.order_id,
           starts_at: startsAt,
@@ -266,7 +268,10 @@ export function EventDialog({
                 {...register("title")}
               />
             </div>
-            <Controller
+            {scopedCustomer ? <div>
+              <Label htmlFor="appointment-scoped-customer">{t("customers.pickerLabel")}</Label>
+              <Input id="appointment-scoped-customer" value={[scopedCustomer.first_name, scopedCustomer.last_name].filter(Boolean).join(" ")} readOnly />
+            </div> : <Controller
               name="customer_id"
               control={control}
               render={({ field }) => (
@@ -281,7 +286,7 @@ export function EventDialog({
                   initial={event?.customer}
                 />
               )}
-            />
+            />}
             {watchedCustomer && (
               <Controller
                 name="optical_record_id"

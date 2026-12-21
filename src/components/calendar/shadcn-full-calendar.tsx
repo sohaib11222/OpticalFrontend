@@ -7,8 +7,7 @@ import interactionPlugin from "@fullcalendar/interaction";
 import itLocale from "@fullcalendar/core/locales/it";
 import enGbLocale from "@fullcalendar/core/locales/en-gb";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { CalendarDays, ChevronLeft, ChevronRight, Pencil, Plus, RefreshCw, XCircle } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { ChevronLeft, ChevronRight, Pencil, Plus, RefreshCw, XCircle } from "lucide-react";
 import { api, useSession } from "@/auth/session";
 import { useApiResource } from "@/hooks/use-api-resource";
 import { useTranslation } from "@/i18n";
@@ -31,14 +30,15 @@ const views = [
 ] as const;
 type View = typeof views[number][0];
 export default function ShadcnFullCalendar({
-  customerId,
-  standalone = false,
+  customer,
+  onReminders,
   exportAction,
 }: {
-  customerId?: number;
-  standalone?: boolean;
+  customer?: NonNullable<Appointment["customer"]>;
+  onReminders?: () => void;
   exportAction?: ReactNode;
 }) {
+  const customerId = customer?.id;
   const { user } = useSession();
   const { t, translateError, language } = useTranslation();
   const calendarLocale =
@@ -48,7 +48,7 @@ export default function ShadcnFullCalendar({
   const zone = user?.shop?.timezone || "UTC";
   const today = wallTime(new Date().toISOString(), zone).slice(0, 10);
   const calendarRef = useRef<FullCalendar>(null);
-  const [view, setView] = useState<View>(standalone ? "timeGridWeek" : "dayGridMonth");
+  const [view, setView] = useState<View>("timeGridWeek");
   const [title, setTitle] = useState("");
   const [range, setRange] = useState({
     from: today.slice(0, 8) + "01",
@@ -74,7 +74,7 @@ export default function ShadcnFullCalendar({
       new URLSearchParams({
         ...range,
         status,
-        customer_id: customerFilter ? String(customerFilter) : "",
+        customer_id: String(customerId ?? customerFilter ?? ""),
       }),
   );
   useEffect(() => {
@@ -116,6 +116,7 @@ export default function ShadcnFullCalendar({
     setError("");
     try {
       const r = await api.request<{ data: Appointment }>("/appointments/" + id);
+      if (customerId && r.data.customer_id !== customerId) throw new Error(t("agenda.appointment.unavailable"));
       setSelection(r.data.id);
       setEditor({ date: today, event: r.data, outcome });
     } catch (e) {
@@ -140,11 +141,11 @@ export default function ShadcnFullCalendar({
           ref={calendarRef}
         locale={calendarLocale}
         plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin]}
-        initialView={standalone ? "timeGridWeek" : "dayGridMonth"}
+        initialView="timeGridWeek"
         initialDate={today}
         headerToolbar={false}
-        height={standalone ? "100%" : "auto"}
-        {...(standalone ? {
+        height="100%"
+        {...{
           scrollTime: "08:00:00",
           scrollTimeReset: false,
           nowIndicator: true,
@@ -157,7 +158,7 @@ export default function ShadcnFullCalendar({
           allDaySlot: false,
           slotEventOverlap: false,
           eventInteractive: true,
-        } : {})}
+        }}
         timeZone="UTC"
         events={(records.data?.data || []).map((a) => ({
           id: String(a.id),
@@ -168,18 +169,16 @@ export default function ShadcnFullCalendar({
               : ""),
           start: wallTime(a.starts_at, zone) + ":00Z",
           end: wallTime(a.ends_at, zone) + ":00Z",
-          backgroundColor: standalone ? undefined : colors[a.status],
-          borderColor: standalone ? undefined : colors[a.status],
-          classNames: standalone ? [`crm-agenda-event-${a.status}`, ...(selection === a.id ? ["crm-agenda-event-selected"] : [])] : [],
+          classNames: [`crm-agenda-event-${a.status}`, ...(selection === a.id ? ["crm-agenda-event-selected"] : [])],
           extendedProps: { customer: a.customer ? `${a.customer.first_name} ${a.customer.last_name}` : "", status: a.status, title: a.title },
         }))}
-        eventContent={standalone ? (info) => {
+        eventContent={(info) => {
           const meta = info.event.extendedProps;
           return <div className="crm-agenda-entry">
             <div className="fc-event-title"><strong>{info.timeText && info.timeText + " "}{String(meta.title)}</strong></div>
             <div className="crm-agenda-event-meta">{[meta.customer, t("status." + meta.status)].filter(Boolean).join(" · ")}</div>
           </div>;
-        } : undefined}
+        }}
         editable={false}
         datesSet={(arg) => {
           setTitle(arg.view.title);
@@ -192,7 +191,7 @@ export default function ShadcnFullCalendar({
           );
         }}
         dateClick={(info) => {
-          if (canWrite) setEditor({ date: info.dateStr });
+          if (canCreate) setEditor({ date: info.dateStr });
         }}
           eventClick={(info) => {
             if (!busy) void open(Number(info.event.id));
@@ -206,7 +205,8 @@ export default function ShadcnFullCalendar({
           date={editor.date}
           zone={zone}
           customerId={customerFilter || undefined}
-          compact={standalone}
+          scopedCustomer={customer}
+          compact
           initialOutcome={editor.outcome}
           onClose={() => setEditor(null)}
           onSaved={() => {
@@ -216,7 +216,6 @@ export default function ShadcnFullCalendar({
         />
   );
 
-  if (standalone) {
     const selectedMeta = selected && [
       selected.customer && `${selected.customer.first_name} ${selected.customer.last_name}`,
       wallTime(selected.starts_at, zone).replace("T", " "),
@@ -230,7 +229,9 @@ export default function ShadcnFullCalendar({
           <nav className="crm-home-side-links crm-agenda-views" aria-label={label("Calendar views", "Viste agenda")}>
             {[views[1], views[0], views[2]].map(([id, key]) =>
               <button type="button" key={id} aria-pressed={view === id} onClick={() => changeView(id)}>{t(key)}</button>)}
-            {user?.permissions.includes("reminders.read") && <Link to="/reminders">{t("ops.reminders")}</Link>}
+            {user?.permissions.includes("reminders.read") && (customer
+              ? onReminders && <button type="button" onClick={onReminders}>{t("ops.reminders")}</button>
+              : <Link to="/reminders">{t("ops.reminders")}</Link>)}
           </nav>
           <section className="crm-home-side-box">
             <h2 className="crm-home-band">{t("home.context")}</h2>
@@ -262,7 +263,10 @@ export default function ShadcnFullCalendar({
                 </select>
               </label>
               <div className="crm-agenda-field crm-agenda-customer">
-                <CustomerPicker id="calendar-customer-filter" value={customerFilter} onChange={setCustomerFilter} />
+                {customer ? <>
+                  <span>{t("customers.pickerLabel")}</span>
+                  <strong className="crm-agenda-fixed-customer">{customer.first_name} {customer.last_name}</strong>
+                </> : <CustomerPicker id="calendar-customer-filter" value={customerFilter} onChange={setCustomerFilter} />}
               </div>
               <label className="crm-agenda-field"><span>{t("common.status")}</span>
                 <select aria-label={t("agenda.filter.statusAria")} value={status} onChange={(event) => setStatus(event.target.value)}>
@@ -276,7 +280,7 @@ export default function ShadcnFullCalendar({
             <div className="crm-agenda-grid" aria-label={t("agenda.calendar.workspaceTitle")}>{grid}</div>
             <div className="crm-agenda-summary" aria-live="polite">
               <strong>{label("Selection", "Selezione")}: </strong>{selectedMeta || t("common.dash")}
-              {selected?.customer && <Link to={`/customers/${selected.customer.id}`}>{label("Open customer", "Apri cliente")}</Link>}
+              {!customerId && selected?.customer && <Link to={`/customers/${selected.customer.id}`}>{label("Open customer", "Apri cliente")}</Link>}
             </div>
             <div className="crm-agenda-legend">
               {Object.keys(colors).map((value) => <span className={`crm-agenda-event-${value}`} key={value}>{t("status." + value)}</span>)}
@@ -294,112 +298,4 @@ export default function ShadcnFullCalendar({
       </div>
       {dialog}
     </div>;
-  }
-  return (
-    <>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-4 rounded-lg border bg-muted/20 p-3 sm:p-4">
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="icon"
-            aria-label={t("agenda.calendar.previousPeriod")}
-            onClick={() => calendarRef.current?.getApi().prev()}
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </Button>
-          <Button
-            variant="outline"
-            size="icon"
-            aria-label={t("agenda.calendar.nextPeriod")}
-            onClick={() => calendarRef.current?.getApi().next()}
-          >
-            <ChevronRight className="h-4 w-4" />
-          </Button>
-          <Button
-            variant="secondary"
-            onClick={() => calendarRef.current?.getApi().gotoDate(today)}
-          >
-            {t("agenda.calendar.today")}
-          </Button>
-        </div>
-        <div className="min-w-44 flex-1 text-center sm:text-left">
-          <div className="flex items-center justify-center gap-2 sm:justify-start">
-            <CalendarDays className="size-4 text-primary" />
-            <h2 className="text-lg font-semibold">{title}</h2>
-          </div>
-          <p className="text-sm text-muted-foreground">
-            {t("agenda.calendar.zoneHint", { zone })}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {(
-            [
-              ["dayGridMonth", "agenda.view.month"],
-              ["timeGridWeek", "agenda.view.week"],
-              ["timeGridDay", "agenda.view.day"],
-            ] as [View, string][]
-          ).map(([value, label]) => (
-            <Button
-              key={value}
-              variant={view === value ? "default" : "outline"}
-              onClick={() => changeView(value)}
-            >
-              {t(label)}
-            </Button>
-          ))}
-          {canWrite && (
-            <Button onClick={() => setEditor({ date: today })}>
-              {t("agenda.calendar.new")}
-            </Button>
-          )}
-        </div>
-      </div>
-      {!customerId && (
-        <div className="mb-4 max-w-xl rounded-lg border bg-background p-3">
-          <CustomerPicker
-            id="calendar-customer-filter"
-            value={customerFilter}
-            onChange={setCustomerFilter}
-          />
-        </div>
-      )}
-      <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border bg-background p-3">
-        <select
-          aria-label={t("agenda.filter.statusAria")}
-          className="h-9 rounded-md border bg-background px-3"
-          value={status}
-          onChange={(e) => setStatus(e.target.value)}
-        >
-          <option value="">{t("agenda.filter.allOutcomes")}</option>
-          {Object.keys(colors).map((s) => (
-            <option key={s} value={s}>
-              {t("status." + s)}
-            </option>
-          ))}
-        </select>
-        <Button
-          variant="outline"
-          disabled={records.loading}
-          onClick={records.reload}
-        >
-          {t("agenda.calendar.refresh")}
-        </Button>
-        {records.loading && (
-          <span role="status" className="text-sm text-muted-foreground">{t("agenda.calendar.loading")}</span>
-        )}
-        {Object.entries(colors).map(([name, color]) => (
-          <span key={name} className="rounded-full border bg-muted/30 px-2 py-1 text-xs font-medium">
-            <span style={{ color }}>●</span> {t("status." + name)}
-          </span>
-        ))}
-      </div>
-      {(records.error || error) && (
-        <p role="alert" className="text-destructive mb-3">
-          {translateError(records.error || error)}
-        </p>
-      )}
-      <div className="overflow-x-auto rounded-lg border bg-background p-2 sm:p-3">{grid}</div>
-      {dialog}
-    </>
-  );
 }

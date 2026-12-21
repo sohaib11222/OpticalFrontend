@@ -97,11 +97,10 @@
   color:var(--crm-accent); font-size:12px;
 }
 .crm-customer-surface [data-slot="card-content"] { padding:5px; }
-.crm-customer-surface :is(th,td) { padding:3px 6px; border:1px solid var(--crm-grid); }
-.crm-customer-surface th { height:23px; background:var(--crm-band); color:var(--crm-accent); font-weight:700; }
-.crm-customer-surface tbody tr:nth-child(even) { background:color-mix(in srgb,var(--crm-frame) 58%,var(--crm-paper)); }
+.crm-customer-surface :is(th,td):not([data-customer-module] :is(th,td)) { padding:3px 6px; border:1px solid var(--crm-grid); }
+.crm-customer-surface th:not([data-customer-module] th) { height:23px; background:var(--crm-band); color:var(--crm-accent); font-weight:700; }
+.crm-customer-surface tbody tr:nth-child(even):not([data-customer-module] tr) { background:color-mix(in srgb,var(--crm-frame) 58%,var(--crm-paper)); }
 .crm-customer-surface tbody tr[data-state="selected"] { background:var(--crm-selected); }
-.crm-customer-surface :is(.fc .fc-col-header-cell,.fc .fc-timegrid-axis) { background:var(--crm-band); color:var(--crm-accent); }
 .crm-customer-surface .fc .fc-toolbar-title { font-size:14px; }
 .crm-customer-surface .fc button { min-height:24px; border-radius:0; }
 .crm-customer-surface .crm-customer-personal { box-shadow:none; border-color:var(--crm-line); }
@@ -136,4 +135,23 @@
 }
 @media(max-width:640px) {
  .crm-customer-identity-row { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+
+/* Customer tabs reuse the standalone components and adapt their rails to the narrower host. */
+[data-customer-module] { container: customer-module / inline-size; }
+[data-customer-module] .crm-home-workbench { min-height:0; }
+[data-customer-module] .crm-home-workbench:not(:has(> .crm-home-side)) { grid-template-columns:minmax(0,1fr) 108px; }
+@container customer-module (max-width:930px) {
+  [data-customer-module] .crm-agenda-filters { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@container customer-module (max-width:760px) {
+  [data-customer-module] .crm-home-workbench,
+  [data-customer-module] .crm-home-workbench:not(:has(> .crm-home-side)) { grid-template-columns:minmax(0,1fr); }
+  [data-customer-module] .crm-home-center { grid-row:1; }
+  [data-customer-module] .crm-home-side-links { min-height:0; }
+  [data-customer-module] .crm-agenda-views > button { width:auto; }
+  [data-customer-module] .crm-home-actions :is(button,a) { display:inline-flex; width:auto; }
+}
+@container customer-module (max-width:390px) {
+  [data-customer-module] .crm-agenda-filters { grid-template-columns:minmax(0,1fr); }
 }

@@ -1,0 +1,30 @@
+.crm-csv-export-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 5px;
+  min-height: 27px;
+  height: auto;
+  padding: 3px 7px;
+  border: 1px solid var(--crm-line, #aabed4);
+  border-radius: 0;
+  background: var(--crm-paper, #fff);
+  color: var(--crm-ink, #1b3c61);
+  box-shadow: none;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.crm-csv-export-button > svg { width: 13px; height: 13px; flex: 0 0 auto; }
+.crm-csv-export-button:hover:not(:disabled) { background: var(--crm-band, #e9f2fc); }
+.crm-csv-export-button:disabled { opacity: .55; cursor: not-allowed; }
+.crm-csv-export-button:focus-visible, .crm-csv-export-dialog input:focus-visible { outline: 2px solid #246698; outline-offset: 1px; }
+.crm-csv-export-dialog .crm-csv-range-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.crm-csv-export-dialog .crm-csv-range-fields label { display: grid; grid-template-columns: minmax(0, 1fr); }
+.crm-csv-export-dialog .crm-csv-range-fields label > span { padding: 4px 6px; border: 1px solid #aabed4; border-bottom: none; background: #e1ecf8; color: #173754; font-weight: 600; }
+.crm-csv-export-dialog .crm-csv-range-fields input { width: 100%; min-width: 0; min-height: 28px; border: 1px solid #aabed4; border-radius: 0; padding: 3px 6px; background: #fff; color: #173754; font: inherit; }
+.crm-csv-export-dialog .crm-csv-export-error { margin: 8px 0 0; color: #8b1717; background: #fff0ee; border: 1px solid #d89b95; padding: 5px 7px; overflow-wrap: anywhere; }
+.crm-csv-export-dialog .crm-csv-export-primary { background: #d7e7f7; font-weight: 700; }
+@media (max-width: 400px) {
+  .crm-csv-export-dialog .crm-csv-range-fields { grid-template-columns: minmax(0, 1fr); }
+}

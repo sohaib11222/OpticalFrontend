@@ -1,5 +1,5 @@
 import UploadProcessingStatus from "@/components/UploadProcessingStatus";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api, useSession } from "@/auth/session";
 import { ApiError } from "../../../../contracts/session";
 import type { PrivateDocument } from "../../../../contracts/documents";
@@ -246,6 +246,12 @@ export default function DocumentsPanel({
   const effectiveCustomer = customerId ?? (standalone && canFindCustomer ? filterCustomer : null);
   const waitingForCustomer = standalone && view === "customer" && !effectiveCustomer;
   const [upload, setUpload] = useState(false);
+  const uploadOpener = useRef<HTMLElement | null>(null);
+  const beginUpload = () => {
+    uploadOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setUpload(true);
+  };
+  const returnUploadFocus = () => { if (uploadOpener.current?.isConnected) uploadOpener.current.focus(); };
   const [selected, setSelected] = useState<PrivateDocument | null>(null);
   const query = new URLSearchParams({
     search,
@@ -285,8 +291,8 @@ export default function DocumentsPanel({
       archived={archived} toggleArchived={() => { setArchived(v => !v); setPage(1); }}
       grid={grid} toggleGrid={() => setGrid(v => !v)} page={page} setPage={setPage}
       data={data} error={error} loading={loading} reload={reload} open={setSelected}
-      upload={canUpload ? () => setUpload(true) : undefined} output={output} />
-    {upload && canUpload && <DocumentUpload customerId={customerId} onClose={() => setUpload(false)} onSaved={updated} />}
+      upload={canUpload ? beginUpload : undefined} output={output} />
+    {canUpload && <DocumentUpload open={upload} customerId={customerId} onClose={() => setUpload(false)} onSaved={updated} returnFocus={returnUploadFocus} />}
     {selected && canRead && <DocumentDetails file={selected} onClose={() => setSelected(null)} onSaved={updated} />}
   </>;
 
@@ -297,7 +303,7 @@ export default function DocumentsPanel({
         <div className="flex flex-wrap gap-3 justify-between items-center">
           <CardTitle>{t("documents.title")}</CardTitle>
           {user?.permissions.includes("files.write") && user.permissions.includes("files.create") && (
-            <Button onClick={() => setUpload(true)}>{t("documents.upload")}</Button>
+            <Button onClick={beginUpload}>{t("documents.upload")}</Button>
           )}
         </div>
       </CardHeader>
@@ -460,9 +466,11 @@ export default function DocumentsPanel({
             {t("documents.nextBtn")}
           </Button>
         </div>
-        {upload && (
+        {canUpload && (
           <DocumentUpload
+            open={upload}
             customerId={customerId}
+            returnFocus={returnUploadFocus}
             onClose={() => setUpload(false)}
             onSaved={updated}
           />

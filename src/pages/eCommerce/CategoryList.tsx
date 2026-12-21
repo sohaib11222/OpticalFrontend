@@ -19,7 +19,7 @@ import {
   TableCell,
 } from "@/components/ui/table";
 import {
-  Dialog,
+  MountedDialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
@@ -178,12 +178,7 @@ function CategoryForm({
     },
   });
   return (
-    <Dialog
-      open
-      onOpenChange={(v) => {
-        if (!v && !isSubmitting) close();
-      }}
-    >
+    <MountedDialog onDismiss={close} dismissDisabled={isSubmitting}>
       <DialogContent className="crm-category-dialog">
         <DialogHeader>
           <DialogTitle>
@@ -264,6 +259,6 @@ function CategoryForm({
           </Button>
         </form>
       </DialogContent>
-    </Dialog>
+    </MountedDialog>
   );
 }

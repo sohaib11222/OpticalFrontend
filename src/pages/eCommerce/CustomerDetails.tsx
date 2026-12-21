@@ -2,7 +2,7 @@ import "./customer-desktop.css";
 import OperationsWorkspace from "@/pages/operations/OperationsWorkspace";
 import CustomerSales from "./CustomerSales";
 import CustomerCart from "./CustomerCart";
-import ShadcnFullCalendar from "@/components/calendar/shadcn-full-calendar";
+import CalendarPage from "@/pages/apps/CalendarPage";
 import DocumentsPanel from "@/pages/documents/DocumentsPanel";
 import OpticalCare from "@/pages/optical/OpticalCare";
 import { OpticalClinicalSheet } from "@/pages/optical/OpticalClinicalSheet";
@@ -232,10 +232,10 @@ function CustomerWorkbench({ id, embedded }: { id: string; embedded: boolean }) 
               <TabsContent value="optical" className="crm-customer-clinical-content"><OpticalCare customer={c} onChange={history.reload} hiddenKinds={[...clinicalKinds]} /></TabsContent>
             </Tabs>
           </TabsContent>
-          {["communications", "reminders", "payments"].map((module) => <TabsContent key={module} value={module} className="crm-customer-pane"><OperationsWorkspace module={module} customerId={c.id} customerWhatsAppHref={module === "reminders" ? remindersWhatsAppHref : undefined} compact /></TabsContent>)}
+          {["communications", "reminders", "payments"].map((module) => <TabsContent key={module} value={module} className="crm-customer-pane" data-customer-module={module}><OperationsWorkspace module={module} customerId={c.id} customerName={[c.first_name, c.last_name].filter(Boolean).join(" ")} customerWhatsAppHref={module === "reminders" ? remindersWhatsAppHref : undefined} compact /></TabsContent>)}
           <TabsContent value="cart" className="crm-customer-pane"><CustomerCart customerId={c.id} customerName={c.first_name + " " + c.last_name} onCompleted={reloadCustomer} /></TabsContent>
           <TabsContent value="documents" className="crm-customer-pane"><DocumentsPanel customerId={c.id} onChange={history.reload} /></TabsContent>
-          <TabsContent value="agenda" className="crm-customer-pane"><Card><CardContent><ShadcnFullCalendar customerId={c.id} /></CardContent></Card></TabsContent>
+          <TabsContent value="agenda" className="crm-customer-pane" data-customer-module="agenda"><CalendarPage customer={c} onReminders={can("reminders.read") ? () => choose("reminders") : undefined} /></TabsContent>
           {showDeferredCustomerTabs && <TabsContent value="sales" className="crm-customer-pane"><CustomerSales customerId={c.id} /></TabsContent>}
           {showDeferredCustomerTabs && <TabsContent value="family-privacy" className="crm-customer-pane"><CustomerFamilyPanel customerId={c.id} canWrite={can("customers.edit")} /><CustomerPrivacyPanel customerId={c.id} canWrite={can("customers.edit")} canManageCommunications={can("communications.manage")} /></TabsContent>}
           <TabsContent value="history" className="crm-customer-pane">

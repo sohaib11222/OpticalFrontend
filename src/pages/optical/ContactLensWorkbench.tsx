@@ -1,6 +1,10 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { ArrowRightCircle, Barcode, Binoculars } from "lucide-react";
 import { api, useSession } from "@/auth/session";
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { useApiResource } from "@/hooks/use-api-resource";
 import { useTranslation } from "@/i18n";
 import type { Page } from "../../../../contracts/customers";
@@ -21,24 +25,33 @@ type Eye = "dx" | "sx";
 type Item = {id:number;name:string;barcode:string|null;sku:string;brand:string;material?:string|null;color?:string|null;supplier?:{name:string}|null;price_minor:number;price_decimals:number};
 type Selection = {eye:Eye;prefix:"pro"|"len"|"for";barcode:boolean};
 
-function Catalog({selection, initial, it, onClose, onSelect}:{
-  selection:Selection; initial:string;it:boolean;onClose:()=>void;onSelect:(item:Item)=>void;
+function Catalog({selection, initial, it, open, onClose, onSelect}:{
+  selection:Selection; initial:string;it:boolean;open:boolean;onClose:()=>void;onSelect:(item:Item)=>void;
 }) {
-  const control = useRef<HTMLDialogElement>(null);
+  const origin = useRef(document.activeElement);
+  const title = it ? "Ricerca catalogo" : "Catalog lookup";
+  const searchId = useId();
   const [search,setSearch] = useState(initial);
   const [query,setQuery] = useState(initial);
-  useEffect(()=>{control.current?.showModal();},[]);
   useEffect(()=>{const id = window.setTimeout(()=>setQuery(search.trim()),250);return ()=>window.clearTimeout(id);},[search]);
-  const data=useApiResource<Page<Item>>("/products?"+new URLSearchParams({search:query,status:"active",per_page:"20"}));
+  const data=useApiResource<Page<Item>>(open ? "/products?"+new URLSearchParams({search:query,status:"active",per_page:"20"}) : null);
   const items=selection.barcode && query ? data.data?.data.filter(x=>x.barcode===query) : data.data?.data;
-  return <dialog ref={control} className="cl-catalog" onCancel={(e)=>{e.preventDefault();onClose();}} aria-label={it?"Ricerca catalogo":"Catalog lookup"}>
-    <label className="cl-field"><span>{selection.barcode ? "Barcode" : it?"Prodotto, SKU o marchio":"Product, SKU or brand"}</span><input autoFocus value={search} maxLength={150} onChange={e=>setSearch(e.target.value)}/></label>
-    {data.error && <p role="alert">{it?"Catalogo non disponibile.":"Catalog unavailable."}</p>}
-    {data.loading && <p role="status">{it?"Ricerca…":"Searching…"}</p>}
-    <div className="cl-catalog-results">{!data.loading && items?.map(x=><button type="button" className="crm-sheet-command" key={x.id} onClick={()=>onSelect(x)}>{[x.name,x.brand,x.barcode||x.sku].filter(Boolean).join(" · ")}</button>)}</div>
-    {!data.loading && !data.error && !items?.length && <p>{it?"Nessun risultato":"No matches"}</p>}
-    <button type="button" className="crm-sheet-command" onClick={onClose}>{it?"Chiudi":"Close"}</button>
-  </dialog>;
+  return <Dialog open={open} onOpenChange={nextOpen => { if (!nextOpen) onClose(); }}>
+    <DialogContent className="cl-catalog max-w-xl max-h-[85dvh] overflow-y-auto"
+      onCloseAutoFocus={event => { if (origin.current instanceof HTMLElement && origin.current.isConnected) { event.preventDefault(); origin.current.focus(); } }}>
+      <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription className="sr-only">{it ? "Seleziona un prodotto attivo" : "Select an active product"}</DialogDescription></DialogHeader>
+      <DialogBody>
+        <Label htmlFor={searchId}>{selection.barcode ? "Barcode" : it?"Prodotto, SKU o marchio":"Product, SKU or brand"}</Label>
+        <Input id={searchId} autoFocus value={search} maxLength={150} onChange={event=>setSearch(event.target.value)} />
+        {data.error && <p role="alert">{it?"Catalogo non disponibile.":"Catalog unavailable."}</p>}
+        {data.loading && <p role="status">{it?"Ricerca.":"Searching."}</p>}
+        <div className="cl-catalog-results">{!data.loading && items?.map(item=><Button type="button" variant="outline" key={item.id}
+          onClick={()=>onSelect(item)}>{[item.name,item.brand,item.barcode||item.sku].filter(Boolean).join(" · ")}</Button>)}</div>
+        {!data.loading && !data.error && !items?.length && <p>{it?"Nessun risultato":"No matches"}</p>}
+      </DialogBody>
+      <DialogFooter><Button type="button" variant="outline" onClick={onClose}>{it?"Annulla":"Cancel"}</Button></DialogFooter>
+    </DialogContent>
+  </Dialog>;
 }
 
 export default function ContactLensWorkbench({customerId,model,onChange,tab,onTab,editing,controls,operator,date,onDocuments}:{
@@ -52,7 +65,13 @@ export default function ContactLensWorkbench({customerId,model,onChange,tab,onTa
   const [copyingRx,setCopyingRx]=useState(false);
   const fetchController=useRef<AbortController|null>(null);
   useEffect(()=>()=>fetchController.current?.abort(),[]);
-  const [lookup,setLookup]=useState<Selection|null>(null);
+  const [lookup,setLookup]=useState<{ selection:Selection; open:boolean; key:number }|null>(null);
+  const openLookup=(selection:Selection)=>setLookup(current=>({selection,open:true,key:(current?.key??0)+1}));
+  const closeLookup=()=>setLookup(current=>current?{...current,open:false}:null);
+  const [confirmation,setConfirmation]=useState<{ open:boolean; message:string; action:()=>void; origin:Element|null }|null>(null);
+  const confirmAction=(message:string, action:()=>void)=>setConfirmation({open:true,message,action,origin:document.activeElement});
+  const dismissConfirmation=()=>setConfirmation(current=>current?{...current,open:false}:null);
+  const cancelButton=useRef<HTMLButtonElement>(null);
   const tabs=it?itTabs:enTabs;
   const uid=useId();
   const permitted=!!user?.permissions.includes("products.read");
@@ -84,8 +103,8 @@ export default function ContactLensWorkbench({customerId,model,onChange,tab,onTa
       {grid(6,...[["rb1","R.B.1"],["rb2","R.B.2"],["diam","Diam."],["zo","Z.O."]].map(([key,name])=>field(p+"_"+key,name,"number")),field(p+"_flangia",local("Flange","Flangia")),field(p+"_varie",local("Other","Varie")))}
       {grid(5,...[["s",local("Sphere","Sfera")],["c",local("Cylinder","Cilindro")],["a",local("Axis","Asse")],["add","Add."]].map(([key,name])=>field(p+"_"+key,name,"number")),field(p+"_tipo",local("Lens type","Tipo lente"),"select",types,typesEn))}
       <div className="cl-barcode">
-        <button type="button" className={cls} disabled={!editable||!permitted} aria-label={local("Catalog lookup","Ricerca catalogo")} onClick={()=>setLookup({eye,prefix:"pro",barcode:false})}><Binoculars/></button>
-        <button type="button" className={cls} disabled={!editable||!permitted} aria-label={local("Barcode lookup","Ricerca codice a barre")} onClick={()=>setLookup({eye,prefix:"pro",barcode:true})}><Barcode/></button>
+        <button type="button" className={cls} disabled={!editable||!permitted} aria-label={local("Catalog lookup","Ricerca catalogo")} onClick={()=>openLookup({eye,prefix:"pro",barcode:false})}><Binoculars/></button>
+        <button type="button" className={cls} disabled={!editable||!permitted} aria-label={local("Barcode lookup","Ricerca codice a barre")} onClick={()=>openLookup({eye,prefix:"pro",barcode:true})}><Barcode/></button>
         {field(p+"_barcode",local("Barcode","Codice a barre"))}{field(p+"_marca",local("Brand","Marca"))}
       </div>
       {grid(2,field(p+"_prodotto",local("Product","Prodotto")),field(p+"_durata",local("Duration","Durata"),"select",durations,durationsEn))}
@@ -95,18 +114,25 @@ export default function ContactLensWorkbench({customerId,model,onChange,tab,onTa
   const copy=()=>{
     const prefix=tab===0?"pre":"pro";
     const keys=Object.keys(fields).filter(k=>k.startsWith(prefix+"_dx_")).map(k=>k.slice(prefix.length+4));
-    if(!keys.length || !window.confirm(local("Copy right-eye values to the left eye? This replaces the fields being copied.","Copiare i valori dell’occhio destro nel sinistro? I campi copiati saranno sostituiti.")))return;
-    update(lensTransfer(fields,prefix+"_dx",prefix+"_sx",keys));
-    notify(local("Copied right to left. Review before saving.","Valori copiati da DX a SX. Verificare prima di salvare."));
+    if (!editable || !keys.length) return;
+    confirmAction(local("Copy right-eye values to the left eye? This replaces the fields being copied.","Copiare i valori dell'occhio destro nel sinistro? I campi copiati saranno sostituiti."),()=>{
+      update(lensTransfer(fields,prefix+"_dx",prefix+"_sx",keys));
+      notify(local("Copied right to left. Review before saving.","Valori copiati da DX a SX. Verificare prima di salvare."));
+    });
   };
   const toDef=()=>{
-    if(!window.confirm(local("Transfer the trial data to definitive lenses?","Trasferire i dati della prova alle lenti definitive?")))return;
-    update({...lensTransfer(fields,"pro_dx","len_dx",trialsKeys),...lensTransfer(fields,"pro_sx","len_sx",trialsKeys)});
-    onTab(2);
-    notify(local("Trial transferred. Review and save the definitive lenses.","Prova trasferita. Verificare e salvare le lenti definitive."));
+    if (!editable) return;
+    confirmAction(local("Transfer the trial data to definitive lenses?","Trasferire i dati della prova alle lenti definitive?"),()=>{
+      update({...lensTransfer(fields,"pro_dx","len_dx",trialsKeys),...lensTransfer(fields,"pro_sx","len_sx",trialsKeys)});
+      onTab(2);
+      notify(local("Trial transferred. Review and save the definitive lenses.","Prova trasferita. Verificare e salvare le lenti definitive."));
+    });
   };
-  const loadRx=async ()=>{
-    if(!window.confirm(local("Fill empty Trials fields from this customer's latest finalized optometry?","Compilare i campi vuoti con le misure optometriche finalizzate più recenti?")))return;
+  const loadRx=()=>{
+    if (!editable || copyingRx) return;
+    confirmAction(local("Fill empty Trials fields from this customer's latest finalized optometry?","Compilare i campi vuoti con le misure optometriche finalizzate più recenti?"),()=>void applyRx());
+  };
+  const applyRx=async ()=>{
     const controller = new AbortController();
     fetchController.current = controller;
     setCopyingRx(true);
@@ -133,17 +159,18 @@ export default function ContactLensWorkbench({customerId,model,onChange,tab,onTa
     }catch{if(!controller.signal.aborted)notify(local("Could not load optometry.","Impossibile caricare l’optometria."));}finally{if(!controller.signal.aborted)setCopyingRx(false);}
   };
   const applyProduct=(item:Item)=>{
-    if(!lookup)return;
-    const p=lookup.prefix+"_"+lookup.eye+"_";
+    if(!lookup?.open)return;
+    const {prefix,eye}=lookup.selection;
+    const p=prefix+"_"+eye+"_";
     const patch:LensFields={[p+"barcode"]:item.barcode||"",[p+"marca"]:item.brand||"",[p+"prodotto"]:item.name};
-    if(lookup.prefix==="len"){
+    if(prefix==="len"){
       if(item.material)patch[p+"materiale"]=item.material;
       if(item.color)patch[p+"colore"]=item.color;
       if(item.supplier?.name)patch[p+"fornitore"]=item.supplier.name;
     }
-    if(lookup.prefix==="for" && item.supplier?.name)patch[p+"fornitore"]=item.supplier.name;
+    if(prefix==="for" && item.supplier?.name)patch[p+"fornitore"]=item.supplier.name;
     update(patch);
-    setLookup(null);
+    closeLookup();
   };
   const focusedKeys=(event:React.KeyboardEvent<HTMLButtonElement>,i:number)=>{
     let next=i;
@@ -172,10 +199,20 @@ export default function ContactLensWorkbench({customerId,model,onChange,tab,onTa
       </> : model && <ContactLensPrototypeTabs tab={tab as 2|3|4|5} it={it} editing={editable} fields={fields} update={update}
         controls={model.controls} updateControls={next=>{if(editable)onChange(current=>current?{...current,controls:next}:current);}} goTo={onTab}
         canPrint={!!user?.permissions.includes("optical.print")}
-        notify={notify} openDocuments={onDocuments} catalog={permitted?(eye,prefix)=>setLookup({eye,prefix,barcode:false}):undefined}/>}
+        notify={notify} confirmAction={confirmAction} openDocuments={onDocuments} catalog={permitted?(eye,prefix)=>openLookup({eye,prefix,barcode:false}):undefined}/>}
       {!model&&<p role="alert">{local("This workspace version cannot be edited here. Existing data has not changed.","Questa versione non è modificabile qui. I dati non sono stati cambiati.")}</p>}
       {status&&<p role="status">{status}</p>}
-      {lookup&&<Catalog selection={lookup} it={it} initial={v(lookup.prefix+"_"+lookup.eye+(lookup.barcode?"_barcode":"_prodotto"))} onClose={()=>setLookup(null)} onSelect={applyProduct}/>}
+      {confirmation && <Dialog open={confirmation.open} onOpenChange={open=>{if(!open)dismissConfirmation();}}>
+        <DialogContent role="alertdialog" onOpenAutoFocus={event=>{event.preventDefault();cancelButton.current?.focus();}}
+          onCloseAutoFocus={event=>{if(confirmation.origin instanceof HTMLElement && confirmation.origin.isConnected){event.preventDefault();confirmation.origin.focus();}}}>
+          <DialogHeader><DialogTitle>{t("common.confirm")}</DialogTitle><DialogDescription>{confirmation.message}</DialogDescription></DialogHeader>
+          <DialogFooter>
+            <Button type="button" ref={cancelButton} variant="outline" onClick={dismissConfirmation}>{t("common.cancel")}</Button>
+            <Button type="button" onClick={()=>{if(confirmation.open){dismissConfirmation();confirmation.action();}}}>{t("common.confirm")}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>}
+      {lookup&&<Catalog key={lookup.key} open={lookup.open} selection={lookup.selection} it={it} initial={v(lookup.selection.prefix+"_"+lookup.selection.eye+(lookup.selection.barcode?"_barcode":"_prodotto"))} onClose={closeLookup} onSelect={applyProduct}/>}
     </section>
     <nav className="cl-rail" role="tablist" aria-orientation="vertical" aria-label={t("optical.kind.contact_lens")}>{tabs.map((name,i)=><button
       type="button" key={i} role="tab" id={uid+"-tab-"+i} aria-selected={i===tab} aria-controls={uid+"-panel"}

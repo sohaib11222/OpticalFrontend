@@ -1,0 +1,46 @@
+/* Inventory field and table layout inside the shared (payment-style) dialog. */
+.crm-procurement-dialog[role=dialog] { max-width: min(680px, calc(100vw - 20px)); }
+.crm-procurement-dialog.crm-procurement-dialog-wide[role=dialog] { max-width: min(890px, calc(100vw - 20px)); }
+.crm-procurement-dialog .crm-procurement-dialog-body { display:grid; gap:6px; min-width:0; padding:7px; }
+.crm-procurement-dialog .crm-procurement-dialog-body [role=alert] { color:#a0242e; overflow-wrap:anywhere; }
+.crm-procurement-dialog .crm-procurement-fields {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:end; gap:5px;
+  min-width:0; margin:0; padding:0; border:0;
+}
+.crm-procurement-dialog .crm-procurement-fields > *, .crm-procurement-dialog fieldset, .crm-procurement-dialog form { min-width:0; }
+.crm-procurement-dialog :is(.crm-procurement-fields > label, .crm-procurement-search, .crm-procurement-fields > div:has(> label[for])) { display:grid; min-width:0; gap:0; }
+.crm-procurement-dialog :is(.crm-procurement-fields > label > span, .crm-procurement-search > span, .crm-procurement-fields > div > label[for]) {
+  border:1px solid var(--crm-line,#a8b4c4); border-bottom:0; margin:0;
+  padding:2px 5px; background:var(--crm-band,#dce6f5); color:var(--crm-accent,#25486e); font-size:11px;
+}
+.crm-procurement-dialog :is(.crm-procurement-fields, .crm-procurement-search) :is(input:not([type=checkbox]), select) {
+  width:100%; min-width:0; min-height:27px; height:27px; margin:0;
+  padding:2px 5px; border:1px solid var(--crm-line,#a8b4c4); border-radius:0;
+  color:var(--crm-ink,#192332); background:var(--crm-paper,#fff); font:inherit;
+}
+.crm-procurement-dialog .crm-procurement-checks { display:flex; flex-wrap:wrap; gap:5px 12px; min-height:27px; align-items:center; }
+.crm-procurement-dialog .crm-procurement-checks > label { display:inline-flex; align-items:center; gap:4px; min-width:0; }
+.crm-procurement-dialog .crm-procurement-panel { border:1px solid var(--crm-line,#a8b4c4); }
+.crm-procurement-dialog .crm-procurement-panel > h3 { background:var(--crm-title,#b9cce2); color:var(--crm-accent,#25486e); font-weight:700; padding:4px 6px; }
+.crm-procurement-dialog .crm-procurement-panel > :is(fieldset,p) { padding:5px; }
+.crm-procurement-dialog .crm-procurement-transfer-line { grid-template-columns:minmax(0,3fr) minmax(78px,1fr) auto; }
+.crm-procurement-dialog .crm-procurement-inline-actions { display:flex; margin:5px 0; }
+.crm-procurement-dialog .po-grid { margin-top:4px; }
+.crm-procurement-dialog [data-slot=table-container] { min-width:0; }
+.crm-procurement-dialog :is(td,th) { white-space:normal; }
+.crm-procurement-dialog tr > :is(td,th) { padding:4px 6px; border:1px solid var(--crm-grid,#bfcbda); font-size:12px; }
+.crm-procurement-dialog thead th { background:var(--crm-band,#dce6f5); font-weight:700; }
+.crm-procurement-dialog tbody tr:nth-child(even) { background:var(--crm-frame,#edf1f7); }
+.crm-procurement-dialog .crm-supplier-pagination { margin-top:0; }
+.crm-procurement-dialog :is(button,input,select):focus-visible { outline:2px solid var(--crm-focus,#245483); outline-offset:-2px; }
+.crm-inventory-command {
+  display:inline-flex; min-height:27px; max-width:100%; gap:5px; justify-content:flex-start; align-items:center;
+  overflow-wrap:anywhere; white-space:normal; border-radius:0; text-align:start;
+}
+.crm-inventory-command > svg { width:13px; height:13px; flex:none; }
+.crm-stock-receiving { display:flex; justify-content:space-between; gap:5px; align-items:center; flex-wrap:wrap; }
+.crm-stock-receiving p { font-size:12px; }
+@media(max-width:560px) {
+  .crm-procurement-dialog :is(.crm-procurement-fields,.crm-procurement-transfer-line) { grid-template-columns:minmax(0,1fr); }
+  .crm-procurement-dialog .po-grid table { min-width:400px; }
+}

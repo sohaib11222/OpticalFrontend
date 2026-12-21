@@ -86,3 +86,14 @@
   .crm-finance-desk .fa-tabs { width: 100%; }
   .crm-finance-desk .fa-tabs button { flex: 1 1 45%; min-width: 0; }
 }
+
+/* The payment form is portaled outside the Administration tab. */
+.crm-payable-payment-modal .crm-payable-payment-body { display: grid; gap: 7px; }
+.crm-payable-payment-modal form { display: grid; gap: 8px; min-width: 0; }
+.crm-payable-payment-modal fieldset { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); min-width: 0; margin: 0; padding: 0; gap: 7px; border: 0; }
+.crm-payable-payment-modal .fa-field { display: grid; min-width: 0; }
+.crm-payable-payment-modal .fa-field > span { padding: 2px 5px; background: linear-gradient(#eff4fb,#d3e0f1); border: 1px solid #c5cfdc; border-bottom: 0; color: #265175; }
+.crm-payable-payment-modal .fa-field :is(input,select) { min-width: 0; width: 100%; min-height: 29px; padding: 3px 5px; border: 1px solid #c5cfdc; border-radius: 0; color: #192330; background: white; font: inherit; }
+.crm-payable-payment-modal fieldset:disabled { opacity: .7; }
+.crm-payable-payment-modal .crm-payable-payment-error { margin: 0; color: #a12525; }
+@media (max-width: 430px) { .crm-payable-payment-modal fieldset { grid-template-columns: 1fr; } }

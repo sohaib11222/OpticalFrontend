@@ -2,7 +2,7 @@ import type { VistaStatus } from "../../../../contracts/vista";
 import SourceLinks from "@/pages/integrations/SourceLinks";
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { Download, Minus, Plus, Search, Grid2X2, List, FolderTree, RefreshCw } from "lucide-react";
+import { Minus, Plus, Search, Grid2X2, List, FolderTree, RefreshCw } from "lucide-react";
 import { api, useSession } from "@/auth/session";
 import { toast } from "sonner";
 import { useTranslation } from "@/i18n";
@@ -15,14 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { CsvDateRangeDialog } from "@/components/crm-csv-export";
 import {
   Table,
   TableHeader,
@@ -69,6 +62,7 @@ export default function ProductList({ grid = false }: { grid?: boolean }) {
   const [checkingCategories, setCheckingCategories] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState("");
   const [exportFrom, setExportFrom] = useState(inputDateToday);
   const [exportTo, setExportTo] = useState(inputDateToday);
   const [adjustingProduct, setAdjustingProduct] = useState<number | null>(null);
@@ -110,11 +104,13 @@ export default function ProductList({ grid = false }: { grid?: boolean }) {
     }
   };
   const exportProducts = async () => {
+    if (!canExport || exporting) return;
     if (!exportFrom || !exportTo || exportFrom > exportTo) {
-      toast.error(t("products.exportDateInvalid"));
+      setExportError(t("products.exportDateInvalid"));
       return;
     }
     setExporting(true);
+    setExportError("");
     try {
       const result = await api.request<{ filename: string; csv: string }>(
         "/record-output/products?" + new URLSearchParams({ purpose: "export", from: exportFrom, to: exportTo }),
@@ -127,7 +123,7 @@ export default function ProductList({ grid = false }: { grid?: boolean }) {
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       setExportOpen(false);
     } catch (cause) {
-      toast.error(cause instanceof Error ? translateError(cause.message) : t("products.exportFailed"));
+      setExportError(cause instanceof Error ? translateError(cause.message) : t("products.exportFailed"));
     } finally {
       setExporting(false);
     }
@@ -301,29 +297,21 @@ export default function ProductList({ grid = false }: { grid?: boolean }) {
           <Link to={productGridUrl(true, params)} aria-label={t("products.gridViewAria")} aria-current={grid ? "page" : undefined}>
             <Grid2X2 aria-hidden="true"/>{local("Grid", "Griglia")}
           </Link>
-          {canExport && <button type="button" onClick={() => setExportOpen(true)}>
-            <Download aria-hidden="true"/>{t("products.exportCsv")}
-          </button>}
+          {canExport && <CsvDateRangeDialog
+            title={t("products.exportProducts")} description={t("products.exportDescription")}
+            caption={t("products.exportCsv")} cancelLabel={t("common.cancel")} busyLabel={t("common.loading")}
+            fromLabel={t("products.exportFrom")} toLabel={t("products.exportTo")}
+            from={exportFrom} to={exportTo}
+            onFrom={(value) => { setExportFrom(value); setExportError(""); }}
+            onTo={(value) => { setExportTo(value); setExportError(""); }}
+            toRequired busy={exporting} error={exportError} open={exportOpen}
+            onOpenChange={(open) => { setExportOpen(open); setExportError(""); }}
+            onSubmit={() => void exportProducts()}
+          />}
           <Link to="/product-categories"><FolderTree aria-hidden="true"/>{t("nav.categories")}</Link>
           <button type="button" onClick={r.reload} disabled={r.loading}><RefreshCw aria-hidden="true"/>{t("common.refresh")}</button>
         </aside>
       </div>
-      <Dialog open={exportOpen} onOpenChange={(open) => { if (!exporting) setExportOpen(open); }}>
-        <DialogContent className="crm-home crm-catalogue-export">
-          <DialogHeader>
-            <DialogTitle>{t("products.exportProducts")}</DialogTitle>
-            <DialogDescription>{t("products.exportDescription")}</DialogDescription>
-          </DialogHeader>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-2"><Label htmlFor="products-export-from">{t("products.exportFrom")}</Label><Input id="products-export-from" type="date" value={exportFrom} max={exportTo || undefined} onChange={(event) => setExportFrom(event.target.value)} /></div>
-            <div className="space-y-2"><Label htmlFor="products-export-to">{t("products.exportTo")}</Label><Input id="products-export-to" type="date" value={exportTo} min={exportFrom || undefined} onChange={(event) => setExportTo(event.target.value)} /></div>
-          </div>
-          <DialogFooter>
-            <Button type="button" variant="outline" disabled={exporting} onClick={() => setExportOpen(false)}>{t("common.cancel")}</Button>
-            <Button type="button" disabled={exporting} onClick={() => void exportProducts()}><Download className="size-4" />{exporting ? t("common.loading") : t("products.exportCsv")}</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }

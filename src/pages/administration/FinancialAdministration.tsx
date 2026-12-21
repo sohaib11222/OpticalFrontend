@@ -1,9 +1,12 @@
-import { useId, useState, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
+import { CsvDateRangeDialog } from "@/components/crm-csv-export";
 import { useSearchParams } from "react-router-dom";
 import { api, useSession } from "@/auth/session";
 import { useApiResource } from "@/hooks/use-api-resource";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useTranslation } from "@/i18n";
 import type { Page } from "../../../../contracts/customers";
 import { FiscalDocuments, ComplianceRegister } from "./FiscalCompliancePanels";
@@ -82,14 +85,25 @@ function Payables() {
   const [draft, setDraft] = useState(emptyPayable);
   const [payment, setPayment] = useState(emptyPayment);
   const [paying, setPaying] = useState(false);
+  const [paymentError, setPaymentError] = useState("");
+  const paymentOpener = useRef<HTMLButtonElement | null>(null);
+  const register = useRef<HTMLDivElement | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const detail = selected.data?.data;
   const entry = detail ?? rows.find(p => p.id === activeId);
-  const start = (id: number, pay: boolean) => {
-    if (busy) return;
-    setSelectedId(id); setPaying(pay); setPayment(emptyPayment()); setError("");
+  const start = (id: number) => { if (!busy) setSelectedId(id); };
+  const beginPayment = (id: number, opener: HTMLButtonElement) => {
+    if (busy || !write) return;
+    paymentOpener.current = opener;
+    setSelectedId(id);
+    setPayment(emptyPayment());
+    setPaymentError("");
+    if (id === activeId) selected.reload();
+    setPaying(true);
   };
+  const closePayment = () => setPaying(false);
+
   async function save() {
     if (!write || busy || list.loading || !draft.reference || !draft.amount || !draft.due_on) return;
     setBusy(true); setError("");
@@ -105,15 +119,15 @@ function Payables() {
   }
   const payableNow = Boolean(detail?.summary && detail.summary.balance_minor > 0 && detail.summary.effective_status !== "void");
   async function recordPayment() {
-    if (!write || !detail || !payableNow || !payment.amount || busy || selected.loading || selected.error) return;
-    setBusy(true); setError("");
+    if (!paying || !write || !detail || !payableNow || !payment.amount || !payment.paid_on || busy || selected.loading || selected.error) return;
+    setBusy(true); setPaymentError("");
     try {
       await api.post(`/administration/payables/${detail.id}/payments`, {
         ...payment, version: detail.version, reference: payment.reference || null, creation_key: crypto.randomUUID(),
       });
-      setPaying(false); setPayment(emptyPayment()); list.reload(); selected.reload(); toast.success(t("admin.paymentRecorded"));
+      closePayment(); list.reload(); selected.reload(); toast.success(t("admin.paymentRecorded"));
     } catch (cause) {
-      setError(cause instanceof Error ? translateError(cause.message) : t("admin.paymentFailed"));
+      setPaymentError(cause instanceof Error ? translateError(cause.message) : t("admin.paymentFailed"));
       selected.reload();
     } finally { setBusy(false); }
   }
@@ -133,34 +147,25 @@ function Payables() {
       </Panel>
       <Panel title={t("admin.payableTitle")}>
         <ResourceState resource={list} empty={!rows.length ? t("admin.noPayables") : undefined} />
-        {rows.length > 0 && <div className="fa-table-scroll" tabIndex={0} aria-label={t("admin.payables")}>
+        {rows.length > 0 && <div ref={register} className="fa-table-scroll" tabIndex={0} aria-label={t("admin.payables")}>
           <table aria-label={t("admin.payables")}><thead><tr>
             <th>{t("admin.due")}</th><th>{t("admin.supplierReference")}</th><th>{t("admin.invoice")}</th><th className="fa-money">{t("admin.totalAmount")}</th><th>{t("common.status")}</th><th>{t("common.actions")}</th>
           </tr></thead><tbody>{rows.map(p => {
             const record = p.id === detail?.id ? detail : p;
             return <tr key={p.id} data-selected={p.id === activeId}>
               <td>{formatDate(p.due_on)}</td>
-              <td><button type="button" className="fa-record" aria-pressed={p.id === activeId} disabled={busy} onClick={() => start(p.id, false)}>{p.reference}</button><small>{p.supplier?.name ?? t("admin.unassignedSupplier")}</small></td>
+              <td><button type="button" className="fa-record" aria-pressed={p.id === activeId} disabled={busy} onClick={() => start(p.id)}>{p.reference}</button><small>{p.supplier?.name ?? t("admin.unassignedSupplier")}</small></td>
               <td>{p.invoice_number ?? "—"}</td><td className="fa-money">{money(p)}</td><td>{status(record)}</td>
-              <td>{write && record.status !== "void" && (record.summary?.balance_minor ?? record.amount_minor) > 0 && <button className="fa-command" type="button" disabled={busy || list.loading} onClick={() => start(p.id, true)}>{t("admin.pay")}</button>}</td>
+              <td>{write && record.status !== "void" && (record.summary?.balance_minor ?? record.amount_minor) > 0 && <button className="fa-command" type="button" disabled={busy || list.loading} onClick={event => beginPayment(p.id, event.currentTarget)}>{t("admin.pay")}</button>}</td>
             </tr>;
           })}</tbody></table>
         </div>}
       </Panel>
     </div>
-    {write && <Panel title={paying && entry ? t("admin.recordPayment", { reference: entry.reference }) : t("admin.addPayable")}>
+    {write && <Panel title={t("admin.addPayable")}>
       <div className="fa-right">
         {error && <p role="alert" className="fa-error">{error}</p>}
-        {paying ? <form onSubmit={event => { event.preventDefault(); void recordPayment(); }}><fieldset disabled={busy || !payableNow || selected.loading || Boolean(selected.error)}>
-          <Field label={t("admin.amount")} type="number" value={payment.amount} onChange={amount => setPayment(v => ({ ...v, amount }))} />
-          <Choice label={t("admin.method")} value={payment.method} onChange={method => setPayment(v => ({ ...v, method }))} options={methods.map(v => [v, t(`cart.method.${v}`)])} />
-          <Field label={t("admin.paymentDate")} type="date" value={payment.paid_on} onChange={paid_on => setPayment(v => ({ ...v, paid_on }))} />
-          <Field label={t("admin.reference")} max={150} value={payment.reference} onChange={reference => setPayment(v => ({ ...v, reference }))} />
-          <button className="fa-command fa-primary" type="submit" disabled={!payment.amount || !payment.paid_on}>{t("admin.postPayment")}</button>
-        </fieldset>
-          {detail && !payableNow && !selected.loading && <p className="fa-message" role="status">{t("admin.desktop.noBalance")}</p>}
-          <button className="fa-command fa-wide" type="button" disabled={busy} onClick={() => { setPaying(false); setError(""); }}>{t("common.cancel")}</button>
-        </form> : <form onSubmit={event => { event.preventDefault(); void save(); }}><fieldset disabled={busy || list.loading}>
+        <form onSubmit={event => { event.preventDefault(); void save(); }}><fieldset disabled={busy || list.loading}>
           <Choice label={t("admin.supplierOptional")} value={draft.supplier_id} onChange={supplier_id => setDraft(v => ({ ...v, supplier_id }))} options={[["", t("admin.unassignedSupplier")], ...(suppliers.data?.data ?? []).map(s => [String(s.id), s.name + " · " + s.code] as const)]} />
           {suppliers.error && <ResourceState resource={suppliers} />}
           <Field label={t("admin.referenceDescription")} max={120} value={draft.reference} onChange={reference => setDraft(v => ({ ...v, reference }))} />
@@ -169,9 +174,42 @@ function Payables() {
           <Field label={t("admin.due")} type="date" value={draft.due_on} onChange={due_on => setDraft(v => ({ ...v, due_on }))} />
           <label className="fa-field"><span>{t("admin.desktop.notes")}</span><textarea rows={2} maxLength={4000} value={draft.notes} onChange={e => setDraft(v => ({ ...v, notes: e.target.value }))} /></label>
           <button className="fa-command fa-primary" type="submit" disabled={!draft.reference || !draft.amount || !draft.due_on}>{t("admin.addPayable")}</button>
-        </fieldset></form>}
+        </fieldset></form>
       </div>
     </Panel>}
+    <Dialog open={write && paying} onOpenChange={open => { if (!open && !busy) closePayment(); }}>
+      <DialogContent
+        className="crm-payable-payment-modal sm:max-w-lg"
+        onCloseAutoFocus={event => {
+          event.preventDefault();
+          const opener = paymentOpener.current;
+          if (opener?.isConnected && !opener.disabled) opener.focus();
+          else register.current?.focus();
+        }}
+      >
+        <DialogHeader>
+          <DialogTitle>{t("admin.recordPayment", { reference: entry?.reference ?? "-" })}</DialogTitle>
+          <DialogDescription>{t("admin.desktop.remaining")}: {detail?.summary ? money(detail, detail.summary.balance_minor) : "-"}</DialogDescription>
+        </DialogHeader>
+        <form onSubmit={event => { event.preventDefault(); void recordPayment(); }} aria-busy={busy || selected.loading}>
+          <DialogBody className="crm-payable-payment-body">
+            <ResourceState resource={selected} />
+            {paymentError && <p role="alert" className="crm-payable-payment-error">{paymentError}</p>}
+            {detail && !payableNow && !selected.loading && <p role="status">{t("admin.desktop.noBalance")}</p>}
+            <fieldset disabled={busy || !payableNow || selected.loading || Boolean(selected.error)}>
+              <Field label={t("admin.amount")} type="number" value={payment.amount} onChange={amount => setPayment(v => ({ ...v, amount }))} />
+              <Choice label={t("admin.method")} value={payment.method} onChange={method => setPayment(v => ({ ...v, method }))} options={methods.map(v => [v, t(`cart.method.${v}`)])} />
+              <Field label={t("admin.paymentDate")} type="date" value={payment.paid_on} onChange={paid_on => setPayment(v => ({ ...v, paid_on }))} />
+              <Field label={t("admin.reference")} max={150} value={payment.reference} onChange={reference => setPayment(v => ({ ...v, reference }))} />
+            </fieldset>
+          </DialogBody>
+          <DialogFooter>
+            <Button variant="outline" type="button" disabled={busy} onClick={closePayment}>{t("common.cancel")}</Button>
+            <Button type="submit" disabled={busy || !payableNow || selected.loading || Boolean(selected.error) || !payment.amount || !payment.paid_on}>{t("admin.postPayment")}</Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   </div>;
 }
 
@@ -183,7 +221,10 @@ function CashAndBank() {
   const canExport = Boolean(user?.permissions.includes("accounting.export"));
   const cash = useApiResource<Page<CashMovement>>("/administration/cash-movements");
   const [draft, setDraft] = useState(emptyMovement);
-  const [dateRange, setDateRange] = useState<{ from: string; to: string } | null>(null);
+  const [dateRange, setDateRange] = useState(() => ({ from: today().slice(0, 8) + "01", to: today() }));
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState("");
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -203,8 +244,8 @@ function CashAndBank() {
     } finally { setBusy(false); }
   }
   async function exportCsv() {
-    if (!canExport || busy || !dateRange?.from || !dateRange.to || dateRange.to < dateRange.from) return;
-    setBusy(true); setError("");
+    if (!canExport || busy || exporting || !dateRange.from || !dateRange.to || dateRange.to < dateRange.from) return;
+    setExporting(true); setExportError("");
     const { from, to } = dateRange;
     try {
       const response = await fetch(`/api/v1/administration/accountant-export?${new URLSearchParams({ from, to })}`, { credentials: "same-origin" });
@@ -216,10 +257,10 @@ function CashAndBank() {
       const link = document.createElement("a");
       link.href = url; link.download = `accountant-${from}-${to}.csv`; link.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-      setDateRange(null);
+      setExportOpen(false);
     } catch (cause) {
-      setError(cause instanceof Error ? translateError(cause.message) : t("admin.exportFailed"));
-    } finally { setBusy(false); }
+      setExportError(cause instanceof Error ? translateError(cause.message) : t("admin.exportFailed"));
+    } finally { setExporting(false); }
   }
   return <div className="fa-grid">
     <div className="fa-left">
@@ -244,16 +285,9 @@ function CashAndBank() {
         </table></div>}
       </Panel>
     </div>
-    {(write || canExport) && <Panel title={dateRange ? t("admin.exportCsv") : write ? t("admin.recordMovement") : t("common.actions")}>
+    {(write || canExport) && <Panel title={write ? t("admin.recordMovement") : t("common.actions")}>
       <div className="fa-right">
         {error && <p role="alert" className="fa-error">{error}</p>}
-        {dateRange ? <form onSubmit={event => { event.preventDefault(); void exportCsv(); }}><fieldset disabled={busy}>
-          <Field label={t("admin.exportFrom")} type="date" value={dateRange.from} onChange={from => setDateRange({ ...dateRange, from })} />
-          <Field label={t("admin.exportTo")} type="date" value={dateRange.to} onChange={to => setDateRange({ ...dateRange, to })} />
-          {dateRange.to < dateRange.from && dateRange.to && <p className="fa-error" role="alert">{t("admin.desktop.invalidDates")}</p>}
-          <button className="fa-command fa-primary" type="submit" disabled={!dateRange.from || !dateRange.to || dateRange.to < dateRange.from}>{t("admin.exportCsv")}</button>
-          <button className="fa-command" type="button" onClick={() => { setDateRange(null); setError(""); }}>{t("common.cancel")}</button>
-        </fieldset></form> : <>
           {write && <form onSubmit={event => { event.preventDefault(); void save(); }}><fieldset disabled={busy || cash.loading}>
             <Choice label={t("admin.kind")} value={draft.kind} onChange={kind => setDraft(v => ({ ...v, kind }))} options={["daily_receipt", "bank_movement", "expense", "adjustment"].map(v => [v, t(`admin.kind.${v}`)])} />
             <Choice label={t("admin.direction")} value={draft.direction} onChange={direction => setDraft(v => ({ ...v, direction }))} options={["in", "out"].map(v => [v, t(`admin.direction.${v}`)])} />
@@ -264,8 +298,24 @@ function CashAndBank() {
             <Field label={t("admin.reason")} max={2000} value={draft.reason} onChange={reason => setDraft(v => ({ ...v, reason }))} />
             <button className="fa-command fa-primary" type="submit" disabled={!draft.amount || !draft.reason || !draft.occurred_on}>{t("admin.recordMovement")}</button>
           </fieldset></form>}
-          {canExport && <button className="fa-command fa-wide" type="button" disabled={busy || cash.loading} onClick={() => { setError(""); setDateRange({ from: today().slice(0, 8) + "01", to: today() }); }}>{t("admin.exportCsv")}</button>}
-        </>}
+          {canExport && <CsvDateRangeDialog
+            title={t("admin.exportCsv")} caption={t("admin.exportCsv")}
+            cancelLabel={t("common.cancel")} busyLabel={t("common.loading")}
+            fromLabel={t("admin.exportFrom")} toLabel={t("admin.exportTo")}
+            from={dateRange.from} to={dateRange.to} toRequired
+            onFrom={(from) => { setDateRange((current) => ({ ...current, from })); setExportError(""); }}
+            onTo={(to) => { setDateRange((current) => ({ ...current, to })); setExportError(""); }}
+            busy={exporting} triggerDisabled={busy || cash.loading}
+            submitDisabled={!dateRange.from || !dateRange.to || dateRange.to < dateRange.from}
+            error={dateRange.to && dateRange.to < dateRange.from ? t("admin.desktop.invalidDates") : exportError}
+            open={exportOpen}
+            onOpenChange={(open) => {
+              setExportError("");
+              if (open) setDateRange({ from: today().slice(0, 8) + "01", to: today() });
+              setExportOpen(open);
+            }}
+            onSubmit={() => void exportCsv()}
+          />}
       </div>
     </Panel>}
   </div>;

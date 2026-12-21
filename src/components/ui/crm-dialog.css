@@ -1,0 +1,129 @@
+:where(.crm-dialog, .crm-sheet) {
+  --crm-dialog-paper: var(--crm-paper, hsl(var(--background)));
+  --crm-dialog-ink: var(--crm-ink, hsl(var(--foreground)));
+  --crm-dialog-band: var(--crm-band, #d8e3f6);
+  --crm-dialog-band-strong: var(--crm-band-strong, #bcd0e9);
+  --crm-dialog-line: var(--crm-line, #a9b2bf);
+  --crm-dialog-accent: var(--crm-accent, #1f4370);
+  --crm-dialog-selected: var(--crm-selected, #c9ddf3);
+  background: var(--crm-dialog-paper);
+  color: var(--crm-dialog-ink);
+  border-color: var(--crm-dialog-line);
+  font: 13px/1.35 var(--crm-font, Tahoma, "Segoe UI", Arial, sans-serif);
+}
+.crm-dialog {
+  transform: translate(-50%, -50%);
+  transform-origin: center;
+  overscroll-behavior: contain;
+}
+.crm-dialog[data-state="open"] { animation: crm-dialog-enter 180ms ease-out backwards; }
+.crm-dialog[data-state="closed"] { animation: crm-dialog-exit 150ms ease-in both; pointer-events: none; }
+.crm-dialog-overlay[data-state="open"] { animation: crm-overlay-enter 180ms ease-out backwards; }
+.crm-dialog-overlay[data-state="closed"] { animation: crm-overlay-exit 150ms ease-in both; pointer-events: none; }
+@keyframes crm-dialog-enter {
+  from { transform: translate(-50%, -50%) scale(.95); opacity: 0; }
+  to { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+}
+@keyframes crm-dialog-exit {
+  from { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+  to { transform: translate(-50%, -50%) scale(.95); opacity: 0; }
+}
+@keyframes crm-overlay-enter { from { opacity: 0; } to { opacity: 1; } }
+@keyframes crm-overlay-exit { from { opacity: 1; } to { opacity: 0; } }
+:where(.crm-dialog__header, .crm-sheet__header) {
+  min-height: 32px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  padding: 5px 42px 5px 8px;
+  color: var(--crm-dialog-accent);
+  background: linear-gradient(var(--crm-dialog-band),var(--crm-dialog-band-strong));
+  border-bottom: 1px solid var(--crm-dialog-line);
+  text-align: start;
+}
+:where(.crm-dialog__title) { margin: 0; color: var(--crm-dialog-accent); font: inherit; font-weight: 700; }
+:where(.crm-dialog__description) { margin: 0; color: inherit; font-size: 12px; line-height: 1.35; overflow-wrap: anywhere; }
+:where(.crm-dialog__body) { padding: 8px; min-width: 0; }
+.crm-dialog > :where(:not(.crm-dialog__header,.crm-dialog__footer,.crm-dialog__body,.crm-dialog__close,.sr-only)) {
+  min-width: 0;
+  margin-inline: 8px;
+}
+.crm-dialog > :where(:not(.crm-dialog__header,.crm-dialog__footer,.crm-dialog__body,.crm-dialog__close,.sr-only)):nth-last-child(2) { margin-bottom: 8px; }
+:where(.crm-dialog__footer) {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 6px 8px;
+  border-top: 1px solid var(--crm-dialog-line);
+  background: var(--crm-frame, var(--crm-dialog-paper));
+}
+:where(.crm-dialog__close) {
+  position: absolute;
+  inset-inline-end: 6px;
+  top: 5px;
+  width: 24px;
+  height: 23px;
+  display: grid;
+  place-items: center;
+  border-radius: 0;
+  border: 1px solid var(--crm-dialog-line);
+  background: var(--crm-dialog-paper);
+  color: var(--crm-dialog-accent);
+}
+.crm-dialog__close:hover { background: var(--crm-dialog-selected); }
+:is(.crm-dialog, .crm-sheet) :is(input:not([type=checkbox],[type=radio],[type=hidden],[role=combobox]), select, textarea, button[role=combobox]) {
+  min-width: 0;
+  min-height: 27px;
+  height: auto;
+  border-radius: 0;
+  border: 1px solid var(--crm-dialog-line);
+  color: var(--crm-dialog-ink);
+  background: var(--crm-dialog-paper);
+  padding: 3px 6px;
+  font: inherit;
+  box-shadow: none;
+}
+:is(.crm-dialog, .crm-sheet) label:has(+ :is(input:not([type=checkbox],[type=radio],[type=hidden]),select,textarea,button[role=combobox])) {
+  display: block;
+  color: var(--crm-dialog-accent);
+  border: 1px solid var(--crm-dialog-line);
+  background: linear-gradient(var(--crm-dialog-paper), var(--crm-dialog-band));
+  padding: 2px 5px;
+  font: inherit;
+  font-size: 11px;
+}
+:is(.crm-dialog, .crm-sheet) :is([data-ui-button]:not([data-ui-variant=link],[data-ui-variant=ghost],[data-ui-size=icon])) {
+  min-height: 26px;
+  height: auto;
+  padding: 3px 8px;
+  border: 1px solid var(--crm-dialog-line);
+  border-radius: 0;
+  background: linear-gradient(var(--crm-dialog-paper), var(--crm-control, #e7e8eb));
+  color: var(--crm-dialog-ink);
+  font: inherit;
+  box-shadow: none;
+  white-space: normal;
+}
+:is(.crm-dialog, .crm-sheet) :is([data-ui-button][data-ui-variant=default]:not([data-ui-size=icon])) { background: var(--crm-dialog-selected); color: var(--crm-dialog-accent); font-weight: 700; }
+:is(.crm-dialog, .crm-sheet) :is([data-ui-button][data-ui-variant=destructive]) { background: #a0242e; color: white; }
+:where(.crm-dialog, .crm-sheet) :where(button,input,select,textarea,a):focus-visible {
+  outline: 2px solid var(--crm-focus, #2864a2);
+  outline-offset: -2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .crm-dialog[data-state], .crm-sheet[data-state], .crm-dialog-overlay[data-state] { animation: none !important; transition: none !important; }
+}
+
+.crm-dialog__header:where(:has(> [data-testid="language-toggle"])) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+.crm-dialog__header > :where([data-testid="language-toggle"]) {
+  width: 26px;
+  height: 24px;
+  border-radius: 0;
+}

@@ -1,3 +1,4 @@
+import { ActionConfirmation } from "@/components/ui/action-confirmation";
 import { useEffect, useState, type ReactNode } from "react";
 import { LoaderCircle, RefreshCw, Unplug, UsersRound } from "lucide-react";
 import { toast } from "sonner";
@@ -57,6 +58,7 @@ export default function VistaPage() {
   const [search, setSearch] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [confirmDisconnect, setConfirmDisconnect] = useState(false);
   const [selectedCustomers, setSelectedCustomers] = useState<number[]>([]);
   const [identityFixes, setIdentityFixes] = useState<IdentityFix[]>([]);
   const [editingIdentity, setEditingIdentity] = useState<IdentityFix | null>(null);
@@ -99,14 +101,15 @@ export default function VistaPage() {
   }
 
   async function disconnect() {
-    if (busy || !canConnect || !connected || !window.confirm(t("vista.disconnectConfirm"))) return;
+    if (busy || !canConnect || !connected) return;
     setBusy(true); setError("");
     try {
       await api.post("/integrations/vista/disconnect");
+      setConfirmDisconnect(false);
       refresh();
     } catch (cause) {
       setError(translateError(cause instanceof Error ? cause.message : t("vista.actionFailed")));
-    } finally { setBusy(false); }
+    } finally { setConfirmDisconnect(false); setBusy(false); }
   }
 
   async function importCustomers() {
@@ -246,7 +249,7 @@ export default function VistaPage() {
       <aside className="crm-home-actions crm-vista-actions" aria-label={t("vista.actions")}>
         <h2 className="crm-home-band">{t("vista.actions")}</h2>
         {view === "connection" && canConnect && (connected
-          ? <button type="button" disabled={busy} onClick={() => void disconnect()}><Unplug aria-hidden="true" />{t("vista.disconnect")}</button>
+          ? <button type="button" disabled={busy} onClick={() => setConfirmDisconnect(true)}><Unplug aria-hidden="true" />{t("vista.disconnect")}</button>
           : <div className="crm-vista-connect"><VistaSignIn connect /></div>)}
         <button type="button" onClick={refresh} disabled={busy || loadingConnection || loadingRecords}><RefreshCw aria-hidden="true" />{t("common.refresh")}</button>
         {canImport && <button type="button" disabled={busy || !selectedCustomers.length || !rows.data} onClick={() => void importCustomers()}>
@@ -255,6 +258,7 @@ export default function VistaPage() {
       </aside>
       </>}
     </div>
+    <ActionConfirmation open={confirmDisconnect} title={t("vista.disconnect")} description={t("vista.disconnectConfirm")} action={t("vista.disconnect")} danger busy={busy} onClose={() => setConfirmDisconnect(false)} onConfirm={() => void disconnect()} />
     <Dialog open={identityFixes.length > 0} onOpenChange={(open) => { if (!open && !busy) { setIdentityFixes([]); setEditingIdentity(null); } }}>
       <DialogContent className="crm-vista-dialog">
         <DialogHeader><DialogTitle className="crm-home-band">{t("vista.customerDetailsTitle")}</DialogTitle><DialogDescription>{t("vista.customerDetailsDescription")}</DialogDescription></DialogHeader>

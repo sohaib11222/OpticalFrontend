@@ -23,6 +23,7 @@ export default function ProcurementHub() {
     setParams(current => {
       const next = new URLSearchParams(current);
       next.set("section", section);
+      next.delete("receiptOrder");
       return next;
     });
   }

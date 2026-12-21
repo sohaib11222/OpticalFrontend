@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { FileUp } from "lucide-react";
 import { api } from "@/auth/session";
 import { ApiError } from "../../../../contracts/session";
 import type { OpticalRecord } from "../../../../contracts/optical";
@@ -8,7 +9,9 @@ import CustomerPicker from "@/components/customer-picker";
 import {
   Dialog,
   DialogContent,
+  DialogBody,
   DialogHeader,
+  DialogFooter,
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
@@ -17,6 +20,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { useTranslation } from "@/i18n";
+import "./document-upload-desktop.css";
+
+const MAX_FILE_BYTES = 10 * 1024 * 1024;
 
 function RecordPicker({
   customer,
@@ -92,13 +98,49 @@ function RecordPicker({
 }
 
 export default function DocumentUpload({
+  open,
   customerId,
   onClose,
   onSaved,
+  returnFocus,
+}: {
+  open: boolean;
+  customerId?: number;
+  onClose: () => void;
+  onSaved: () => void;
+  returnFocus: () => void;
+}) {
+  const { t } = useTranslation();
+  const [busy, setBusy] = useState(false);
+
+  return (
+    <Dialog open={open} onOpenChange={next => { if (!next && !busy) onClose(); }}>
+      <DialogContent className="crm-document-upload-modal sm:max-w-2xl" onCloseAutoFocus={event => {
+        event.preventDefault();
+        returnFocus();
+      }}>
+        <DialogHeader>
+          <DialogTitle>{t("documents.uploadTitle")}</DialogTitle>
+          <DialogDescription>{t("documents.uploadDescription")}</DialogDescription>
+        </DialogHeader>
+        <DocumentUploadForm customerId={customerId} onClose={onClose} onSaved={onSaved} busy={busy} setBusy={setBusy} />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function DocumentUploadForm({
+  customerId,
+  onClose,
+  onSaved,
+  busy,
+  setBusy,
 }: {
   customerId?: number;
   onClose: () => void;
   onSaved: () => void;
+  busy: boolean;
+  setBusy: (value: boolean) => void;
 }) {
   const { t, translateError } = useTranslation();
   const [key] = useState(() => crypto.randomUUID());
@@ -110,14 +152,14 @@ export default function DocumentUpload({
   const [file, setFile] = useState<File | null>(null);
   const [message, setMessage] = useState("");
   const [messageKey, setMessageKey] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
     setMessage("");
     setMessageKey(null);
-    if (!file) return;
-    if (file.size > 10 * 1024 * 1024) {
+    if (!file || busy) return;
+    if (file.size > MAX_FILE_BYTES) {
       setMessageKey("documents.fileTooLarge");
       return;
     }
@@ -133,7 +175,7 @@ export default function DocumentUpload({
       if (record) body.set("optical_record_id", String(record));
       await api.request("/documents", { method: "POST", body });
       onSaved();
-} catch (e) {
+    } catch (e) {
       setMessage(
         e instanceof ApiError
           ? translateError([e.message, ...Object.values(e.errors).flat()].join(" "))
@@ -147,118 +189,70 @@ export default function DocumentUpload({
   };
 
   return (
-    <Dialog
-      open
-      onOpenChange={(v) => {
-        if (!v && !busy) onClose();
-      }}
-    >
-      <DialogContent className="sm:max-w-xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>{t("documents.uploadTitle")}</DialogTitle>
-          <DialogDescription>
-            {t("documents.uploadDescription")}
-          </DialogDescription>
-        </DialogHeader>
-        <form onSubmit={save} className="space-y-4">
-          <fieldset disabled={busy} className="space-y-4">
-            <div>
-              <Label htmlFor="document-file">{t("documents.file")}</Label>
-              <Input
-                id="document-file"
-                type="file"
-                required
-                accept=".pdf,.png,.jpg,.jpeg,.txt,.csv,.docx,.xlsx"
-                onChange={(e) => {
-                  const f = e.target.files?.[0] || null;
-                  setFile(f);
-                  if (!title && f) setTitle(f.name);
-                }}
-              />
-              <p className="text-sm text-muted-foreground">
-                {t("documents.acceptedTypes")} {t("documents.max25Mp")}.
-              </p>
-            </div>
-            <div>
-              <Label htmlFor="document-title">{t("documents.titleLabel")}</Label>
-              <Input
-                id="document-title"
-                required
-                maxLength={255}
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-              />
-            </div>
-            <div>
-              <Label htmlFor="document-category">{t("documents.category")}</Label>
-              <select
-                id="document-category"
-                className="h-9 w-full rounded-md border bg-background px-3"
-                value={category}
-                onChange={(e) => {
-                  setCategory(e.target.value);
-                  setRecord(null);
-                }}
-              >
-                <option value="document">{t("documents.categoryDocument")}</option>
-                <option value="customer_image">{t("documents.categoryCustomerImage")}</option>
-                <option value="glasses_image">{t("documents.categoryGlassesImage")}</option>
-              </select>
-            </div>
-            {!customerId && (
-              <CustomerPicker
-                id="document-customer"
-                value={customer}
-                onChange={(v) => {
-                  setCustomer(v);
-                  setRecord(null);
-                }}
-              />
-            )}
-            {customer && (
-              <RecordPicker
-                key={customer + category}
-                customer={customer}
-                category={category}
-                value={record}
-                onChange={setRecord}
-              />
-            )}
-            <div>
-              <Label htmlFor="document-description">{t("documents.description")}</Label>
-              <Textarea
-                id="document-description"
-                maxLength={2000}
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-              />
-            </div>
-          </fieldset>
-          {message && (
-            <p role="alert" className="text-destructive">
-              {message}
-            </p>
-          )}
-          {messageKey && (
-            <p role="alert" className="text-destructive">
-              {t(messageKey)}
-            </p>
-          )}
-          <div className="flex gap-2">
-            <Button type="submit" disabled={busy || !file}>
-              {busy ? t("documents.uploadingText") : t("documents.uploadDocumentBtn")}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={busy}
-              onClick={onClose}
-            >
-              {t("common.cancel")}
-            </Button>
+    <form onSubmit={save} className="du-form" aria-busy={busy}>
+      <DialogBody>
+        <fieldset disabled={busy} className="du-fields">
+          <div className="du-field du-full du-file">
+            <Label htmlFor="document-file"><FileUp aria-hidden="true" size={15} />{t("documents.file")}</Label>
+            <Input
+              id="document-file"
+              type="file"
+              required
+              accept=".pdf,.png,.jpg,.jpeg,.txt,.csv,.docx,.xlsx"
+              aria-describedby="document-file-types"
+              onChange={(e) => {
+                const f = e.target.files?.[0] || null;
+                setFile(f);
+                setMessage("");
+                setMessageKey(f && f.size > MAX_FILE_BYTES ? "documents.fileTooLarge" : null);
+                if (!title && f) setTitle(f.name);
+              }}
+            />
+            <p id="document-file-types">{t("documents.acceptedTypes")} {t("documents.max25Mp")}</p>
           </div>
-        </form>
-      </DialogContent>
-    </Dialog>
+          <div className="du-field">
+            <Label htmlFor="document-title">{t("documents.titleLabel")}</Label>
+            <Input id="document-title" required maxLength={255} value={title} onChange={(e) => setTitle(e.target.value)} />
+          </div>
+          <div className="du-field">
+            <Label htmlFor="document-category">{t("documents.category")}</Label>
+            <select id="document-category" value={category} onChange={(e) => {
+              setCategory(e.target.value);
+              setRecord(null);
+            }}>
+              <option value="document">{t("documents.categoryDocument")}</option>
+              <option value="customer_image">{t("documents.categoryCustomerImage")}</option>
+              <option value="glasses_image">{t("documents.categoryGlassesImage")}</option>
+            </select>
+          </div>
+          {!customerId && (
+            <div className="du-field du-full">
+              <CustomerPicker id="document-customer" value={customer} onChange={value => {
+                setCustomer(value);
+                setRecord(null);
+              }} />
+            </div>
+          )}
+          {customer && (
+            <div className="du-field du-full">
+              <RecordPicker key={customer + category} customer={customer} category={category} value={record} onChange={setRecord} />
+            </div>
+          )}
+          <div className="du-field du-full">
+            <Label htmlFor="document-description">{t("documents.description")}</Label>
+            <Textarea id="document-description" maxLength={2000} rows={3} value={description} onChange={e => setDescription(e.target.value)} />
+          </div>
+        </fieldset>
+        {(message || messageKey) && <p role="alert" className="du-error">{message || (messageKey ? t(messageKey) : "")}</p>}
+        {busy && <p role="status" className="du-status">{t("documents.uploadingText")}</p>}
+      </DialogBody>
+      <DialogFooter>
+        <Button type="button" variant="outline" disabled={busy} onClick={onClose}>{t("common.cancel")}</Button>
+        <Button type="submit" disabled={busy || !file || file.size > MAX_FILE_BYTES}>
+          <FileUp aria-hidden="true" />
+          {t("documents.uploadDocumentBtn")}
+        </Button>
+      </DialogFooter>
+    </form>
   );
 }

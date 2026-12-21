@@ -1,19 +1,22 @@
-import { useState } from "react";
+import { useRef, useState, type FormEvent } from "react";
+import { useSearchParams } from "react-router-dom";
+import { ArrowRightLeft, Boxes, MapPin } from "lucide-react";
 import { api, useSession } from "@/auth/session";
 import { useApiResource } from "@/hooks/use-api-resource";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { toast } from "sonner";
 import { useTranslation } from "@/i18n";
 import type { Page } from "../../../../contracts/customers";
 import type { Product } from "../../../../contracts/commerce";
-import { locationType, pageUrl, status, type Batch, type Location, type Transfer } from "./procurement-workbench-shared";
+import { locationType, pageUrl, status, type Batch, type Location, type PurchaseOrder, type Transfer } from "./procurement-workbench-shared";
 import { InventoryActions } from "./InventoryOperationsFrame";
 import "./procurement-stock-operations.css";
+import "./procurement-dialog.css";
 
 const emptyLocation = { code: "", name: "", location_type: "warehouse", active: true, is_default: false };
 const validQuantity = (n: number) => Number.isInteger(n) && n >= 1 && n <= 1000000;
@@ -23,6 +26,7 @@ export default function StockOperations() {
   const { user } = useSession();
   const canWrite = user?.permissions.includes("stock.write") === true;
   const canReadProducts = user?.permissions.includes("products.read") === true;
+  const canReceive = canWrite && user?.permissions.includes("procurement.read") === true && user.permissions.includes("procurement.write");
   const { t, translateError, language } = useTranslation();
   const tr = (en: string, it: string) => language === "it" ? it : en;
   const [locationKind, setLocationKind] = useState("");
@@ -39,26 +43,12 @@ export default function StockOperations() {
   const transfers = useApiResource<Page<Transfer>>(pageUrl("/stock-transfers", {
     page: String(transferPage), ...(transferStatus ? { status: transferStatus } : {}),
   }));
-  const [newLocation, setNewLocation] = useState(emptyLocation);
-  const [locationBusy, setLocationBusy] = useState(false);
-  const [locationError, setLocationError] = useState("");
-  const [transferOpen, setTransferOpen] = useState(false);
   const [pending, setPending] = useState<{ transfer: Transfer; action: TransferAction } | null>(null);
   const [transitionBusy, setTransitionBusy] = useState(false);
   const [transitionError, setTransitionError] = useState("");
   const allLocations = locations.data?.data ?? [];
   const visibleLocations = allLocations.filter(location => !locationKind || location.location_type === locationKind);
   const reason = (error: unknown, fallback: string) => error instanceof Error ? translateError(error.message) : fallback;
-  async function addLocation() {
-    if (!canWrite || locationBusy || !newLocation.code.trim() || !newLocation.name.trim()) return;
-    setLocationBusy(true);
-    setLocationError("");
-    try {
-      await api.post("/stock-locations", { ...newLocation, code: newLocation.code.trim(), name: newLocation.name.trim() });
-      setNewLocation(emptyLocation); locations.reload(); toast.success(t("inventoryOps.locationCreated"));
-    } catch (error) { setLocationError(reason(error, t("inventoryOps.locationCreateFailed"))); }
-    finally { setLocationBusy(false); }
-  }
   async function transition() {
     if (!canWrite || !pending || transitionBusy) return;
     const { transfer, action } = pending;
@@ -105,6 +95,10 @@ export default function StockOperations() {
             <TableBody>{batches.data?.data.map(batch => <TableRow key={batch.id}><TableCell>{batch.product?.name}<p className="text-xs text-muted-foreground">{batch.product?.sku}</p></TableCell><TableCell>{batch.lot_number}</TableCell><TableCell>{batch.location?.name}</TableCell><TableCell>{batch.quantity_on_hand}</TableCell><TableCell>{batch.expires_on || "—"}</TableCell></TableRow>)}</TableBody>
           </Table>
           {pages(batchPage, batches.data?.last_page, setBatchPage, batches.loading)}
+          <div className="crm-stock-receiving">
+            <p>{tr("Batch quantities and expiry dates are recorded when stock is received against a purchase order.", "Quantità e scadenza dei lotti si registrano quando si riceve la merce da un ordine di acquisto.")}</p>
+            {canReceive && <BatchReceivingDialog />}
+          </div>
         </CardContent>
       </Card>
       <Card><CardHeader><CardTitle>{t("inventoryOps.stockTransfers")}</CardTitle></CardHeader>
@@ -124,70 +118,172 @@ export default function StockOperations() {
     </div>
     {canWrite && <InventoryActions><div className="crm-stock-side">
       <Card><CardHeader><CardTitle>{t("desktop.actions")}</CardTitle></CardHeader><CardContent>
-        {canReadProducts ? <Button onClick={() => setTransferOpen(true)}>{t("inventoryOps.newTransfer")}</Button> : <p>{tr("Product access is required to select transfer items.", "Per selezionare gli articoli serve il permesso di lettura prodotti.")}</p>}
-      </CardContent></Card>
-      <Card><CardHeader><CardTitle>{tr("New location","Nuova sede")}</CardTitle></CardHeader><CardContent>
-        <label>{t("inventoryOps.code")}<Input maxLength={40} value={newLocation.code} onChange={e => setNewLocation(prev => ({...prev,code:e.target.value}))} /></label>
-        <label>{t("inventoryOps.locationName")}<Input maxLength={100} value={newLocation.name} onChange={e => setNewLocation(prev => ({...prev,name:e.target.value}))} /></label>
-        <label>{t("inventoryOps.locationType")} <select value={newLocation.location_type} onChange={e => setNewLocation(prev => ({...prev,location_type:e.target.value}))}>{typeOptions()}</select></label>
-        <label className="crm-stock-check"><input type="checkbox" checked={newLocation.active} onChange={e => setNewLocation(prev => ({...prev,active:e.target.checked}))} />{t("status.active")}</label>
-        <label className="crm-stock-check"><input type="checkbox" checked={newLocation.is_default} onChange={e => setNewLocation(prev => ({...prev,is_default:e.target.checked}))} />{t("inventoryOps.default")}</label>
-        {newLocation.is_default && <p>{tr("This will replace the current default location.", "Questa sede sostituirà quella predefinita.")}</p>}
-        {locationError && <p role="alert">{locationError}</p>}
-        <div className="crm-stock-buttons"><Button disabled={locationBusy || !newLocation.code.trim() || !newLocation.name.trim()} onClick={() => void addLocation()}>{t("inventoryOps.add")}</Button><Button variant="outline" disabled={locationBusy} onClick={() => {setNewLocation(emptyLocation);setLocationError("");}}>{t("inventoryOps.cancel")}</Button></div>
+        <LocationDialog onSaved={locations.reload} />
+        {canReadProducts ? <TransferDialog locations={allLocations} onSaved={() => {setTransferStatus("");setTransferPage(1);transfers.reload();}} /> : <p>{tr("Product access is required to select transfer items.", "Per selezionare gli articoli serve il permesso di lettura prodotti.")}</p>}
       </CardContent></Card>
     </div></InventoryActions>}
-    {canWrite && transferOpen && <TransferDialog locations={allLocations} onClose={() => setTransferOpen(false)} onSaved={() => {setTransferOpen(false);setTransferStatus("");setTransferPage(1);transfers.reload();}} />}
-    {canWrite && pending && <Dialog open onOpenChange={open => {if (!open && !transitionBusy) setPending(null);}}><DialogContent className="crm-stock-dialog"><DialogHeader>
+    {canWrite && pending && <Dialog open onOpenChange={open => {if (!open && !transitionBusy) setPending(null);}}><DialogContent className="crm-procurement-dialog"><DialogHeader>
       <DialogTitle>{t("inventoryOps." + pending.action)}</DialogTitle><DialogDescription>{pending.transfer.number} · {pending.transfer.from_location.name} → {pending.transfer.to_location.name}</DialogDescription>
-      </DialogHeader>{transitionError && <p role="alert">{transitionError}</p>}
-      <div className="crm-stock-buttons"><Button variant="outline" disabled={transitionBusy} onClick={() => setPending(null)}>{t("inventoryOps.cancel")}</Button><Button disabled={transitionBusy || !!transitionError} onClick={() => void transition()}>{t("inventoryOps." + pending.action)}</Button></div>
+      </DialogHeader>{transitionError && <p className="crm-procurement-dialog-body" role="alert">{transitionError}</p>}
+      <DialogFooter><Button variant="outline" size="sm" disabled={transitionBusy} onClick={() => setPending(null)}>{t("inventoryOps.cancel")}</Button><Button size="sm" disabled={transitionBusy || !!transitionError} onClick={() => void transition()}>{t("inventoryOps." + pending.action)}</Button></DialogFooter>
     </DialogContent></Dialog>}
   </div>;
 }
 
-function TransferDialog({ locations, onClose, onSaved }: { locations: Location[]; onClose: () => void; onSaved: () => void }) {
+function LocationDialog({ onSaved }: { onSaved: () => void }) {
+  const { language, t, translateError } = useTranslation();
+  const tr = (en: string, it: string) => language === "it" ? it : en;
+  const [open, setOpen] = useState(false), [busy, setBusy] = useState(false);
+  const lock = useRef(false);
+  const [draft, setDraft] = useState(emptyLocation);
+  const [error, setError] = useState("");
+  const change = (key: keyof typeof emptyLocation, value: string | boolean) => setDraft(current => ({ ...current, [key]: value }));
+  const valid = !!draft.code.trim() && !!draft.name.trim();
+  function changeOpen(next: boolean) {
+    if (!next && lock.current) return;
+    if (next) { setDraft(emptyLocation); setError(""); }
+    setOpen(next);
+  }
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!valid || lock.current) return;
+    lock.current = true; setBusy(true); setError("");
+    try {
+      await api.post("/stock-locations", { ...draft, code: draft.code.trim(), name: draft.name.trim() });
+      setOpen(false); onSaved(); toast.success(t("inventoryOps.locationCreated"));
+    } catch (error) { setError(error instanceof Error ? translateError(error.message) : t("inventoryOps.locationCreateFailed")); }
+    finally { lock.current = false; setBusy(false); }
+  }
+  const title = tr("New location", "Nuova sede");
+  return <Dialog open={open} onOpenChange={changeOpen}>
+    <DialogTrigger asChild><Button className="crm-inventory-command" size="sm"><MapPin aria-hidden="true" />{title}</Button></DialogTrigger>
+    <DialogContent className="crm-procurement-dialog">
+      <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription>{tr("Create a stock location for this shop.", "Crea una sede di magazzino per questo negozio.")}</DialogDescription></DialogHeader>
+      <form onSubmit={submit}>
+        <div className="crm-procurement-dialog-body">
+          <fieldset disabled={busy} className="crm-procurement-fields">
+            <label><span>{t("inventoryOps.code")}</span><Input maxLength={40} value={draft.code} onChange={e => change("code", e.target.value)} /></label>
+            <label><span>{t("inventoryOps.locationName")}</span><Input maxLength={100} value={draft.name} onChange={e => change("name", e.target.value)} /></label>
+            <label><span>{t("inventoryOps.locationType")}</span><select aria-label={t("inventoryOps.locationType")} value={draft.location_type} onChange={e => change("location_type", e.target.value)}>{["warehouse", "store", "lab"].map(kind => <option key={kind} value={kind}>{locationType(t, kind)}</option>)}</select></label>
+            <div className="crm-procurement-checks">
+              <label><input type="checkbox" checked={draft.active} onChange={e => change("active", e.target.checked)} />{t("status.active")}</label>
+              <label><input type="checkbox" checked={draft.is_default} onChange={e => change("is_default", e.target.checked)} />{t("inventoryOps.default")}</label>
+            </div>
+          </fieldset>
+          {draft.is_default && <p role="status">{tr("This will replace the current default location.", "Questa sede sostituirà quella predefinita.")}</p>}
+          {error && <p role="alert">{error}</p>}
+        </div>
+        <DialogFooter><Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => changeOpen(false)}>{t("inventoryOps.cancel")}</Button><Button type="submit" size="sm" disabled={busy || !valid}>{t("inventoryOps.add")}</Button></DialogFooter>
+      </form>
+    </DialogContent>
+  </Dialog>;
+}
+
+function BatchReceivingDialog() {
+  const { language, t, translateError } = useTranslation();
+  const tr = (en: string, it: string) => language === "it" ? it : en;
+  const [, setParams] = useSearchParams();
+  const [open, setOpen] = useState(false);
+  const [state, setState] = useState("ordered");
+  const [page, setPage] = useState(1);
+  const [selection, setSelection] = useState("");
+  const orders = useApiResource<Page<PurchaseOrder>>(open ? pageUrl("/purchase-orders", { status: state, page: String(page) }) : null);
+  const selected = orders.data?.data.find(order => String(order.id) === selection);
+  function changeOpen(next: boolean) {
+    if (next) { setState("ordered"); setPage(1); setSelection(""); }
+    setOpen(next);
+  }
+  function continueToReceipt() {
+    if (!selected || orders.loading || orders.error) return;
+    setOpen(false);
+    setParams(current => {
+      const next = new URLSearchParams(current);
+      next.set("section", "orders"); next.set("receiptOrder", String(selected.id));
+      return next;
+    });
+  }
+  const title = tr("Receive a batch", "Ricevi un lotto");
+  return <Dialog open={open} onOpenChange={changeOpen}>
+    <DialogTrigger asChild><Button className="crm-inventory-command" variant="outline" size="sm"><Boxes aria-hidden="true" />{title}</Button></DialogTrigger>
+    <DialogContent className="crm-procurement-dialog">
+      <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription>{tr("Choose an open purchase order. Its receiving screen records the product, quantity, lot and expiry together.", "Scegli un ordine di acquisto aperto. La ricezione registra insieme prodotto, quantità, lotto e scadenza.")}</DialogDescription></DialogHeader>
+      <div className="crm-procurement-dialog-body">
+        <div className="crm-procurement-fields">
+          <label><span>{t("inventoryOps.status")}</span><select aria-label={t("inventoryOps.status")} value={state} onChange={e => {setState(e.target.value);setPage(1);setSelection("");}}>{["ordered", "partially_received"].map(value => <option key={value} value={value}>{status(t, value)}</option>)}</select></label>
+          <label><span>{t("inventoryOps.order")}</span><select aria-label={t("inventoryOps.order")} value={selection} disabled={orders.loading || !!orders.error} onChange={e => setSelection(e.target.value)}><option value="">{t("common.dash")}</option>{orders.data?.data.map(order => <option key={order.id} value={order.id}>{order.number} · {order.supplier.name} · {order.location.name}</option>)}</select></label>
+        </div>
+        {orders.loading && <p role="status">{t("common.loading")}</p>}
+        {orders.error && <div role="alert">{translateError(orders.error)} <Button type="button" size="sm" variant="outline" onClick={orders.reload}>{t("common.retry")}</Button></div>}
+        {!orders.loading && !orders.error && !orders.data?.data.length && <p role="status">{tr("No purchase orders are awaiting receipt in this status.", "Nessun ordine con questo stato è in attesa di ricezione.")}</p>}
+        {(orders.data?.last_page ?? 1) > 1 && <div className="crm-stock-pages">
+          <Button size="sm" variant="outline" disabled={orders.loading || page <= 1} onClick={() => {setPage(page - 1);setSelection("");}}>{t("common.previous")}</Button>
+          <span>{page} / {orders.data?.last_page}</span>
+          <Button size="sm" variant="outline" disabled={orders.loading || page >= (orders.data?.last_page ?? 1)} onClick={() => {setPage(page + 1);setSelection("");}}>{t("common.next")}</Button>
+        </div>}
+      </div>
+      <DialogFooter><Button size="sm" variant="outline" onClick={() => changeOpen(false)}>{t("inventoryOps.cancel")}</Button><Button size="sm" disabled={!selected || orders.loading || !!orders.error} onClick={continueToReceipt}>{tr("Open purchase order", "Apri ordine di acquisto")}</Button></DialogFooter>
+    </DialogContent>
+  </Dialog>;
+}
+
+function TransferDialog({ locations, onSaved }: { locations: Location[]; onSaved: () => void }) {
   const { t, translateError, language } = useTranslation();
   const tr = (en: string, it: string) => language === "it" ? it : en;
+  const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
-  const products = useApiResource<Page<Product>>(pageUrl("/products", { status: "active", per_page: "100", search }));
+  const products = useApiResource<Page<Product>>(open ? pageUrl("/products", { status: "active", per_page: "100", search }) : null);
   const [from, setFrom] = useState(""), [to, setTo] = useState("");
   const [lines, setLines] = useState<{ product_id: number; quantity: number; name: string }[]>([]);
   const [draft, setDraft] = useState({ product_id: 0, quantity: 1 });
-  const [key] = useState(() => crypto.randomUUID());
+  const request = useRef<{ fingerprint: string; key: string } | null>(null);
+  const lock = useRef(false);
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
   const canSave = !!from && !!to && from !== to && lines.length > 0;
   const candidate = products.data?.data.find(p => p.id === draft.product_id);
+  function changeOpen(next: boolean) {
+    if (!next && lock.current) return;
+    if (next) {
+      setFrom(""); setTo(""); setSearch(""); setLines([]); setDraft({product_id:0,quantity:1}); setError("");
+      request.current = null;
+    }
+    setOpen(next);
+  }
   async function save() {
-    if (busy || !canSave) return;
-    setBusy(true); setError("");
+    if (lock.current || !canSave) return;
+    const body = { from_location_id: Number(from), to_location_id: Number(to), items: lines.map(({product_id,quantity}) => ({product_id,quantity})) };
+    const fingerprint = JSON.stringify(body);
+    if (request.current?.fingerprint !== fingerprint) request.current = { fingerprint, key: crypto.randomUUID() };
+    lock.current = true; setBusy(true); setError("");
     try {
-      await api.post("/stock-transfers", { from_location_id: Number(from), to_location_id: Number(to), creation_key: key, items: lines.map(({product_id,quantity}) => ({product_id,quantity})) });
-      toast.success(t("inventoryOps.transferCreated")); onSaved();
+      await api.post("/stock-transfers", { ...body, creation_key: request.current.key });
+      toast.success(t("inventoryOps.transferCreated")); setOpen(false); onSaved();
     } catch (error) { setError(error instanceof Error ? translateError(error.message) : t("inventoryOps.transferCreateFailed")); }
-    finally { setBusy(false); }
+    finally { lock.current = false; setBusy(false); }
   }
   const options = (exclude: string) => locations.filter(l => l.active && String(l.id) !== exclude).map(l => <option key={l.id} value={l.id}>{l.name}</option>);
-  return <Dialog open onOpenChange={open => {if (!open && !busy) onClose();}}>
-    <DialogContent className="crm-stock-dialog max-h-[90vh] max-w-3xl overflow-y-auto">
+  return <Dialog open={open} onOpenChange={changeOpen}>
+    <DialogTrigger asChild><Button className="crm-inventory-command" size="sm"><ArrowRightLeft aria-hidden="true" />{t("inventoryOps.newTransfer")}</Button></DialogTrigger>
+    <DialogContent className="crm-procurement-dialog crm-procurement-dialog-wide">
       <DialogHeader><DialogTitle>{t("inventoryOps.newTransfer")}</DialogTitle><DialogDescription>{t("inventoryOps.transferDescription")}</DialogDescription></DialogHeader>
-      <div className="crm-stock-filters">
-        <label>{t("inventoryOps.fromLocation")}<select aria-label={t("inventoryOps.fromLocation")} value={from} disabled={busy} onChange={e => setFrom(e.target.value)}><option value="">—</option>{options(to)}</select></label>
-        <label>{t("inventoryOps.toLocation")}<select aria-label={t("inventoryOps.toLocation")} value={to} disabled={busy} onChange={e => setTo(e.target.value)}><option value="">—</option>{options(from)}</select></label>
+      <div className="crm-procurement-dialog-body">
+      <div className="crm-procurement-fields">
+        <label><span>{t("inventoryOps.fromLocation")}</span><select aria-label={t("inventoryOps.fromLocation")} value={from} disabled={busy} onChange={e => setFrom(e.target.value)}><option value="">—</option>{options(to)}</select></label>
+        <label><span>{t("inventoryOps.toLocation")}</span><select aria-label={t("inventoryOps.toLocation")} value={to} disabled={busy} onChange={e => setTo(e.target.value)}><option value="">—</option>{options(from)}</select></label>
       </div>
-      <label>{tr("Search active products","Cerca prodotti attivi")}<Input value={search} onChange={e => {setSearch(e.target.value);setDraft(prev => ({...prev,product_id:0}));}} /></label>
+      <label className="crm-procurement-search"><span>{tr("Search active products","Cerca prodotti attivi")}</span><Input value={search} onChange={e => {setSearch(e.target.value);setDraft(prev => ({...prev,product_id:0}));}} /></label>
       {products.loading && <p role="status">{t("common.loading")}</p>}
       {products.error && <p role="alert">{translateError(products.error)}</p>}
-      <div className="crm-stock-filters">
-        <label>{t("inventoryOps.product")}<select aria-label={t("inventoryOps.product")} value={draft.product_id || ""} disabled={busy} onChange={e => setDraft(prev => ({...prev,product_id:Number(e.target.value)}))}><option value="">—</option>{products.data?.data.map(p => <option key={p.id} value={p.id}>{p.name} · {p.sku}</option>)}</select></label>
-        <label>{t("inventoryOps.quantity")}<Input type="number" min={1} max={1000000} step={1} value={Number.isFinite(draft.quantity) ? draft.quantity : ""} disabled={busy} onChange={e => setDraft(prev => ({...prev,quantity:e.target.valueAsNumber}))} /></label>
+      <div className="crm-procurement-fields crm-procurement-transfer-line">
+        <label><span>{t("inventoryOps.product")}</span><select aria-label={t("inventoryOps.product")} value={draft.product_id || ""} disabled={busy} onChange={e => setDraft(prev => ({...prev,product_id:Number(e.target.value)}))}><option value="">—</option>{products.data?.data.map(p => <option key={p.id} value={p.id}>{p.name} · {p.sku}</option>)}</select></label>
+        <label><span>{t("inventoryOps.quantity")}</span><Input type="number" min={1} max={1000000} step={1} value={Number.isFinite(draft.quantity) ? draft.quantity : ""} disabled={busy} onChange={e => setDraft(prev => ({...prev,quantity:e.target.valueAsNumber}))} /></label>
         <Button variant="outline" disabled={busy || !candidate || !validQuantity(draft.quantity) || lines.length >= 100 || lines.some(line => line.product_id === draft.product_id)} onClick={() => {if (candidate) {setLines(prev => [...prev,{...draft,name:candidate.name}]);setDraft({product_id:0,quantity:1});}}}>{t("inventoryOps.addLine")}</Button>
       </div>
       <Table><TableHeader><TableRow><TableHead>{t("inventoryOps.product")}</TableHead><TableHead>{t("inventoryOps.quantity")}</TableHead><TableHead>{t("desktop.actions")}</TableHead></TableRow></TableHeader>
         <TableBody>{lines.map(line => <TableRow key={line.product_id}><TableCell>{line.name}</TableCell><TableCell>{line.quantity}</TableCell><TableCell><Button size="sm" variant="outline" disabled={busy} onClick={() => setLines(prev => prev.filter(item => item.product_id !== line.product_id))}>{t("inventoryOps.remove")}</Button></TableCell></TableRow>)}</TableBody>
       </Table>
       {error && <p role="alert">{error}</p>}
-      <div className="crm-stock-buttons"><Button variant="outline" disabled={busy} onClick={onClose}>{t("inventoryOps.cancel")}</Button><Button disabled={busy || !canSave} onClick={() => void save()}>{t("inventoryOps.createTransfer")}</Button></div>
+      </div>
+      <DialogFooter><Button size="sm" variant="outline" disabled={busy} onClick={() => changeOpen(false)}>{t("inventoryOps.cancel")}</Button><Button size="sm" disabled={busy || !canSave} onClick={() => void save()}>{t("inventoryOps.createTransfer")}</Button></DialogFooter>
     </DialogContent>
   </Dialog>;
 }

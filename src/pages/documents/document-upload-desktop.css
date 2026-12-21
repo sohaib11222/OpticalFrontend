@@ -1,0 +1,15 @@
+
+.crm-document-upload-modal .du-form { display: grid; min-width: 0; gap: 8px; }
+.crm-document-upload-modal .du-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 7px; min-width: 0; padding: 0; margin: 0; border: 0; }
+.crm-document-upload-modal .du-full { grid-column: 1 / -1; }
+.crm-document-upload-modal .du-field { display: grid; min-width: 0; align-content: start; }
+.crm-document-upload-modal .du-field > div { margin: 0; }
+.crm-document-upload-modal .du-field label { display: flex; align-items: center; gap: 4px; padding: 3px 5px; border: 1px solid #c5cfdc; border-bottom: 0; background: linear-gradient(#eff4fb,#d3e0f1); color: #265175; font-weight: 400; }
+.crm-document-upload-modal .du-field :is(input,select,textarea) { display: block; min-height: 29px; width: 100%; min-width: 0; padding: 4px 5px; border: 1px solid #c5cfdc; border-radius: 0; color: #192330; background: white; box-shadow: none; font: inherit; }
+.crm-document-upload-modal .du-field textarea { min-height: 58px; resize: vertical; }
+.crm-document-upload-modal .du-file input { height: auto; }
+.crm-document-upload-modal .du-file input::file-selector-button { margin-inline-end: 7px; padding: 3px 7px; border: 1px solid #a5b1bf; color: #192330; background: linear-gradient(#fff,#e8edf4); font: inherit; cursor: pointer; }
+.crm-document-upload-modal .du-file p { margin: 0; padding: 4px 5px; border: 1px solid #c5cfdc; border-top: 0; color: #475569; }
+.crm-document-upload-modal .du-error, .crm-document-upload-modal .du-status { margin: 0; }
+.crm-document-upload-modal .du-error { color: #a12525; }
+@media (max-width: 430px) { .crm-document-upload-modal .du-fields { grid-template-columns: 1fr; } }

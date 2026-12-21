@@ -68,3 +68,5 @@
 .crm-agenda-dialog label { color: var(--crm-accent); font-size: 12px; }
 @media (max-width: 1140px) { .crm-agenda-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 410px) { .crm-agenda-filters { grid-template-columns: minmax(0, 1fr); } }
+
+.crm-agenda-fixed-customer { display:block; padding:2px 4px; min-height:22px; overflow-wrap:anywhere; }

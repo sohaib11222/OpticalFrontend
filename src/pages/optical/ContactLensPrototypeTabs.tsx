@@ -9,6 +9,7 @@ type Props = {
   tab: 2 | 3 | 4 | 5; it: boolean; editing: boolean; fields: Fields;
   update: (patch: Fields) => void; controls: Checks; updateControls: (next: Checks) => void;
   goTo: (tab: number) => void; notify: (message: string) => void;
+  confirmAction: (message: string, action: () => void) => void;
   canPrint?: boolean; openDocuments?: () => void; catalog?: (eye: Eye, prefix: "len" | "for") => void;
 };
 type Pair = [string, string];
@@ -43,7 +44,7 @@ const lensKeys = new Set([...lensRows.flat(),...lensTail].map(d => d[0]));
 const transferKeys = supplyRows.flat().map(d => d[0]).filter(k => lensKeys.has(k));
 const serviceRowKey = (index: number) => "serv_" + index + "_barcode";
 
-export default function ContactLensPrototypeTabs({ tab, it, editing, fields, update, controls, updateControls, goTo, notify, canPrint, openDocuments, catalog }: Props) {
+export default function ContactLensPrototypeTabs({ tab, it, editing, fields, update, controls, updateControls, goTo, notify, confirmAction, canPrint, openDocuments, catalog }: Props) {
   const filename = String(fields.conf_file ?? "");
   const tr = (a: string, b: string) => it ? a : b;
   const value = (id: string) => String(fields[id] ?? "");
@@ -64,15 +65,20 @@ export default function ContactLensPrototypeTabs({ tab, it, editing, fields, upd
   const band = (a:string,b:string) => <h3 className="cl-proto-band">{tr(a,b)}</h3>;
   const panel = (eye: Eye, body: ReactNode) => <section key={eye} className="cl-proto-eye">{eye === "dx" ? band("Occhio Destro","Right Eye") : band("Occhio Sinistro","Left Eye")}{body}</section>;
   function copy(from: "len_dx" | "len", to: "len_sx" | "for", keys: Iterable<string>) {
-    if (!editing || !window.confirm(from === "len_dx" ? tr("Copiare i campi DX in SX sostituendo i dati presenti?","Copy right-eye fields to the left eye, replacing current values?") : tr("Trasferire i campi corrispondenti delle lenti nella fornitura?","Copy matching lens fields into supplies?"))) return;
-    const patch: Fields = {};
-    for (const key of keys) {
-      if (from === "len_dx") patch[to + "_" + key] = fields[from + "_" + key] ?? "";
-      else for (const e of eyes) patch[to + "_" + e + "_" + key] = fields[from + "_" + e + "_" + key] ?? "";
-    }
-    update(patch);
-    if (to === "for") goTo(5);
-    notify(tr("Dati copiati. Verificare prima della registrazione.","Fields copied. Review before saving."));
+    if (!editing) return;
+    const message = from === "len_dx"
+      ? tr("Copiare i campi DX in SX sostituendo i dati presenti?","Copy right-eye fields to the left eye, replacing current values?")
+      : tr("Trasferire i campi corrispondenti delle lenti nella fornitura?","Copy matching lens fields into supplies?");
+    confirmAction(message, () => {
+      const patch: Fields = {};
+      for (const key of keys) {
+        if (from === "len_dx") patch[to + "_" + key] = fields[from + "_" + key] ?? "";
+        else for (const e of eyes) patch[to + "_" + e + "_" + key] = fields[from + "_" + e + "_" + key] ?? "";
+      }
+      update(patch);
+      if (to === "for") goTo(5);
+      notify(tr("Dati copiati. Verificare prima della registrazione.","Fields copied. Review before saving."));
+    });
   }
   if (tab === 2) return <section className="cl-proto-tab">
     <div className="cl-proto-eyes">{eyes.map((eye) => {
