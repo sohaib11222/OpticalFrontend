@@ -30,6 +30,8 @@ import type { Page } from "../../../../contracts/customers";
 import { readProductFilters, productGridUrl } from "./product-list-filters";
 import "@/pages/dashboard/eCommerce/home-overview.css";
 import "./product-catalog-desktop.css";
+import { WarehouseLinks } from "./WarehouseLinks";
+import { readWarehouseCategory, warehouseCategoryLabel, warehouseProductUrl, type WarehouseProduct } from "./warehouse-product";
 
 function productStock(product: Product) {
   const balances = product.balances?.length ? product.balances : product.balance ? [product.balance] : [];
@@ -49,6 +51,7 @@ export default function ProductList({ grid = false }: { grid?: boolean }) {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const { search, status, stock, sort, category, page } = readProductFilters(params);
+  const warehouseCategory = readWarehouseCategory(params.get("warehouse_category"));
   const local = (en: string, it: string) => language === "it" ? it : en;
   const setFilter = (key: string, value: string | number | null, resetPage = true) => {
     setParams(current => {
@@ -70,7 +73,8 @@ export default function ProductList({ grid = false }: { grid?: boolean }) {
   if (status !== "all") q.set("status", status);
   if (stock !== "all") q.set("stock", stock);
   if (category) q.set("category_id", String(category));
-  const r = useApiResource<Page<Product>>("/products?" + q);
+  if (warehouseCategory) q.set("warehouse_category", warehouseCategory);
+  const r = useApiResource<Page<WarehouseProduct>>("/products?" + q);
   const vista = useApiResource<VistaStatus>(
     user?.permissions.includes("integrations.read")
       ? "/integrations/vista"
@@ -92,7 +96,7 @@ export default function ProductList({ grid = false }: { grid?: boolean }) {
         navigate("/product-categories?notice=category-required");
         return;
       }
-      navigate("/products/new");
+      navigate(warehouseProductUrl("/products/new", warehouseCategory));
     } catch (cause) {
       toast.error(
         cause instanceof Error
@@ -172,9 +176,10 @@ export default function ProductList({ grid = false }: { grid?: boolean }) {
               ["price_asc", t("products.sortPriceAsc")], ["price_desc", t("products.sortPriceDesc")],
             ]} onChange={v => setFilter("sort", v)} />
           </div>
+          <WarehouseLinks />
         </aside>
         <section className="crm-home-center" aria-labelledby="products-workbench-title">
-          <h1 className="crm-home-band" id="products-workbench-title">{t("nav.products")}</h1>
+          <h1 className="crm-home-band" id="products-workbench-title">{warehouseCategory ? warehouseCategoryLabel(warehouseCategory, language) : t("nav.products")}</h1>
           <div className="crm-home-content crm-catalogue-content">
             <div className="crm-catalogue-subtitle">
               <p>{t("products.pageSubtitle")}</p>
@@ -236,6 +241,7 @@ export default function ProductList({ grid = false }: { grid?: boolean }) {
                   {[
                     t("products.colProduct"),
                     t("products.colSku"),
+                    ...(warehouseCategory ? [local("Model / variant", "Modello / variante")] : []),
                     t("products.colCategory"),
                     t("products.locations"),
                     t("products.onHand"),
@@ -255,10 +261,16 @@ export default function ProductList({ grid = false }: { grid?: boolean }) {
                 {r.data?.data.map((p) => {
                   const stockTotals = productStock(p);
                   const adjusting = adjustingProduct === p.id;
+                  const specs = p.warehouse_attributes;
+                  const size = [specs?.frame_size, specs?.bridge_size, specs?.temple_length].filter(Boolean).join("-");
+                  const variant = [p.color, specs?.colour_code, size, specs?.sphere, specs?.base_curve].filter(Boolean).join(" / ");
                   return <TableRow key={p.id}>
                     <TableCell><Link className="font-medium underline" to={"/products/" + p.id}>{p.name}</Link>{p.brand && <small>{p.brand}</small>}</TableCell>
                     <TableCell className="whitespace-nowrap">{p.sku}</TableCell>
-                    <TableCell>{p.category.name}</TableCell>
+                    {warehouseCategory && <TableCell className="whitespace-nowrap">
+                      {p.model}{variant && <small>{variant}</small>}
+                    </TableCell>}
+                    <TableCell>{p.warehouse_category ? warehouseCategoryLabel(p.warehouse_category, language) : p.category.name}</TableCell>
                     <TableCell className="max-w-44 truncate" title={stockTotals.locations}>{stockTotals.locations || "—"}</TableCell>
                     <TableCell>{stockTotals.onHand}</TableCell>
                     <TableCell>{stockTotals.reserved}</TableCell>

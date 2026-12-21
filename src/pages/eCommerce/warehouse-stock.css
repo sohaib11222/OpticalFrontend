@@ -1,0 +1,8 @@
+.crm-warehouse-wide-table table { min-width: 900px; }
+.crm-warehouse-wide-table td:nth-child(n+9) { white-space: normal; }
+.crm-stock-balance-filters > * { min-width: 0; }
+.crm-stock-balance-filters button { margin: auto 0 0; min-height: 23px; border: 1px solid var(--crm-line); background: var(--crm-control); }
+.crm-warehouse-dialog-body { display: grid; gap: 7px; }
+.crm-warehouse-dialog-body label { display: grid; gap: 2px; min-width: 0; }
+.crm-warehouse-dialog-body .crm-warehouse-input { width: 100%; min-height: 25px; padding: 3px 5px; border: 1px solid var(--crm-line); background: var(--crm-paper); color: var(--crm-ink); }
+.crm-warehouse-dialog-body textarea { min-height: 64px; }

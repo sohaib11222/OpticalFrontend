@@ -2,7 +2,7 @@ import "./product-editor-desktop.css";
 import OperationsWorkspace from "@/pages/operations/OperationsWorkspace";
 import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api, useSession } from "@/auth/session";
 import { useTranslation } from "@/i18n";
 import { useApiResource } from "@/hooks/use-api-resource";
@@ -13,9 +13,13 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { CategoryPicker } from "./catalog-shared";
-import { decimal, type Category, type Product } from "../../../../contracts/commerce";
+import { decimal, type Category } from "../../../../contracts/commerce";
 import { ApiError } from "../../../../contracts/session";
 import type { Page } from "../../../../contracts/customers";
+import {
+  prepareWarehouseAttributes, readWarehouseCategory, warehouseCategories, warehouseCategoryLabel, warehouseCopy, warehouseDecimal, warehouseFieldLabel,
+  warehouseFields, warehouseProductUrl, type WarehouseAttribute, type WarehouseCategory, type WarehouseProduct,
+} from "./warehouse-product";
 type Values = {
   name: string;
   sku: string;
@@ -35,6 +39,14 @@ type Values = {
   category_id: number | null;
   low_stock_threshold: number;
   initial_quantity: number;
+  warehouse_category: WarehouseCategory | "";
+  warehouse_attributes: Partial<Record<WarehouseAttribute, string>>;
+  max_stock_threshold: number | null;
+  minimum_selling_price: string;
+  sale_price: string;
+  vat_rate: string;
+  front_image_id: number | null;
+  side_image_id: number | null;
 };
 export default function AddProduct() {
   const { id } = useParams();
@@ -42,7 +54,7 @@ export default function AddProduct() {
 }
 function EditProduct({ id }: { id: string }) {
   const { t, translateError } = useTranslation();
-  const r = useApiResource<{ data: Product }>("/products/" + id);
+  const r = useApiResource<{ data: WarehouseProduct }>("/products/" + id);
   return (
     <>
       {r.error && <p role="alert">{translateError(r.error)}</p>}
@@ -54,10 +66,14 @@ function EditProduct({ id }: { id: string }) {
     </>
   );
 }
-function ProductEditor({ product }: { product?: Product }) {
+function ProductEditor({ product }: { product?: WarehouseProduct }) {
   const { t, translateError, language } = useTranslation();
   const { user } = useSession();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const local = (en: string, it: string) => warehouseCopy(language, en, it);
+  const formPrice = (value: number | null | undefined) =>
+    value == null ? "" : decimal(value, product?.price_decimals ?? 2);
   const [key] = useState(() => crypto.randomUUID());
   const [checkingCategories, setCheckingCategories] = useState(!product);
   const suppliers = useApiResource<Page<{ id: number; name: string; code: string }>>(
@@ -111,6 +127,14 @@ function ProductEditor({ product }: { product?: Product }) {
       category_id: product?.category_id ?? null,
       low_stock_threshold: product?.low_stock_threshold ?? 1,
       initial_quantity: 0,
+      warehouse_category: product ? readWarehouseCategory(product.warehouse_category) : readWarehouseCategory(searchParams.get("warehouse_category")),
+      warehouse_attributes: product?.warehouse_attributes ?? {},
+      max_stock_threshold: product?.max_stock_threshold ?? null,
+      minimum_selling_price: formPrice(product?.minimum_selling_price_minor),
+      sale_price: formPrice(product?.sale_price_minor),
+      vat_rate: product?.vat_rate == null ? "" : String(product.vat_rate),
+      front_image_id: product?.front_image_id ?? null,
+      side_image_id: product?.side_image_id ?? null,
     },
   });
   const currency = product?.currency ?? user?.shop?.currency;
@@ -120,6 +144,22 @@ function ProductEditor({ product }: { product?: Product }) {
   )
     return <p role="alert">{t("error.cannotEditProducts")}</p>;
   const canCost = user.permissions.includes("financial.cost");
+  const canMargin = canCost && user.permissions.includes("financial.margin");
+  const warehouseCategory = form.watch("warehouse_category");
+  const fields = warehouseFields(warehouseCategory);
+  const gallery = product?.images?.filter(image => image.scan_status === "clean" && !image.archived_at) ?? [];
+  const backToCatalog = warehouseProductUrl("/products", warehouseCategory);
+  const stockLocationLink = "/inventory";
+  const readOnlyPricing = [
+    ...(canCost ? [
+      [local("Supplier list price", "Prezzo di listino fornitore"), formPrice(product?.supplier_list_price_minor)],
+      [local("Average purchase cost", "Costo medio di acquisto"), formPrice(product?.average_cost_minor)],
+    ] : []),
+    ...(canMargin ? [
+      [local("Markup", "Ricarico"), product?.markup_percent == null ? null : product.markup_percent + "%"],
+      [local("Profit margin", "Margine"), product?.profit_margin_percent == null ? null : product.profit_margin_percent + "%"],
+    ] : []),
+  ];
   if (product?.status === "archived")
     return (
       <div className="space-y-3">
@@ -136,7 +176,7 @@ function ProductEditor({ product }: { product?: Product }) {
   const field = (
     name: keyof Values,
     label: string,
-    options: { number?: boolean; max?: number } = {},
+    options: { number?: boolean; max?: number; optional?: boolean } = {},
   ) => (
     <div className="space-y-2" key={name}>
       <Label htmlFor={"product-" + name}>{label}</Label>
@@ -147,10 +187,10 @@ function ProductEditor({ product }: { product?: Product }) {
         step={options.number ? 1 : undefined}
         maxLength={options.max}
         {...form.register(name, {
-          required: name === "sku" ? false : t("products.requiredField", { label }),
+          required: name === "sku" || options.optional ? false : t("products.requiredField", { label }),
           ...(options.number
             ? {
-                valueAsNumber: true,
+                setValueAs: (value) => value === "" || value == null ? null : Number(value),
                 min: {
                   value: 0,
                   message: t("products.mustBeZeroOrGreater"),
@@ -173,15 +213,36 @@ function ProductEditor({ product }: { product?: Product }) {
       className="crm-product-edit"
       onSubmit={form.handleSubmit(async (values) => {
         try {
-          const { initial_quantity, optical_attributes, tags, cost, ...v } = values;
-          const r = await api.request<{ data: Product }>(
+          const { initial_quantity, optical_attributes, tags, cost, warehouse_category,
+            warehouse_attributes, minimum_selling_price, front_image_id, side_image_id, ...v } = values;
+          const keptOpticalAttributes = Object.fromEntries(optical_attributes.split("\n").flatMap((line) => {
+            const divider = line.indexOf(":");
+            const key = line.slice(0, divider).trim();
+            const value = line.slice(divider + 1).trim();
+            return divider > 0 && key && value ? [[key, value]] : [];
+          }));
+          const photos = [front_image_id, side_image_id].map(id => gallery.some(image => image.id === id) ? id : null);
+          if (photos[0] != null && photos[0] === photos[1]) {
+            form.setError("side_image_id", { message: local("Choose a different side photograph.", "Seleziona una foto laterale diversa.") });
+            return;
+          }
+          if (v.max_stock_threshold != null && v.max_stock_threshold < v.low_stock_threshold) {
+            form.setError("max_stock_threshold", { message: local("Maximum cannot be below minimum stock.", "Il massimo non può essere inferiore alla scorta minima.") });
+            return;
+          }
+          const r = await api.request<{ data: WarehouseProduct }>(
             "/products" + (product ? "/" + product.id : ""),
             {
               method: product ? "PATCH" : "POST",
               body: JSON.stringify({
                 ...v,
-                ...(canCost ? { cost } : {}),
-                optical_attributes: Object.fromEntries(optical_attributes.split("\n").map((line) => line.split(":")).filter(([key, value]) => key.trim() && value?.trim()).map(([key, value]) => [key.trim(), value.trim()])),
+                ...(canCost ? { cost, minimum_selling_price: warehouseDecimal(minimum_selling_price) } : {}),
+                sale_price: warehouseDecimal(v.sale_price),
+                vat_rate: warehouseDecimal(v.vat_rate),
+                optical_attributes: keptOpticalAttributes,
+                warehouse_category: warehouse_category || null,
+                warehouse_attributes: prepareWarehouseAttributes(warehouse_category, warehouse_attributes),
+                ...(product ? { front_image_id: photos[0], side_image_id: photos[1] } : {}),
                 tags: tags.split(",").map((tag) => tag.trim()).filter(Boolean),
                 ...(product
                   ? { version: product.version }
@@ -227,9 +288,9 @@ function ProductEditor({ product }: { product?: Product }) {
       <aside className="crm-product-edit-rail">
         <h2 className="crm-product-edit-band">{t("nav.inventory")}</h2>
         <nav aria-label={t("nav.inventory")}>
-          <Link to="/products">{t("nav.products")}</Link>
+          <Link to={backToCatalog}>{t("nav.products")}</Link>
           {user.permissions.includes("products.read") && <Link to="/product-categories">{t("products.productCategories")}</Link>}
-          {user.permissions.includes("stock.read") && <Link to="/inventory">{t("nav.inventory")}</Link>}
+          {user.permissions.includes("stock.read") && <Link to={stockLocationLink}>{t("products.stockBalances")}</Link>}
         </nav>
         <h2 className="crm-product-edit-band">{t("home.context")}</h2>
         <p className="px-2 py-1 text-sm">{user.shop?.name}</p>
@@ -262,13 +323,13 @@ function ProductEditor({ product }: { product?: Product }) {
                 )}
               />
               <div className="space-y-2">
-                <Label htmlFor="product-supplier">Default supplier</Label>
+                <Label htmlFor="product-supplier">{local("Default supplier", "Fornitore predefinito")}</Label>
                 <select
                   id="product-supplier"
                   className="flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-                  {...form.register("supplier_id", { valueAsNumber: true })}
+                  {...form.register("supplier_id", { setValueAs: (value) => value === "" || value == null ? null : Number(value) })}
                 >
-                  <option value="">No default supplier</option>
+                  <option value="">{local("No default supplier", "Nessun fornitore predefinito")}</option>
                   {suppliers.data?.data.map((supplier) => (
                     <option key={supplier.id} value={supplier.id}>
                       {supplier.name} ({supplier.code})
@@ -276,13 +337,30 @@ function ProductEditor({ product }: { product?: Product }) {
                   ))}
                 </select>
               </div>
-              {field("barcode", "Barcode", { max: 100 })}
+              <div className="space-y-2">
+                <Label htmlFor="product-warehouse-category">{local("Warehouse category", "Categoria di magazzino")}</Label>
+                <select id="product-warehouse-category" {...form.register("warehouse_category")}
+                  className="flex h-9 w-full border border-input bg-background px-3 text-sm">
+                  <option value="">{local("Unclassified (legacy)", "Non classificato (catalogo storico)")}</option>
+                  {warehouseCategories.map(category => <option value={category} key={category}>{warehouseCategoryLabel(category, language)}</option>)}
+                </select>
+                {form.formState.errors.warehouse_category && <p role="alert">{form.formState.errors.warehouse_category.message}</p>}
+              </div>
+              {field("barcode", local("Barcode (EAN / GTIN)", "Codice a barre (EAN / GTIN)"), { max: 100, optional: true })}
+              <div className="space-y-2">
+                <Label htmlFor="product-internal-code">{local("Internal product code", "Codice articolo interno")}</Label>
+                <Input id="product-internal-code" readOnly value={product?.internal_code ?? ""} placeholder={local("Generated automatically", "Generato automaticamente")} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="product-internal-barcode">{local("Generated internal barcode", "Codice a barre interno generato")}</Label>
+                <Input id="product-internal-barcode" readOnly value={product?.internal_barcode ?? ""} placeholder={local("Generated when no barcode is supplied", "Generato in assenza di codice a barre")} />
+              </div>
               {field("brand", t("products.brand"), { max: 100 })}
-              {field("product_line", "Product line", { max: 100 })}
+              {field("product_line", local("Collection / product line", "Collezione / linea"), { max: 100, optional: true })}
               {field("model", t("products.model"), { max: 100 })}
               {field("color", t("products.color"), { max: 80 })}
-              {field("material", "Material / lens index", { max: 100 })}
-              {field("warranty_months", "Warranty (months)", { number: true })}
+              {field("material", local("Material", "Materiale"), { max: 100, optional: true })}
+              {field("warranty_months", local("Warranty (months)", "Garanzia (mesi)"), { number: true, optional: true })}
               <div className="md:col-span-2 space-y-2">
                 <Label htmlFor="product-description">
                   {t("common.description")}
@@ -305,15 +383,43 @@ function ProductEditor({ product }: { product?: Product }) {
                 )}
               </div>
               <div className="md:col-span-2 space-y-2">
-                <Label htmlFor="product-optical-attributes">Optical specifications</Label>
+                <Label htmlFor="product-optical-attributes">{local("Additional optical attributes", "Attributi ottici aggiuntivi")}</Label>
                 <Textarea id="product-optical-attributes" rows={3} placeholder="diameter: 14.2&#10;base_curve: 8.6" {...form.register("optical_attributes")} />
               </div>
               <div className="md:col-span-2 space-y-2">
-                <Label htmlFor="product-tags">Tags</Label>
+                <Label htmlFor="product-tags">{local("Tags", "Etichette")}</Label>
                 <Input id="product-tags" placeholder="contact lens, monthly" {...form.register("tags")} />
               </div>
             </CardContent>
           </Card>
+          {fields.length > 0 && <Card>
+            <CardHeader><CardTitle>{warehouseCategory && warehouseCategoryLabel(warehouseCategory, language)}</CardTitle></CardHeader>
+            <CardContent className="grid gap-4 md:grid-cols-2">
+              {fields.map((key) => {
+                const name: `warehouse_attributes.${WarehouseAttribute}` = `warehouse_attributes.${key}`;
+                const id = "product-warehouse-" + key;
+                const label = warehouseFieldLabel(key, language);
+                const inputMode = ["frame_size", "bridge_size", "temple_length", "refractive_index", "sphere", "cylinder", "axis", "addition", "diameter", "base_curve", "lenses_per_box", "volume", "pack_size"].includes(key) ? "decimal" : "text";
+                const error = form.formState.errors.warehouse_attributes?.[key]?.message;
+                return <div className={"space-y-2" + (key === "notes" ? " md:col-span-2" : "")} key={key}>
+                  <Label htmlFor={id}>{label}</Label>
+                  {key === "notes"
+                    ? <Textarea id={id} rows={2} maxLength={2000} {...form.register(name)} />
+                    : key === "polarisation"
+                      ? <select id={id} className="h-9 w-full border border-input bg-background px-3 text-sm" {...form.register(name)}>
+                          <option value="">{local("Not specified", "Non specificata")}</option>
+                          <option value="yes">{local("Yes", "Sì")}</option>
+                          <option value="no">{local("No", "No")}</option>
+                        </select>
+                      : <Input id={id} inputMode={inputMode} maxLength={150} {...form.register(name)} />}
+                  {error && <p role="alert">{error}</p>}
+                </div>;
+              })}
+              {warehouseCategory === "contact_lenses" && <p className="md:col-span-2 text-sm text-muted-foreground">
+                {local("Capture lot and expiration as part of stock receiving, not in the product master record.", "Registra lotto e scadenza al ricevimento, non nella scheda anagrafica.")}
+              </p>}
+            </CardContent>
+          </Card>}
           <Card>
             <CardHeader>
               <CardTitle>{t("products.pricing")}</CardTitle>
@@ -329,8 +435,17 @@ function ProductEditor({ product }: { product?: Product }) {
               {canCost && field(
                 "cost",
                 t("products.purchaseCost") + " (" + (currency ?? "") + ")",
-                { max: 24 },
+                { max: 24, optional: true },
               )}
+              {canCost && field("minimum_selling_price", local("Minimum selling price", "Prezzo minimo di vendita"), { max: 24, optional: true })}
+              {field("sale_price", local("Sale price", "Prezzo promozionale"), { max: 24, optional: true })}
+              {field("vat_rate", local("VAT rate (%)", "Aliquota IVA (%)"), { max: 6, optional: true })}
+              {readOnlyPricing.map(([label, value]) => <div className="space-y-2" key={label}>
+                <Label>{label}</Label><output className="block">{value || "—"}</output>
+              </div>)}
+              {warehouseCategory && <p className="text-sm text-muted-foreground sm:col-span-2">
+                {local("Pricing metadata does not change checkout pricing or discount rules.", "I dati commerciali non cambiano i prezzi o le regole di sconto in cassa.")}
+              </p>}
               <p className="text-sm text-muted-foreground">
                 {t("products.priceHint")}
               </p>
@@ -349,6 +464,7 @@ function ProductEditor({ product }: { product?: Product }) {
               {field("low_stock_threshold", t("products.lowStockThreshold"), {
                 number: true,
               })}
+              {field("max_stock_threshold", local("Maximum stock level", "Scorta massima"), { number: true, optional: true })}
               <p className="md:col-span-2 text-sm text-muted-foreground">
                 {product
                   ? t("products.existingStockNote")
@@ -363,7 +479,7 @@ function ProductEditor({ product }: { product?: Product }) {
           <h2 className="crm-product-edit-band">{t("desktop.actions")}</h2>
         <div className="flex gap-2">
           <Button variant="outline" asChild>
-            <Link to={product ? "/products/" + product.id : "/products"}>
+            <Link to={product ? "/products/" + product.id : backToCatalog}>
               {t("common.cancel")}
             </Link>
           </Button>
@@ -396,6 +512,16 @@ function ProductEditor({ product }: { product?: Product }) {
                   : t("products.saveDraftThenUpload")}{" "}
                 {t("products.requiredToActivate")}
               </p>
+              {product && ([["front_image_id", local("Front photo", "Foto frontale")], ["side_image_id", local("Side photo", "Foto laterale")]] as const)
+                .map(([name, label]) => <div className="mt-2 space-y-1" key={name}>
+                  <Label htmlFor={"product-" + name}>{label}</Label>
+                  <select id={"product-" + name} className="h-9 w-full border bg-background px-2 text-sm"
+                    {...form.register(name, { setValueAs: (value) => value === "" || value == null ? null : Number(value) })}>
+                    <option value="">{local("Not assigned", "Non assegnata")}</option>
+                    {gallery.map(image => <option key={image.id} value={image.id}>{image.filename}</option>)}
+                  </select>
+                  {form.formState.errors[name] && <p role="alert">{form.formState.errors[name]?.message}</p>}
+                </div>)}
             </CardContent>
           </Card>
           <Card>
@@ -417,3 +543,5 @@ function ProductEditor({ product }: { product?: Product }) {
     </>
   );
 }
+
+

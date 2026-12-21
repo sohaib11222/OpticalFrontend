@@ -1,8 +1,10 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useCallback, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { matchReceiptScan } from "./warehouse-receipt";
+import { ReceiveDocument, type ReceiptFile } from "./WarehouseReceiptDocument";
 import { InventoryActions } from "./InventoryOperationsFrame";
 import { api, useSession } from "@/auth/session";
 import { useApiResource } from "@/hooks/use-api-resource";
@@ -49,8 +51,11 @@ export default function PurchaseOrders() {
   const [statusFilter, setStatusFilter] = useState("");
   const [params, setParams] = useSearchParams();
   const linkedId = params.get("receiptOrder");
+  const warehouseReceive = params.get("warehouseReceive") === "1" && canStock && hasAction("procurement.receive");
   const [id, setId] = useState<number | null>(null);
-  const query = new URLSearchParams({ page: String(page), ...(supplierFilter && { supplier_id: supplierFilter }), ...(statusFilter && { status: statusFilter }) });
+  const allowedStates = warehouseReceive ? ["ordered", "partially_received"] : states;
+  const effectiveStatus = allowedStates.includes(statusFilter) ? statusFilter : "";
+  const query = new URLSearchParams({ page: String(page), ...(supplierFilter && { supplier_id: supplierFilter }), ...(effectiveStatus && { status: effectiveStatus }), ...(warehouseReceive && { receivable: "1" }) });
   const list = useApiResource<Page<PurchaseOrder>>("/purchase-orders?" + query);
   const suppliers = useApiResource<Page<Supplier>>(has("suppliers.read") ? pageUrl("/suppliers", { active: "1" }) : null);
   const selectedId = id ?? (canStock && hasAction("procurement.receive") && linkedId && /^\d+$/.test(linkedId) ? Number(linkedId) : null);
@@ -59,13 +64,14 @@ export default function PurchaseOrders() {
     next.delete("receiptOrder");
     return next;
   }, { replace: true });
-  const indexActions = <>{canCreate && <PurchaseOrderDraft suppliers={suppliers.data?.data ?? []} supplierError={suppliers.error} onSaved={newId=>{setId(newId);list.reload();}} />}<button type="button" disabled={list.loading} onClick={list.reload}>{t("common.refresh")}</button></>;
-  if (selectedId !== null) return <PurchaseOrderDetail key={selectedId} id={selectedId} canWrite={canWrite} canStock={canStock} canCost={canCost} canAccounting={canAccounting} receiveInDialog={id === null && linkedId !== null} onBack={() => {setId(null);if(linkedId) clearReceiptLink();list.reload();}} onChange={list.reload} />;
+  const indexActions = <>{canCreate && !warehouseReceive && <PurchaseOrderDraft suppliers={suppliers.data?.data ?? []} supplierError={suppliers.error} onSaved={newId=>{setId(newId);list.reload();}} />}<button type="button" disabled={list.loading} onClick={list.reload}>{t("common.refresh")}</button></>;
+  if (selectedId !== null) return <PurchaseOrderDetail key={selectedId} id={selectedId} canWrite={canWrite} canStock={canStock} canCost={canCost} canAccounting={canAccounting} reviewedMode={warehouseReceive} receiveInDialog={warehouseReceive || (id === null && linkedId !== null)} onBack={() => {setId(null);if(linkedId) clearReceiptLink();list.reload();}} onChange={list.reload} />;
   const supplierOptions = [...new Map([...(suppliers.data?.data ?? []), ...(list.data?.data ?? []).map(po => po.supplier)].map(s => [s.id, s])).values()];
   return <div className="purchase-order-desk">
+    {warehouseReceive && <p role="status">{l("Select an outstanding purchase order to review and receive stock.", "Seleziona un ordine di acquisto in sospeso per verificare e ricevere le scorte.")}</p>}
     <div className="po-fields">
       <Field label={k("supplier")}><select value={supplierFilter} onChange={e=>{setSupplierFilter(e.target.value);setPage(1);}}><option value="">{l("All suppliers","Tutti i fornitori")}</option>{supplierOptions.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
-      <Field label={k("status")}><select value={statusFilter} onChange={e=>{setStatusFilter(e.target.value);setPage(1);}}><option value="">{l("All statuses","Tutti gli stati")}</option>{states.map(s=><option key={s} value={s}>{status(t,s)}</option>)}</select></Field>
+      <Field label={k("status")}><select value={effectiveStatus} onChange={e=>{setStatusFilter(e.target.value);setPage(1);}}><option value="">{l("All statuses","Tutti gli stati")}</option>{allowedStates.map(s=><option key={s} value={s}>{status(t,s)}</option>)}</select></Field>
       <Field label={l("Page","Pagina")}><output>{page} / {list.data?.last_page ?? 1}</output></Field>
     </div>
     {list.error && <p role="alert">{translateError(list.error)}</p>}
@@ -153,8 +159,8 @@ function PurchaseOrderDraft({ suppliers, supplierError, onSaved }: {
     </DialogFooter>
   </DialogContent></Dialog>;
 }
-function PurchaseOrderDetail({ id, canWrite, canStock, canCost, canAccounting, receiveInDialog, onBack, onChange }: {
-  id:number; canWrite:boolean; canStock:boolean; canCost:boolean; canAccounting:boolean; receiveInDialog:boolean; onBack:()=>void; onChange:()=>void;
+function PurchaseOrderDetail({ id, canWrite, canStock, canCost, canAccounting, reviewedMode, receiveInDialog, onBack, onChange }: {
+  id:number; canWrite:boolean; canStock:boolean; canCost:boolean; canAccounting:boolean; reviewedMode:boolean; receiveInDialog:boolean; onBack:()=>void; onChange:()=>void;
 }) {
   const { t, translateError, language }=useTranslation();
   const k=(key:string)=>t("inventoryOps."+key);
@@ -168,6 +174,14 @@ function PurchaseOrderDetail({ id, canWrite, canStock, canCost, canAccounting, r
   const [mode,setMode]=useState<"receive"|"batches"|"invoice">("receive");
   const [receipt,setReceipt]=useState<Record<number,Receipt>>({});
   const [receiptDialogOpen, setReceiptDialogOpen] = useState(receiveInDialog);
+  const [assisted, setAssisted] = useState(reviewedMode);
+  const [receivingMethod, setReceivingMethod] = useState<"manual" | "scan" | "document">("scan");
+  const [scan, setScan] = useState("");
+  const [scanFeedback, setScanFeedback] = useState<{ text: string; error: boolean }>();
+  const [checked, setChecked] = useState(false);
+  const [source, setSource] = useState<ReceiptFile | null>(null);
+  const canAttach = Boolean(canCost && hasAction("files.create") && user?.permissions.includes("files.read") && user?.permissions.includes("files.write"));
+  const scanInput = useRef<HTMLInputElement>(null);
   const [target,setTarget]=useState<{batchId:number; lineId:number}>();
   const [quantity,setQuantity]=useState(1);
   const [reason,setReason]=useState(t("inventoryOps.supplierReturnReason"));
@@ -183,11 +197,41 @@ function PurchaseOrderDetail({ id, canWrite, canStock, canCost, canAccounting, r
   const batchLine=po?.items.find(line=>line.id===target?.lineId);
   const selectedBatch=batchLine?.batches?.find(batch=>batch.id===target?.batchId);
   const max=selectedBatch && batchLine ? returnable(selectedBatch,batchLine) : 0;
-  const currentReceipt=(line:PurchaseItem):Receipt=>receipt[line.id] ?? {quantity:remaining(line),lot_number:"",expires_on:""};
-  const setLine=(line:PurchaseItem,patch:Partial<Receipt>) => setReceipt(all=>({...all,[line.id]:{...currentReceipt(line),...patch}}));
+  const currentReceipt=(line:PurchaseItem):Receipt=>receipt[line.id] ?? {quantity:assisted ? 0 : remaining(line),lot_number:"",expires_on:""};
+  const setLine=(line:PurchaseItem,patch:Partial<Receipt>) => {
+    setChecked(false);
+    setReceipt(all=>({...all,[line.id]:{...currentReceipt(line),...patch}}));
+  };
+  const setReceiptSource = useCallback((file: ReceiptFile | null) => { setSource(file); setChecked(false); }, []);
+  function stageScan() {
+    if (!po || blocked || !assisted) return;
+    const match = matchReceiptScan(scan, po.items);
+    if (match.kind !== "matched") {
+      const msg = {
+        invalid: l("Enter a valid barcode or SKU.", "Inserisci un codice a barre o SKU valido."),
+        unknown: l("No matching item on this order. Verify and enter its quantity manually.", "Nessuna corrispondenza nell’ordine. Verifica e inserisci la quantità manualmente."),
+        ambiguous: l("This code matches multiple items. Choose the correct row manually.", "Questo codice corrisponde a più articoli. Scegli la riga corretta manualmente."),
+        complete: l("This item has already been fully received.", "Questo articolo è già stato ricevuto interamente."),
+      };
+      setScanFeedback({ text: msg[match.kind], error: true });
+      return;
+    }
+    const item = po.items.find(line => line.id === match.id)!;
+    const qty = currentReceipt(item).quantity;
+    if (!Number.isInteger(qty) || qty < 0 || qty >= remaining(item)) {
+      setScanFeedback({ text: l("Check the quantity: another scan would exceed the outstanding amount.", "Controlla la quantità: un’altra scansione supererebbe il residuo."), error: true });
+    } else {
+      setLine(item, { quantity: qty + 1 });
+      setScanFeedback({ text: item.product_name + " · " + l("Draft quantity: ", "Quantità in bozza: ") + (qty + 1), error: false });
+      setScan("");
+    }
+    scanInput.current?.focus();
+  }
   const validReceipt=Boolean(po && po.items.some(line=>currentReceipt(line).quantity>0) && po.items.every(line=> {
     const qty=currentReceipt(line).quantity; return Number.isInteger(qty) && qty>=0 && qty<=remaining(line);
   }));
+  const documentCleared = receivingMethod !== "document" || (source?.scan_status === "clean" && !source.archived_at);
+  const reviewed = !assisted || (checked && documentCleared);
   async function mutate(path:string, payload:object, message:string, idempotent=false, done?:()=>void) {
     if (blocked || !po || lock.current) return;
     const body={version:po.version,...payload};
@@ -208,12 +252,36 @@ function PurchaseOrderDetail({ id, canWrite, canStock, canCost, canAccounting, r
   const invoiceValues=invoice ?? {number:po?.invoice_number ?? "",due:date(po?.invoice_due_on)};
   const showReceiptDialog = receivable && receiptDialogOpen;
   function receiveEntered(inDialog = false) {
-    if (!receivable || !po || !validReceipt) return;
-    void mutate("receive",{items:po.items.map(line=>({id:line.id,...currentReceipt(line),expires_on:currentReceipt(line).expires_on || null})).filter(x=>x.quantity>0)},k("goodsReceived"),true,()=>{
-      setReceipt({});
+    if (!receivable || !po || !validReceipt || !reviewed) return;
+    void mutate("receive",{items:po.items.map(line=>({id:line.id,...currentReceipt(line),expires_on:currentReceipt(line).expires_on || null})).filter(x=>x.quantity>0), ...(source && { source_document_id: source.id })},k("goodsReceived"),true,()=>{
+      setReceipt({}); setSource(null); setChecked(false); setScanFeedback(undefined); setScan("");
       if (inDialog) setReceiptDialogOpen(false);
     });
   }
+  const assistedTools = assisted && <div className="po-receiving-method">
+    <Field label={l("Receive by", "Ricevi tramite")}>
+      <select value={receivingMethod} disabled={blocked} onChange={event => {
+        setReceivingMethod(event.target.value as typeof receivingMethod); setScanFeedback(undefined);
+        if (event.target.value !== "document") setReceiptSource(null);
+      }}>
+        <option value="scan">{l("Barcode scanner", "Lettore di codici a barre")}</option>
+        <option value="manual">{l("Manual verification", "Verifica manuale")}</option>
+        {canAttach && <option value="document">{l("Supplier invoice or delivery note", "Fattura o documento di trasporto")}</option>}
+      </select>
+    </Field>
+    {receivingMethod === "scan" && <>
+      <div className="po-buttons">
+        <Field label={l("Scan barcode or enter SKU", "Scansiona il codice a barre o inserisci lo SKU")}>
+          <input ref={scanInput} maxLength={100} autoComplete="off" spellCheck={false} value={scan} disabled={blocked} onChange={event => { setScan(event.target.value); setScanFeedback(undefined); }} onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); if (!event.repeat) stageScan(); } }} />
+        </Field>
+        <button type="button" disabled={blocked || !scan.trim()} onClick={stageScan}>{l("Stage item", "Aggiungi alla bozza")}</button>
+      </div>
+      {scanFeedback && <p role={scanFeedback.error ? "alert" : "status"}>{scanFeedback.text}</p>}
+    </>}
+    {receivingMethod === "document" && canAttach && po && <ReceiveDocument order={po.number} busy={blocked} canRetry={hasAction("files.edit")} file={source} setFile={setReceiptSource} />}
+    <p>{l("Review the matched product, actual quantity, lot and expiry. Unreceived rows stay at zero. Stock changes only when you confirm the receipt.", "Verifica prodotto, quantità effettiva, lotto e scadenza. Le righe non ricevute restano a zero. Le scorte cambiano solo alla conferma della ricezione.")}</p>
+  </div>;
+  const approval = assisted && <label className="po-receiving-approval"><input type="checkbox" disabled={blocked || !validReceipt || !documentCleared} checked={checked} onChange={event => setChecked(event.target.checked)} />{l("I verified these products and quantities.", "Ho verificato questi prodotti e quantità.")}</label>;
   const receiptFields = po?.items.filter(line=>remaining(line)>0).map(line=><fieldset disabled={blocked} className="po-fields" key={line.id}>
     <Field label={k("product")}><output>{line.product_name}</output></Field>
     <Field label={k("receiveQuantity")}><input aria-label={k("receiveQuantity")+" · "+line.product_name} type="number" min={0} max={remaining(line)} value={currentReceipt(line).quantity} onChange={e=>setLine(line,{quantity:Number(e.target.value)})}/></Field>
@@ -225,7 +293,8 @@ function PurchaseOrderDetail({ id, canWrite, canStock, canCost, canAccounting, r
     <Actions>
       {canWrite && hasAction("procurement.edit") && po?.status==="draft" && <button type="button" disabled={blocked} onClick={()=>void mutate("transition",{action:"order"},k("purchaseOrderUpdated"))}>{l("Mark ordered","Segna come ordinato")}</button>}
       {canWrite && hasAction("procurement.archive") && po && ["draft","ordered"].includes(po.status) && <button type="button" disabled={blocked} onClick={()=>void mutate("transition",{action:"cancel"},k("purchaseOrderUpdated"))}>{k("cancel")}</button>}
-      {receivable && mode==="receive" && !showReceiptDialog && <button type="button" aria-label={k("receiveOutstanding")} disabled={blocked || !validReceipt} onClick={()=>receiveEntered()}>{k("receive")}</button>}
+      {receivable && mode==="receive" && !showReceiptDialog && <button type="button" disabled={blocked} onClick={()=>{setReceipt({});setReceiptSource(null);setReceivingMethod("scan");setAssisted(true);setReceiptDialogOpen(true);}}>{l("Scan or match a receipt","Scansiona o abbina una ricezione")}</button>}
+      {receivable && mode==="receive" && !showReceiptDialog && !reviewedMode && <button type="button" aria-label={k("receiveOutstanding")} disabled={blocked || !validReceipt || !reviewed} onClick={()=>receiveEntered()}>{k("receive")}</button>}
       {canReturn && mode==="batches" && selectedBatch && <button type="button" disabled={blocked || !Number.isInteger(quantity) || quantity<1 || quantity>max || reason.trim().length<3} onClick={()=>void mutate("return",{reason:reason.trim(),items:[{id:batchLine!.id,batch_id:selectedBatch.id,quantity}]},k("supplierReturnRecorded"),true,()=>setTarget(undefined))}>{l("Record supplier return","Registra reso al fornitore")}</button>}
       {invoiceable && mode==="invoice" && <button type="button" disabled={blocked || !invoiceValues.number.trim()} onClick={()=>void mutate("transition",{action:"verify_invoice",invoice_number:invoiceValues.number.trim(),invoice_due_on:invoiceValues.due || null},k("purchaseOrderUpdated"),false,()=>setInvoice(undefined))}>{k("verifyInvoice")}</button>}
       <button type="button" disabled={busy || details.loading} onClick={()=>{setError("");details.reload();}}>{t("common.refresh")}</button>
@@ -245,21 +314,21 @@ function PurchaseOrderDetail({ id, canWrite, canStock, canCost, canAccounting, r
         <Grid label={l("Purchase order items","Righe ordine di acquisto")} headers={[k("product"),l("Ordered","Ordinato"),l("Received","Ricevuto"),l("Outstanding","Residuo"),...(canCost ? [k("unitNetCost")] : []),l("Batches","Lotti")]}>
           {po.items.map(line=><tr key={line.id}><th scope="row">{line.product_name} · {line.product_sku}</th><td>{line.ordered_quantity}</td><td>{line.received_quantity}</td><td>{remaining(line)}</td>{canCost && <td>{typeof line.unit_cost_minor === "number" ? money(line.unit_cost_minor,line.price_decimals,language) : t("common.dash")}</td>}<td>{line.batches?.length ? line.batches.map(batch=><div key={batch.id}><button type="button" onClick={()=>{setTarget({batchId:batch.id,lineId:line.id});setQuantity(1);setReason(t("inventoryOps.supplierReturnReason"));setMode("batches");}}>{batch.lot_number}</button> {date(batch.expires_on)}</div>) : t("common.dash")}</td></tr>)}
         </Grid>
-        {receivable && !showReceiptDialog && <div className="po-receipt">
+        {receivable && !showReceiptDialog && !reviewedMode && <div className="po-receipt">
           <h3 className="crm-home-band">{k("receive")}</h3>
-          {receiptFields}
+          {assistedTools}{receiptFields}{approval}
         </div>}
-        {receiveInDialog && <Dialog open={showReceiptDialog} onOpenChange={next=>{if (!next && !lock.current) setReceiptDialogOpen(false);}}>
+        {(receiveInDialog || assisted) && <Dialog open={showReceiptDialog} onOpenChange={next=>{if (!next && !lock.current) setReceiptDialogOpen(false);}}>
           <DialogContent className="crm-procurement-dialog crm-procurement-dialog-wide purchase-order-desk">
-            <DialogHeader><DialogTitle>{l("Receive a batch","Ricevi un lotto")}</DialogTitle><DialogDescription>{po.number} · {po.supplier.name} · {po.location.name}</DialogDescription></DialogHeader>
+            <DialogHeader><DialogTitle>{assisted ? l("Review stock receipt","Verifica ricezione scorte") : l("Receive a batch","Ricevi un lotto")}</DialogTitle><DialogDescription>{po.number} · {po.supplier.name} · {po.location.name}</DialogDescription></DialogHeader>
             <div className="crm-procurement-dialog-body po-receipt">
               <p>{k("purchaseOrderReceiptDescription")}</p>
-              {receiptFields}
+              {assistedTools}{receiptFields}{approval}
               {(error || details.error) && <p role="alert">{error || translateError(details.error)}</p>}
             </div>
             <DialogFooter>
               <Button type="button" size="sm" variant="outline" disabled={busy} onClick={()=>setReceiptDialogOpen(false)}>{k("cancel")}</Button>
-              <Button type="button" size="sm" aria-label={k("receiveOutstanding")} disabled={blocked || !validReceipt} onClick={()=>receiveEntered(true)}>{k("receive")}</Button>
+              <Button type="button" size="sm" aria-label={assisted ? l("Post verified receipt","Registra ricezione verificata") : k("receiveOutstanding")} disabled={blocked || !validReceipt || !reviewed} onClick={()=>receiveEntered(true)}>{assisted ? l("Post verified receipt","Registra ricezione verificata") : k("receive")}</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>}
@@ -284,4 +353,5 @@ function PurchaseOrderDetail({ id, canWrite, canStock, canCost, canAccounting, r
     </>}
   </div>;
 }
+
 

@@ -17,6 +17,8 @@ import AddProduct from "@/pages/eCommerce/AddProduct";
 import CategoryList from "@/pages/eCommerce/CategoryList";
 import Inventory from "@/pages/eCommerce/Inventory";
 import ProcurementHub from "@/pages/eCommerce/ProcurementHub";
+import WarehouseMovements from "@/pages/eCommerce/WarehouseMovements";
+import { WarehouseImportExport, WarehouseLabelPrinter } from "@/pages/eCommerce/WarehouseTools";
 import LaboratoryPage from "@/pages/eCommerce/LaboratoryPage";
 import ShopSettings from "@/pages/account/ShopSettings";
 import FinancialAdministration from "@/pages/administration/FinancialAdministration";
@@ -93,6 +95,10 @@ export const router = createBrowserRouter(
                 { path: "/integrations/vista", element: <VistaPage /> },
                 { path: "/inventory", element: <Inventory /> },
                 { path: "/inventory/operations", element: <ProcurementHub /> },
+                { path: "/inventory/import-export", element: <WarehouseImportExport /> },
+                { path: "/inventory/labels", element: <WarehouseLabelPrinter /> },
+                { path: "/warehouse/movements", element: <WarehouseMovements /> },
+                { path: "/warehouse/outgoing", element: <WarehouseMovements outgoing /> },
                 { path: "/laboratory", element: <LaboratoryPage /> },
                 { path: "/shop/settings", element: <ShopSettings /> },
                 { path: "/customer-workspace", element: <CustomerWorkspace /> },

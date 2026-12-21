@@ -105,7 +105,7 @@ export default function StockOperations() {
           </div>
         </CardContent>
       </Card>
-      <Card><CardHeader><CardTitle>{t("inventoryOps.stockTransfers")}</CardTitle></CardHeader>
+      <Card id="warehouse-transfers"><CardHeader><CardTitle>{t("inventoryOps.stockTransfers")}</CardTitle></CardHeader>
         <CardContent>
           <label>{t("inventoryOps.status")} <select value={transferStatus} onChange={e => {setTransferStatus(e.target.value); setTransferPage(1);}}><option value="">{tr("All statuses", "Tutti gli stati")}</option>{["draft","in_transit","received","cancelled"].map(s => <option value={s} key={s}>{status(t,s)}</option>)}</select></label>
           {feedback(transfers, !transfers.data?.data.length)}

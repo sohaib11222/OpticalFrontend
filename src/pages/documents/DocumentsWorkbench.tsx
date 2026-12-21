@@ -40,7 +40,7 @@ export default function DocumentsWorkbench(p: {
   const title = t("nav.documents");
   const viewLabels = { archive: it ? "Archivio" : "Archive", customer: it ? "Documenti cliente" : "Customer Documents", images: it ? "Immagini e referti" : "Images" };
   const customerName = (file: PrivateDocument) => file.customer_id ? t("documents.customer", { id: file.customer_id }) : t("common.dash");
-  const categoryName = (category: string) => t({
+  const categoryName = (category: string) => category === "supplier_receipt" ? (it ? "Documento fornitore" : "Supplier receipt document") : t({
     document: "documents.categoryDocument", customer_image: "documents.categoryCustomerImage", glasses_image: "documents.categoryGlassesImage",
   }[category] ?? "documents.categoryCol");
   const rows = p.canRead ? p.data?.data ?? [] : [];
@@ -81,6 +81,7 @@ export default function DocumentsWorkbench(p: {
               <label>{t("documents.categoryCol")}<select value={p.category} onChange={e => p.setCategory(e.target.value)}>
                 {p.view !== "images" && <option value="">{t("documents.allCategories")}</option>}
                 {categories.filter(c => p.view !== "images" || c !== "document").map(c => <option key={c} value={c}>{categoryName(c)}</option>)}
+                {p.view === "archive" && user?.permissions.includes("financial.cost") && <option value="supplier_receipt">{categoryName("supplier_receipt")}</option>}
               </select></label>
               <label>{t("documents.statusCol")}<select value={p.scan} onChange={e => p.setScan(e.target.value)}>
                 <option value="">{t("documents.allScanStates")}</option>

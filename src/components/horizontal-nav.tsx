@@ -62,7 +62,7 @@ function isActive(pathname: string, to: string) {
 const DESK_TABS = ["nav.home", "nav.customers", "nav.calendar", "nav.sales", "nav.laboratory", "nav.inventory", "nav.documents", "nav.reports", "nav.vista", "nav.shopSettings"];
 const OWNED_PATHS: Record<string, string[]> = {
   "nav.customers": ["/customers", "/customer-imports"],
-  "nav.inventory": ["/inventory", "/products", "/product-categories"],
+  "nav.inventory": ["/inventory", "/products", "/product-categories", "/warehouse"],
   "nav.administration": ["/administration", "/employees"],
   "nav.reports": ["/reports/sales"],
 };

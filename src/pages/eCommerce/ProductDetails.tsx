@@ -14,7 +14,8 @@ import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { Choice, ProductPhoto } from "./catalog-shared";
 import ProductStock from "./ProductStock";
-import { money, type Product } from "../../../../contracts/commerce";
+import { money } from "../../../../contracts/commerce";
+import { readWarehouseCategory, warehouseCategoryLabel, warehouseFieldLabel, warehouseFields, warehouseProductUrl, type WarehouseProduct } from "./warehouse-product";
 import "@/pages/dashboard/eCommerce/home-overview.css";
 import "./product-detail-workbench.css";
 
@@ -22,7 +23,7 @@ export default function ProductDetails() {
   const { t, translateError, language } = useTranslation();
   const photoInput = useRef<HTMLInputElement>(null);
   const { id } = useParams();
-  const r = useApiResource<{ data: Product }>("/products/" + id);
+  const r = useApiResource<{ data: WarehouseProduct }>("/products/" + id);
   const { user } = useSession();
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState("");
@@ -142,6 +143,27 @@ export default function ProductDetails() {
   const canEdit = write && user?.permissions.includes("products.edit");
   const canArchive = write && user?.permissions.includes("products.archive");
   const it = language === "it";
+  const local = (en: string, italian: string) => it ? italian : en;
+  const canCost = user?.permissions.includes("financial.cost");
+  const canMargin = canCost && user?.permissions.includes("financial.margin");
+  const canPrint = user?.permissions.includes("products.print") || user?.permissions.includes("stock.print");
+  const warehouseCategory = readWarehouseCategory(p.warehouse_category);
+  const optionalMoney = (value: number | null | undefined) => value == null ? null : money({ ...p, price_minor: value });
+  const commercial = [
+    [local("Retail price", "Prezzo al dettaglio"), money(p)],
+    [local("Sale price", "Prezzo promozionale"), optionalMoney(p.sale_price_minor)],
+    [local("VAT rate", "Aliquota IVA"), p.vat_rate == null ? null : p.vat_rate + "%"],
+    ...(canCost ? [
+      [local("Purchase cost", "Costo di acquisto"), optionalMoney(p.cost_minor)],
+      [local("Supplier list price", "Prezzo di listino fornitore"), optionalMoney(p.supplier_list_price_minor)],
+      [local("Average purchase cost", "Costo medio di acquisto"), optionalMoney(p.average_cost_minor)],
+      [local("Minimum selling price", "Prezzo minimo di vendita"), optionalMoney(p.minimum_selling_price_minor)],
+    ] : []),
+    ...(canMargin ? [
+      [local("Markup", "Ricarico"), p.markup_percent == null ? null : p.markup_percent + "%"],
+      [local("Profit margin", "Margine"), p.profit_margin_percent == null ? null : p.profit_margin_percent + "%"],
+    ] : []),
+  ];
   const canStock = user?.permissions.includes("stock.read");
   const canVista = user?.permissions.includes("integrations.read");
   const jump = (section: string) => {
@@ -155,7 +177,10 @@ export default function ProductDetails() {
         <aside className="crm-home-side" aria-label={t("nav.products")}>
           <h2 className="crm-home-band">{it ? "Area prodotti" : "Products workspace"}</h2>
           <nav className="crm-home-side-links" aria-label={it ? "Sezioni prodotto" : "Product sections"}>
-            <Link to="/products">{t("nav.products")}</Link>
+            <Link to={warehouseProductUrl("/products", warehouseCategory)}>{t("nav.products")}</Link>
+            {canPrint && (p.barcode || p.internal_barcode) && <Link to={"/inventory/labels?product=" + p.id}>
+              {local("Print barcode labels", "Stampa etichette barcode")}
+            </Link>}
             <button type="button" onClick={() => jump("summary")}>{it ? "Riepilogo" : "Summary"}</button>
             <button type="button" onClick={() => jump("images")}>{t("products.photographs")}</button>
             <button type="button" onClick={() => jump("variants")}>{it ? "Varianti" : "Variants"}</button>
@@ -192,7 +217,7 @@ export default function ProductDetails() {
               <div className="flex gap-5 items-center">
                 <ProductPhoto product={p} />
                 <div>
-                  <p>{p.category.name}</p>
+                  <p>{warehouseCategory ? warehouseCategoryLabel(warehouseCategory, language) : p.category.name}</p>
                   <p className="font-semibold">{money(p)}</p>
                   <Badge variant="outline">{t("status." + p.status)}</Badge>
                 </div>
@@ -202,22 +227,41 @@ export default function ProductDetails() {
               </p>
               <dl className="grid gap-3 text-sm sm:grid-cols-2">
                 {[
-                  ["Barcode", p.barcode],
-                  ["Product line", p.product_line],
-                  ["Material", p.material],
-                  ["Default supplier", p.supplier ? `${p.supplier.name} (${p.supplier.code})` : null],
-                  ["Warranty", p.warranty_months != null ? `${p.warranty_months} months` : null],
-                  ["Tags", p.tags?.join(", ")],
-                ].filter(([, value]) => value).map(([label, value]) => (
+                  [local("Barcode (EAN / GTIN)", "Codice a barre (EAN / GTIN)"), p.barcode],
+                  [local("Internal product code", "Codice articolo interno"), p.internal_code],
+                  [local("Generated internal barcode", "Codice a barre interno generato"), p.internal_barcode],
+                  [local("Collection / product line", "Collezione / linea"), p.product_line],
+                  [local("Material", "Materiale"), p.material],
+                  [local("Maximum stock level", "Scorta massima"), p.max_stock_threshold],
+                  [local("Default supplier", "Fornitore predefinito"), p.supplier ? `${p.supplier.name} (${p.supplier.code})` : null],
+                  [local("Warranty (months)", "Garanzia (mesi)"), p.warranty_months],
+                  [local("Tags", "Etichette"), p.tags?.join(", ")],
+                ].filter(([, value]) => value != null && value !== "").map(([label, value]) => (
                   <div key={label as string} className="rounded-md bg-muted/40 p-3">
                     <dt className="text-muted-foreground">{label}</dt>
                     <dd className="font-medium">{value}</dd>
                   </div>
                 ))}
               </dl>
+              {warehouseCategory && <div className="rounded-md border p-4">
+                <p className="mb-2 font-medium">{warehouseCategoryLabel(warehouseCategory, language)}</p>
+                <dl className="grid gap-2 text-sm sm:grid-cols-2">
+                  {warehouseFields(warehouseCategory).map(key => {
+                    const value = p.warehouse_attributes?.[key];
+                    return value ? <div key={key}><dt className="text-muted-foreground">{warehouseFieldLabel(key, language)}</dt><dd className="break-words">{value}</dd></div> : null;
+                  })}
+                </dl>
+              </div>}
+              <div className="rounded-md border p-4">
+                <p className="mb-2 font-medium">{t("products.pricing")}</p>
+                <dl className="grid gap-2 text-sm sm:grid-cols-2">
+                  {commercial.filter(([, value]) => value != null).map(([label, value]) =>
+                    <div key={label}><dt className="text-muted-foreground">{label}</dt><dd>{value}</dd></div>)}
+                </dl>
+              </div>
               {p.optical_attributes && Object.keys(p.optical_attributes).length > 0 && (
                 <div className="rounded-md border p-4">
-                  <p className="mb-2 font-medium">Optical specifications</p>
+                  <p className="mb-2 font-medium">{local("Additional optical attributes", "Attributi ottici aggiuntivi")}</p>
                   <dl className="grid gap-2 text-sm sm:grid-cols-2">
                     {Object.entries(p.optical_attributes).map(([key, value]) => <div key={key}><dt className="text-muted-foreground">{key}</dt><dd>{value}</dd></div>)}
                   </dl>
@@ -321,6 +365,8 @@ export default function ProductDetails() {
                           ? t("products.primaryPhoto")
                           : t("status." + i.scan_status)}
                       </Badge>
+                      {i.scan_status === "clean" && i.id === p.front_image_id && <Badge variant="outline">{local("Front photo", "Foto frontale")}</Badge>}
+                      {i.scan_status === "clean" && i.id === p.side_image_id && <Badge variant="outline">{local("Side photo", "Foto laterale")}</Badge>}
                       {i.scan_status === "failed" && (
                         <p className="text-sm">
                           {t("products.processingUnavailable")}
