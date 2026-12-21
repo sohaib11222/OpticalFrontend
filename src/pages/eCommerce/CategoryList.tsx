@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { api, useSession } from "@/auth/session";
 import { useTranslation } from "@/i18n";
 import { useApiResource } from "@/hooks/use-api-resource";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import "./product-categories-desktop.css";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -47,24 +47,19 @@ export default function CategoryList() {
     navigate("/product-categories", { replace: true });
   }, [navigate, params, t]);
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap justify-between gap-3">
-        <h1 className="text-2xl font-semibold">{t("products.productCategories")}</h1>
-        <Button variant="outline" asChild>
+    <div className="crm-categories">
+      <aside aria-label={t("nav.products")}>
+        <h2 className="crm-categories-band">{t("nav.products")}</h2>
+        <nav className="crm-categories-rail">
+          <span aria-current="page">{t("nav.categories")}</span>
           <Link to="/products">{t("nav.products")}</Link>
-        </Button>
-        {user?.permissions.includes("products.write") && user.permissions.includes("products.create") && (
-          <Button onClick={() => setEditing(null)}>
-            {t("products.newCategory")}
-          </Button>
-        )}
-      </div>
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("nav.categories")}</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex gap-3 items-end">
+          {user?.permissions.includes("stock.read") && <Link to="/inventory">{t("nav.inventory")}</Link>}
+        </nav>
+      </aside>
+      <section aria-labelledby="categories-title">
+        <h1 id="categories-title" className="crm-categories-band">{t("products.productCategories")}</h1>
+        <div className="crm-categories-body">
+          <div className="crm-categories-filter">
             <div className="flex-1">
               <Label htmlFor="category-search">
                 {t("products.searchCategories")}
@@ -91,7 +86,7 @@ export default function CategoryList() {
                 setPage(1);
               }}
             />
-            <Button variant="outline" onClick={r.reload}>
+            <Button size="sm" variant="outline" onClick={r.reload}>
               {t("common.refresh")}
             </Button>
           </div>
@@ -115,10 +110,10 @@ export default function CategoryList() {
                   <TableCell className="max-w-md whitespace-pre-wrap break-words">
                     {c.description}
                   </TableCell>
-                  <TableCell>{t("status." + c.status)}</TableCell>
+                  <TableCell><span className="crm-categories-status" data-status={c.status}>{t("status." + c.status)}</span></TableCell>
                   <TableCell>
                     {user?.permissions.includes("products.write") && user.permissions.includes("products.edit") && (
-                      <Button variant="outline" onClick={() => setEditing(c)}>
+                      <Button size="sm" variant="outline" onClick={() => setEditing(c)}>
                         {t("common.edit")}
                       </Button>
                     )}
@@ -133,8 +128,16 @@ export default function CategoryList() {
             loading={r.loading}
             onChange={setPage}
           />
-        </CardContent>
-      </Card>
+        </div>
+      </section>
+      <aside className="crm-categories-actions" aria-label={t("common.actions")}>
+        <h2 className="crm-categories-band">{t("common.actions")}</h2>
+        <div className="crm-categories-rail">
+          {user?.permissions.includes("products.write") && user.permissions.includes("products.create") && (
+            <Button onClick={() => setEditing(null)}>{t("products.newCategory")}</Button>
+          )}
+        </div>
+      </aside>
       {editing !== undefined && (
         <CategoryForm
           category={editing}
@@ -181,7 +184,7 @@ function CategoryForm({
         if (!v && !isSubmitting) close();
       }}
     >
-      <DialogContent>
+      <DialogContent className="crm-category-dialog">
         <DialogHeader>
           <DialogTitle>
             {category
@@ -245,6 +248,7 @@ function CategoryForm({
             maxLength={2000}
             {...register("description")}
           />
+          {errors.description && <p role="alert">{errors.description.message}</p>}
           <Label htmlFor="category-state">{t("common.status")}</Label>
           <select
             id="category-state"
@@ -254,6 +258,7 @@ function CategoryForm({
             <option value="active">{t("status.active")}</option>
             <option value="archived">{t("status.archived")}</option>
           </select>
+          {errors.status && <p role="alert">{errors.status.message}</p>}
           <Button disabled={isSubmitting} type="submit">
             {t("products.saveCategory")}
           </Button>

@@ -1,0 +1,76 @@
+.crm-payments-content { display: grid; align-content: start; gap: 7px; }
+.crm-payment-panel { min-width: 0; border: 1px solid var(--crm-line); }
+.crm-payment-panel-body { min-width: 0; padding: 6px; }
+.crm-payment-panel-body > .space-y-4 > :not([hidden]) ~ :not([hidden]) { margin-block: 5px 0; }
+.crm-payment-panel-body [role=status], .crm-payment-scope p { color: var(--crm-accent); }
+.crm-payment-scope p { margin: 0; padding: 6px; }
+.crm-payment-grid { overflow: auto; margin-block: 4px; border: 1px solid var(--crm-grid); }
+.crm-payment-grid table { width: 100%; min-width: 640px; border-collapse: collapse; }
+.crm-payment-grid :is(th,td) {
+  padding: 3px 6px; height: 23px; border-inline-end: 1px solid var(--crm-grid);
+  border-bottom: 1px solid var(--crm-grid); text-align: start; overflow-wrap: anywhere;
+}
+.crm-payment-grid :is(th,td):last-child { border-inline-end: 0; }
+.crm-payment-grid tbody tr:last-child > td { border-bottom: 0; }
+.crm-payment-grid thead th { color: var(--crm-accent); background: linear-gradient(var(--crm-band), var(--crm-band-strong)); }
+.crm-payment-grid tbody tr:nth-child(even) { background: color-mix(in srgb,var(--crm-frame),var(--crm-paper) 55%); }
+.crm-payment-grid tr:focus-within { background: var(--crm-selected); }
+.crm-sales-payments .crm-home-actions button { justify-content: flex-start; box-shadow: none; border-radius: 0; font: inherit; height: auto; color: var(--crm-ink); white-space: normal; overflow-wrap: anywhere; }
+.crm-payment-dialog[role=dialog] {
+  width: min(680px, calc(100vw - 22px)); max-width: none; padding: 0; gap: 0;
+  border: 1px solid var(--crm-line); border-radius: 0; background: var(--crm-paper); color: var(--crm-ink);
+}
+.crm-payment-dialog[role=dialog]:has(.crm-payment-balance-meta) { width: min(890px, calc(100vw - 22px)); }
+.crm-payment-dialog .crm-payment-dialog-title {
+  display: flex; flex-direction: row; align-items: center; justify-content: space-between;
+  min-height: 32px; padding: 3px 44px 3px 7px; border-bottom: 1px solid var(--crm-line);
+  background: linear-gradient(var(--crm-band), var(--crm-band-strong)); color: var(--crm-accent);
+}
+.crm-payment-dialog-title h2 { font: 700 13px var(--crm-font); }
+.crm-payment-dialog-content { min-width: 0; padding: 7px; }
+.crm-payment-dialog-content > .space-y-4 > :not([hidden]) ~ :not([hidden]) { margin-block: 7px 0; }
+.crm-payment-dialog form > .space-y-4 { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 5px; }
+.crm-payment-dialog form > .space-y-4 > * { min-width: 0; margin-block: 0; }
+.crm-payment-dialog form > .space-y-4 > :not(.space-y-2), .crm-payment-dialog form > .space-y-4 > .space-y-2:has(textarea) { grid-column: 1/-1; }
+.crm-payment-dialog form > .space-y-4 > .flex:last-child { justify-content: flex-start; flex-direction: row-reverse; align-items: center; border-top: 1px solid var(--crm-grid); padding-top: 5px; }
+.crm-payment-dialog form > .space-y-4 > .space-y-2 { min-width: 0; }
+:is(.crm-sales-payments,.crm-payment-dialog) .space-y-2 > :not([hidden]) ~ :not([hidden]) { margin-block: 0; }
+:is(.crm-sales-payments,.crm-payment-dialog) label, .crm-payment-balance-meta dt {
+  display: block; color: var(--crm-accent); font: 11px/15px var(--crm-font);
+  border: 1px solid var(--crm-grid); background: linear-gradient(var(--crm-paper),var(--crm-band)); padding: 0 4px;
+}
+:is(.crm-sales-payments,.crm-payment-dialog) :is(input,select,textarea), .crm-payment-balance-meta dd {
+  min-height: 24px; width: 100%; border: 1px solid var(--crm-line); border-top: 0; border-radius: 0; height: auto;
+  padding: 2px 5px; box-shadow: none; background: var(--crm-paper); color: var(--crm-ink); font: inherit;
+}
+.crm-payment-balance-meta { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 5px; margin: 0 0 6px; }
+.crm-payment-balance-meta dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+.crm-payment-dialog .crm-payment-dialog-content button,
+.crm-payment-panel-body button {
+  min-height: 22px; height: auto; border: 1px solid var(--crm-line); border-radius: 0; box-shadow: none;
+  background: linear-gradient(var(--crm-paper),var(--crm-control)); color: var(--crm-ink); padding: 2px 6px; font: inherit;
+}
+.crm-payment-dialog form button[type=submit] { background: var(--crm-selected); font-weight: 700; color: var(--crm-accent); }
+.crm-payment-dialog :is(button,input,select,textarea,a):focus-visible { outline: 2px solid var(--crm-focus); outline-offset: -2px; }
+.crm-payment-dialog [role=alert] { color: #a0242e; }
+.crm-payment-help { color: var(--crm-accent); padding: 3px 5px; background: var(--crm-band); border: 1px solid var(--crm-grid); }
+.crm-payment-dialog form > .space-y-4 > .space-y-4:first-child > :not([hidden]) ~ :not([hidden]) {
+  margin-block: 4px 0;
+}
+.crm-payment-dialog .crm-payment-dialog-title > * { margin-block: 0; }
+.crm-payment-dialog[role=dialog] > button:last-child { top: 7px; right: 8px; }
+.crm-payment-dialog .crm-payment-grid :is(td,th):nth-child(-n+4) { white-space: nowrap; }
+@media(max-width: 575px) {
+  .crm-payment-dialog form > .space-y-4 { grid-template-columns: 1fr; }
+  .crm-payment-balance-meta { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+
+.crm-payment-linkage { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.crm-payment-linkage > div { min-width: 0; display: grid; align-content: start; gap: 4px; }
+.crm-payment-linkage > div > .space-y-4 > :not([hidden]) ~ :not([hidden]) { margin-block: 4px 0; }
+.crm-payment-dialog form > .space-y-4 > :not([hidden]) ~ :not([hidden]) { margin-block: 0; }
+.crm-payment-dialog form textarea { min-height: 52px; height: 52px; resize: vertical; }
+@media(min-width:576px) {
+  .crm-payment-dialog form:has(.crm-payment-linkage) > .space-y-4 { grid-template-columns: repeat(3,minmax(0,1fr)); }
+}
+@media(max-width:575px) { .crm-payment-linkage { grid-template-columns: 1fr; } }

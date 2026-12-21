@@ -1,9 +1,7 @@
 import {
-  VistaCommonSections,
   VistaEditorProvider,
   VistaImagePicker,
   VistaContactCategory,
-  VistaStepNavigation,
 } from "../../../../contracts/VistaEditor";
 import { vistaStepForField } from "../../../../contracts/vista-form";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -35,7 +33,7 @@ import {
 } from "../../../../contracts/vista-form";
 import type { VistaField } from "../../../../contracts/vista";
 import { useTranslation } from "@/i18n";
-import { VistaAllocationTable, VistaPublishDesk, VistaPublishSummary, publicationFormId, publicationPanels, publishLabels, type PublicationPanel } from "./VistaPublishDesk";
+import { VistaAllocationTable, VistaPublishDesk, VistaPublishSummary, publicationFormId, publishLabels, type PublicationPanel } from "./VistaPublishDesk";
 
 export default function VistaPublish({
   product,
@@ -63,9 +61,10 @@ export default function VistaPublish({
   const [open, setOpen] = useState(false);
   const [values, setValues] = useState<VistaValues>({});
   const [quantity, setQuantity] = useState(0);
-  const [step, setStep] = useState(0);
   const [panel, setPanel] = useState<PublicationPanel>("product");
   const firstInvalid = useRef(false);
+  const formRef = useRef<HTMLFormElement>(null);
+  const [validation, setValidation] = useState(false);
   const contact = values.product_type === "contact_lens";
   const coloredContact = Boolean(
     contact && meta && vistaContactLensIsColored(values, meta),
@@ -174,7 +173,6 @@ export default function VistaPublish({
       setMeta(m);
       setValues(initialVistaValues(product, pub?.mapping));
       setQuantity(0);
-      setStep(0);
       setPanel("product");
       setKey(crypto.randomUUID());
       setOpen(true);
@@ -221,14 +219,55 @@ export default function VistaPublish({
   const publishDisabled =
     busy || !can || pending || !connection || !["connected", "syncing"].includes(connection.status) ||
     product.status !== "active" || product.currency !== "EUR" ||
-    (contact && step !== 2) ||
     !!product.images?.some(i => i.scan_status === "pending" && !i.archived_at) ||
     !values.product_type || !values.category_id || quantityForPublication > product.balance.available;
 
-  const common = (section: "basic" | "pricing" | "listing") => (
-    <VistaCommonSections section={section} fields={meta?.data.common_fields ?? []}
-      render={fields => <VistaFields fields={fields} values={values} onChange={setValues} />} />
-  );
+  const local = (en: string, it: string) => language === "it" ? it : en;
+  const commonFields = meta?.data.common_fields ?? [];
+  const byKeys = (keys: string[]) => commonFields.filter(field => keys.includes(field.key));
+  const pricingKeys = ["price", "compare_at_price", "cost_price", "stock_status"];
+  const visibilityKeys = ["is_active", "is_featured"];
+  const currentCategory = meta?.data.categories.find(c => c.id === Number(values.category_id));
+  const productType = String(values.product_type ?? "");
+  const eyewear = ["frame", "eyeglasses", "sunglass", "sunglasses"].includes(productType);
+  const hygiene = ["eye_hygiene", "hygiene"].includes(productType);
+  const accessory = ["accessory", "accessories"].includes(productType);
+  const sectionLabels: Record<PublicationPanel, string> = {
+    product: contact ? local("Product", "Prodotto") : local("Listing", "Inserzione"),
+    attributes: local("Options", "Opzioni"),
+    variants: eyewear ? local("Colours & Sizes", "Colori e taglie") : local("Named Variants", "Varianti con nome"),
+    sizes: local("Size & Pack", "Misura e confezione"),
+    prescription: local("Prescription Values", "Valori prescrizione"),
+    packs: local("Packs & Pricing", "Confezioni e prezzi"),
+    price: local(accessory ? "Pricing" : "Price", "Prezzo"),
+    photos: labels.photos,
+    visibility: local("Visibility", "Visibilità"),
+    allocation: labels.allocation,
+  };
+  const isSizeField = (field: VistaField) => field.key !== "variants" &&
+    (field.key === "sizes" || /size|pack|volume/i.test(field.key));
+  const sizeFields = hygiene ? visibleCategoryFields.filter(isSizeField) : [];
+  const variantFields = (eyewear || hygiene) ? visibleCategoryFields.filter(f => f.key === "variants" || (eyewear && f.key === "sizes")) : [];
+  const categoryListing = contact
+    ? visibleCategoryFields.filter(f => vistaStepForField(f.key) === 0)
+    : visibleCategoryFields.filter(f => !sizeFields.includes(f) && !variantFields.includes(f));
+  const sectionOrder: PublicationPanel[] = contact
+    ? ["product", "prescription", "packs", "visibility", "allocation"]
+    : eyewear
+      ? ["product", "variants", "price", "photos", "attributes", "visibility", "allocation"]
+      : hygiene
+        ? ["product", "sizes", "variants", "price", "photos", "visibility", "allocation"]
+        : ["product", ...(accessory || categoryListing.length === 0 ? [] : ["attributes"] as const), "photos", "price", "visibility", "allocation"];
+  const fields = (visible: VistaField[]) => <VistaFields fields={visible} values={values} onChange={setValues} />;
+  const section = (key: PublicationPanel, content: React.ReactNode) =>
+    <section id={"vista-publication-" + key} data-publication-panel={key} hidden={key !== panel}>
+      <h2 className="crm-home-band">{sectionLabels[key]}</h2>
+      <div className="crm-vista-panel-body">{content}</div>
+    </section>;
+  const sectionNav = open && meta ? <nav className="crm-vista-section-links" aria-label={labels.sections}>
+    {sectionOrder.map(key => <button key={key} type="button" aria-pressed={key === panel}
+      aria-controls={"vista-publication-" + key} onClick={() => { setPanel(key); setValidation(false); }}>{sectionLabels[key]}</button>)}
+  </nav> : undefined;
   const photos = (
     <VistaImagePicker label={t("ops.vista.photos")} value={values.gallery_image_ids}
       onChange={v => setValues({ ...values, gallery_image_ids: v })} />
@@ -378,10 +417,11 @@ export default function VistaPublish({
                 t={t}
               >
                 <form
+                  ref={formRef}
                   id={publicationFormId}
                   className="space-y-4"
                   onInvalidCapture={(event) => {
-                    if (contact || firstInvalid.current || !(event.target instanceof HTMLElement)) return;
+                    if (firstInvalid.current || !(event.target instanceof HTMLElement)) return;
                     const section = event.target.closest<HTMLElement>("[data-publication-panel]")?.dataset.publicationPanel as PublicationPanel | undefined;
                     firstInvalid.current = true;
                     if (section && section !== panel) flushSync(() => setPanel(section));
@@ -440,57 +480,44 @@ export default function VistaPublish({
                       label={t("vista.categoryLabel")}
                       value={String(values.category_id ?? "")}
                       options={meta.data.categories.filter(c => c.parent_id === null && c.product_type).map(c => [String(c.id), c.name])}
-                      onChange={(v) => { setValues(selectVistaCategory(values, v, meta)); setStep(0); setPanel("product"); }}
+                      onChange={(v) => { setValues(selectVistaCategory(values, v, meta)); setPanel("product"); setValidation(false); }}
                     />
                   </div>
-                  {contact ? <>
-                    <p>{t("vista.productType", { type: String(values.product_type ?? "").replace(/_/g, " ") })}</p>
-                    {step === 0 && <VistaContactCategory values={values} onChange={setValues} />}
-                    <VistaStepNavigation step={step} onChange={setStep} showActions={false} />
-                    {step === 0 && <>
-                      {common("basic")}
-                      {common("pricing")}
-                      {quantityControl}
-                      {photos}
-                    </>}
-                    <VistaFields fields={visibleCategoryFields.filter(f => vistaStepForField(f.key) === step)} values={values} onChange={setValues} />
-                    {step === 0 && common("listing")}
-                  </> : <>
-                    <nav className="crm-vista-publish-tabs" aria-label={labels.sections}>
-                      {publicationPanels.map(tab => <button key={tab} type="button" aria-pressed={panel === tab}
-                        onClick={() => setPanel(tab)}>{tab === "product" ? (language === "it" ? "Prodotto" : "Product") : labels[tab]}</button>)}
-                    </nav>
-                    <div data-publication-panel="product" hidden={panel !== "product"}>
-                      <p>{t("vista.productType", { type: String(values.product_type ?? "").replace(/_/g, " ") })}</p>
-                      {common("basic")}{common("pricing")}{common("listing")}
-                    </div>
-                    <div data-publication-panel="attributes" hidden={panel !== "attributes"}>
-                      {vistaSubcategories(meta, values.category_id).length > 0 && <Choice
+                  {validation && <p className="crm-vista-local-validation" role="status">
+                    {local("Required form fields are filled. Marketplace checks run when you publish.", "I campi obbligatori sono compilati. I controlli del marketplace avvengono alla pubblicazione.")}
+                  </p>}
+                  {section("product", <>
+                    {!values.category_id && <p>{t("vista.selectPlaceholder")}</p>}
+                    {contact
+                      ? <><VistaContactCategory values={values} onChange={setValues} />
+                        <p className="crm-vista-state-band">{coloredContact ? local("Coloured contact lenses", "Lenti a contatto colorate") : local("Standard contact lenses", "Lenti a contatto standard")}</p></>
+                      : vistaSubcategories(meta, values.category_id).length > 0 && <Choice
                         label={t("vista.subcategoryLabel")} value={String(values.sub_category_id ?? "")}
                         options={vistaSubcategories(meta, values.category_id)}
                         onChange={v => setValues({ ...values, sub_category_id: v ? Number(v) : undefined })}
                       />}
-                      <VistaFields fields={visibleCategoryFields.filter(f => f.key === "variants")} values={values} onChange={setValues} />
-                      <VistaFields fields={visibleCategoryFields.filter(f => f.key !== "variants")} values={values} onChange={setValues} />
-                    </div>
-                    <div data-publication-panel="photos" hidden={panel !== "photos"}>{photos}</div>
-                    <div data-publication-panel="allocation" hidden={panel !== "allocation"}>
-                      <VistaAllocationTable product={product} hasListing={!!pub?.remote_id}>{quantityControl}</VistaAllocationTable>
-                    </div>
-                  </>}
+                    {fields(commonFields.filter(f => ![...pricingKeys, ...visibilityKeys, "gallery_image_ids"].includes(f.key)))}
+                    {(contact || accessory || hygiene) && fields(categoryListing)}
+                    {contact && photos}
+                  </>)}
+                  {sectionOrder.includes("attributes") && section("attributes", fields(categoryListing))}
+                  {sectionOrder.includes("variants") && section("variants", fields(variantFields))}
+                  {sectionOrder.includes("sizes") && section("sizes", fields(sizeFields))}
+                  {contact && section("prescription", fields(visibleCategoryFields.filter(f => vistaStepForField(f.key) === 1)))}
+                  {contact && section("packs", <>
+                    {fields(byKeys(pricingKeys))}
+                    {fields(visibleCategoryFields.filter(f => vistaStepForField(f.key) === 2))}
+                  </>)}
+                  {!contact && section("price", fields(byKeys(pricingKeys)))}
+                  {!contact && section("photos", photos)}
+                  {section("visibility", fields(byKeys(visibilityKeys)))}
+                  {section("allocation", <VistaAllocationTable product={product} hasListing={!!pub?.remote_id}>{quantityControl}</VistaAllocationTable>)}
                   <VistaPublishSummary values={values} product={product} quantity={quantityForPublication}
                     category={meta.data.categories.find(category => category.id === Number(values.category_id))?.name} />
                   {allocatedTotal !== null && allocatedTotal > product.balance.available && (
                     <p role="alert" className="text-destructive">
                       {t("vista.totalStockExceedsAvailable", { available: product.balance.available })}
                     </p>
-                  )}
-                  {contact && step < 2 && (
-                    <VistaStepNavigation
-                      step={step}
-                      onChange={setStep}
-                      showProgress={false}
-                    />
                   )}
                   {error && (
                     <p role="alert" className="text-destructive">
@@ -508,7 +535,10 @@ export default function VistaPublish({
     </Card>
   );
   return editor ? <VistaPublishDesk productId={product.id} refresh={refreshDesk}
-    busy={busy || c.loading || q.loading || resourceBusy} publish={open ? { disabled: publishDisabled, submitting: busy } : undefined}>
+    busy={busy || c.loading || q.loading || resourceBusy} publish={open ? { disabled: publishDisabled, submitting: busy } : undefined}
+    title={currentCategory ? t("vista.title") + " / " + currentCategory.name : undefined}
+    sectionNav={sectionNav} review={open ? () => { setPanel("allocation"); setValidation(false); } : undefined}
+    validate={open ? () => setValidation(formRef.current?.reportValidity() ?? false) : undefined}>
     {contents}
   </VistaPublishDesk> : contents;
 }

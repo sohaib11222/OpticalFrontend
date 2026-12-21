@@ -1,3 +1,4 @@
+import "./product-editor-desktop.css";
 import OperationsWorkspace from "@/pages/operations/OperationsWorkspace";
 import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
@@ -54,7 +55,7 @@ function EditProduct({ id }: { id: string }) {
   );
 }
 function ProductEditor({ product }: { product?: Product }) {
-  const { t, translateError } = useTranslation();
+  const { t, translateError, language } = useTranslation();
   const { user } = useSession();
   const navigate = useNavigate();
   const [key] = useState(() => crypto.randomUUID());
@@ -168,7 +169,7 @@ function ProductEditor({ product }: { product?: Product }) {
   return (
     <>
     <form
-      className="space-y-6"
+      className="crm-product-edit"
       onSubmit={form.handleSubmit(async (values) => {
         try {
           const { initial_quantity, optical_attributes, tags, ...v } = values;
@@ -204,29 +205,16 @@ function ProductEditor({ product }: { product?: Product }) {
         }
       }, () => toast.error(t("products.completeHighlightedFields")))}
     >
-      <div className="flex justify-between flex-wrap gap-4">
+      <header className="crm-product-edit-title">
         <div>
           <h1 className="text-2xl font-semibold">
             {product ? t("products.editProduct") : t("products.addNewProduct")}
           </h1>
           <p className="text-muted-foreground">{t("ops.variant.skuHelp")}</p>
         </div>
-        <div className="flex gap-2">
-          <Button variant="outline" asChild>
-            <Link to={product ? "/products/" + product.id : "/products"}>
-              {t("common.cancel")}
-            </Link>
-          </Button>
-          <Button
-            type="submit"
-            disabled={form.formState.isSubmitting || !currency}
-          >
-            {t("products.saveProduct")}
-          </Button>
-        </div>
-      </div>
+      </header>
       {!currency && (
-        <p role="alert">
+        <p role="alert" className="crm-product-edit-alert">
           {t("products.currencySetStart")}{" "}
           <Link className="underline" to="/shop/settings">
             {t("nav.shopSettings")}
@@ -234,8 +222,17 @@ function ProductEditor({ product }: { product?: Product }) {
           {t("products.currencySetEnd")}
         </p>
       )}
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="space-y-6 lg:col-span-2">
+      <aside className="crm-product-edit-rail">
+        <h2 className="crm-product-edit-band">{t("nav.inventory")}</h2>
+        <nav aria-label={t("nav.inventory")}>
+          <Link to="/products">{t("nav.products")}</Link>
+          {user.permissions.includes("products.read") && <Link to="/product-categories">{t("products.productCategories")}</Link>}
+          {user.permissions.includes("stock.read") && <Link to="/inventory">{t("nav.inventory")}</Link>}
+        </nav>
+        <h2 className="crm-product-edit-band">{t("home.context")}</h2>
+        <p className="px-2 py-1 text-sm">{user.shop?.name}</p>
+      </aside>
+      <div className="crm-product-edit-main">
           <Card>
             <CardHeader>
               <CardTitle>{t("products.generalInformation")}</CardTitle>
@@ -243,28 +240,6 @@ function ProductEditor({ product }: { product?: Product }) {
             <CardContent className="grid gap-4 md:grid-cols-2">
               {field("name", t("products.productName"), { max: 200 })}
               {field("sku", t("products.skuLabel"), { max: 80 })}
-              {field("barcode", "Barcode", { max: 100 })}
-              {field("brand", t("products.brand"), { max: 100 })}
-              {field("product_line", "Product line", { max: 100 })}
-              {field("model", t("products.model"), { max: 100 })}
-              {field("color", t("products.color"), { max: 80 })}
-              {field("material", "Material / lens index", { max: 100 })}
-              {field("warranty_months", "Warranty (months)", { number: true })}
-              <div className="space-y-2">
-                <Label htmlFor="product-supplier">Default supplier</Label>
-                <select
-                  id="product-supplier"
-                  className="flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-                  {...form.register("supplier_id", { valueAsNumber: true })}
-                >
-                  <option value="">No default supplier</option>
-                  {suppliers.data?.data.map((supplier) => (
-                    <option key={supplier.id} value={supplier.id}>
-                      {supplier.name} ({supplier.code})
-                    </option>
-                  ))}
-                </select>
-              </div>
               <Controller
                 control={form.control}
                 name="category_id"
@@ -284,6 +259,28 @@ function ProductEditor({ product }: { product?: Product }) {
                   </div>
                 )}
               />
+              <div className="space-y-2">
+                <Label htmlFor="product-supplier">Default supplier</Label>
+                <select
+                  id="product-supplier"
+                  className="flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+                  {...form.register("supplier_id", { valueAsNumber: true })}
+                >
+                  <option value="">No default supplier</option>
+                  {suppliers.data?.data.map((supplier) => (
+                    <option key={supplier.id} value={supplier.id}>
+                      {supplier.name} ({supplier.code})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              {field("barcode", "Barcode", { max: 100 })}
+              {field("brand", t("products.brand"), { max: 100 })}
+              {field("product_line", "Product line", { max: 100 })}
+              {field("model", t("products.model"), { max: 100 })}
+              {field("color", t("products.color"), { max: 80 })}
+              {field("material", "Material / lens index", { max: 100 })}
+              {field("warranty_months", "Warranty (months)", { number: true })}
               <div className="md:col-span-2 space-y-2">
                 <Label htmlFor="product-description">
                   {t("common.description")}
@@ -319,7 +316,7 @@ function ProductEditor({ product }: { product?: Product }) {
             <CardHeader>
               <CardTitle>{t("products.pricing")}</CardTitle>
             </CardHeader>
-            <CardContent className="space-y-3 max-w-lg">
+            <CardContent className="crm-product-edit-pricing grid sm:grid-cols-2">
               {field(
                 "price",
                 t("products.priceLabel", {
@@ -358,8 +355,34 @@ function ProductEditor({ product }: { product?: Product }) {
               </p>
             </CardContent>
           </Card>
+      </div>
+      <aside className="crm-product-edit-side">
+        <section className="crm-product-edit-action">
+          <h2 className="crm-product-edit-band">{t("desktop.actions")}</h2>
+        <div className="flex gap-2">
+          <Button variant="outline" asChild>
+            <Link to={product ? "/products/" + product.id : "/products"}>
+              {t("common.cancel")}
+            </Link>
+          </Button>
+          <Button
+            type="submit"
+            disabled={form.formState.isSubmitting || !currency}
+          >
+            {t("products.saveProduct")}
+          </Button>
         </div>
-        <div className="space-y-6">
+        </section>
+          <Card>
+            <CardHeader>
+              <CardTitle>{t("vista.publishTitle")}</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p>{language === "it"
+                ? "Salva il prodotto nel catalogo locale. La pubblicazione su Vista Express, se disponibile, è un'azione separata nella scheda del prodotto."
+                : "Save the product to the local catalog first. Vista Express publication, when available, is a separate action on the product details page."}</p>
+            </CardContent>
+          </Card>
           <Card>
             <CardHeader>
               <CardTitle>{t("products.productImages")}</CardTitle>
@@ -386,8 +409,7 @@ function ProductEditor({ product }: { product?: Product }) {
               </p>
             </CardContent>
           </Card>
-        </div>
-      </div>
+      </aside>
     </form>
     {product && <div className="mt-6"><OperationsWorkspace module="variations" product={product} /></div>}
     </>

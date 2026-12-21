@@ -40,3 +40,23 @@
 .crm-vista-stock td:nth-last-child(2) { width:30%; }
 .crm-vista-stock td:nth-last-child(2) label { position:absolute; width:1px; height:1px; padding:0; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; }
 @media(max-width:800px) { .crm-vista-publish-meta,.crm-vista-summary dl { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+.crm-vista-section-links { display:grid; gap:4px; padding:5px; }
+.crm-vista-section-links button { display:block; width:100%; min-height:23px; padding:2px 5px; border:1px solid var(--crm-grid); text-align:start; color:var(--crm-ink); background:var(--crm-paper); font:inherit; }
+.crm-vista-section-links button[aria-pressed=true] { color:var(--crm-accent); background:var(--crm-selected); font-weight:700; }
+.crm-vista-section-links + .crm-home-band { margin-block-start:5px; }
+.crm-vista-publish .crm-home-side-links { min-height:0; }
+.crm-vista-publish [data-publication-panel]:not([hidden]) { padding:0; }
+.crm-vista-panel-body { display:grid; min-width:0; gap:7px; padding:7px; }
+.crm-vista-panel-body > div.grid { gap:6px; }
+.crm-vista-panel-body :is(fieldset,section,article) { min-width:0; border-radius:0; box-shadow:none; }
+.crm-vista-panel-body :is(fieldset,article) { padding:6px; }
+.crm-vista-panel-body legend { color:var(--crm-accent); font-weight:700; background:var(--crm-band); padding:2px 5px; }
+.crm-vista-panel-body .space-y-2:has(> label[for]) { padding:0; border:1px solid var(--crm-line); }
+.crm-vista-panel-body .space-y-2 > label[for] { display:block; padding:1px 5px; margin:0!important; color:var(--crm-accent); background:linear-gradient(var(--crm-paper),var(--crm-band)); }
+.crm-vista-panel-body .space-y-2:has(> label[for]) > :is(input,select,textarea) { border-width:1px 0 0; padding-inline:5px; }
+.crm-vista-panel-body button:not([role=combobox]) { font:inherit; min-height:23px; border-radius:0; box-shadow:none; }
+.crm-vista-panel-body dialog { border-radius:0; max-width:min(92vw,720px); padding:12px; }
+.crm-vista-panel-body textarea { min-height:55px; }
+.crm-vista-local-validation,.crm-vista-state-band { border:1px solid var(--crm-grid); background:var(--crm-selected); padding:3px 6px; }
+.crm-vista-summary dl { grid-template-columns:repeat(3,minmax(0,1fr)); }
+@media(max-width:640px) { .crm-vista-section-links { grid-template-columns:repeat(2,minmax(0,1fr)); } .crm-vista-summary dl { grid-template-columns:repeat(2,minmax(0,1fr)); } }

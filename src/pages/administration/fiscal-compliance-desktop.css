@@ -1,0 +1,58 @@
+.crm-fiscal-compliance {
+  display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  grid-template-areas: "register actions"; align-items: start; gap: 8px;
+  color: #19222d;
+}
+.crm-fiscal-compliance .crm-fc-actions { grid-area: actions; }
+.crm-fiscal-compliance .crm-fc-register { grid-area: register; min-width: 0; }
+.crm-fiscal-compliance > div {
+  border: 1px solid #d0d5dd; border-radius: 0; box-shadow: none; background: #fff; gap: 0; padding: 0;
+}
+.crm-fiscal-compliance > div > :first-child {
+  padding: 6px 8px; background: #bcd0e9; border-bottom: 1px solid #d0d5dd;
+}
+.crm-fiscal-compliance > div > :first-child > * { font-size: 13px; font-weight: 700; }
+.crm-fiscal-compliance > div > :last-child { padding: 6px 8px; }
+.crm-fiscal-compliance .crm-fc-form { display: grid; gap: 6px; }
+.crm-fc-form label {
+  display: block; padding: 4px 6px; font-size: 12px; background: #d8e3f6; border: 1px solid #d0d5dd;
+}
+.crm-fc-form select, .crm-fc-form input {
+  width: 100%; height: 28px; padding: 3px 6px; border: 1px solid #d0d5dd; border-top: 0;
+  border-radius: 0; background: #fff; color: #19222d; box-shadow: none; font-size: 12px;
+}
+.crm-fiscal-compliance button {
+  border: 1px solid #a9b2bf; border-radius: 0; background: #c9ddf3; color: #19222d;
+  height: auto; min-height: 25px; padding: 3px 7px; font-size: 12px;
+}
+.crm-fc-primary button { width: 100%; justify-content: flex-start; }
+.crm-fiscal-compliance :is(input,select,button):focus-visible { outline: 2px solid #335783; outline-offset: 1px; }
+.crm-fiscal-compliance th { background: #d8e3f6; font-weight: 700; height: 26px; }
+.crm-fiscal-compliance :is(th,td) { padding: 4px 6px; border: 1px solid #d0d5dd; font-size: 12px; }
+.crm-fiscal-compliance .crm-fc-money { text-align: right; font-variant-numeric: tabular-nums; }
+.crm-fiscal-compliance [role="alert"] { color: #a0242e; }
+@media (max-width: 700px) {
+  .crm-fiscal-compliance { grid-template-columns: minmax(0,1fr); grid-template-areas: "register" "actions"; }
+}
+
+
+.crm-fiscal-compliance .crm-fc-summary { margin: 0 0 8px; }
+.crm-fc-summary > div {
+  display: grid;
+  grid-template-columns: minmax(95px, 1fr) minmax(0, 2.3fr);
+  border: solid #d0d5dd;
+  border-width: 0 1px 1px;
+  font-size: 12px;
+}
+.crm-fc-summary > div:first-child { border-top-width: 1px; }
+.crm-fc-summary dt, .crm-fc-summary dd { padding: 3px 7px; margin: 0; overflow-wrap: anywhere; }
+.crm-fc-summary dt { background: #d8e3f6; border-right: 1px solid #d0d5dd; }
+.crm-fiscal-compliance .crm-fc-select-record {
+  min-height: 16px;
+  padding: 0 3px;
+  border: 0;
+  background: transparent;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.crm-fiscal-compliance .crm-fc-select-record[aria-pressed="true"] { background: #c9ddf3; font-weight: 700; }

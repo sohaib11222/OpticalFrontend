@@ -1,76 +1,272 @@
-import { useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { api, useSession } from "@/auth/session";
 import { useApiResource } from "@/hooks/use-api-resource";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { toast } from "sonner";
-import { useTranslation, type TranslateFn } from "@/i18n";
+import { useTranslation } from "@/i18n";
 import type { Page } from "../../../../contracts/customers";
+import { FiscalDocuments, ComplianceRegister } from "./FiscalCompliancePanels";
+import "./financial-administration-desktop.css";
 
 type Supplier = { id: number; code: string; name: string };
 type Payable = { id: number; supplier_id?: number | null; reference: string; invoice_number?: string | null; amount_minor: number; currency: string; price_decimals: number; due_on: string; status: string; version: number; supplier?: Supplier | null; summary?: { paid_minor: number; balance_minor: number; effective_status: string } };
 type CashMovement = { id: number; kind: string; direction: "in" | "out"; method: string; amount_minor: number; currency: string; price_decimals: number; occurred_on: string; reference?: string | null; reason: string };
-type FiscalDocument = { id: number; document_type: string; status: string; number?: string | null; amount_minor: number; currency: string; price_decimals: number; version: number; customer?: { first_name: string; last_name: string } | null; order?: { number: string } | null };
-type Compliance = { id: number; code: string; area: string; title: string; status: string; evidence?: string | null; version: number; reviewed_at?: string | null };
-
-const money = (minor: number, currency: string, decimals: number) => new Intl.NumberFormat(undefined, { style: "currency", currency }).format(minor / 10 ** decimals);
 const today = () => new Date().toISOString().slice(0, 10);
-const administrationStatus = (t: TranslateFn, value: string) => t(`admin.status.${value}`);
+const methods = ["bank_transfer", "cash", "card", "other"];
+const emptyPayable = () => ({ supplier_id: "", reference: "", invoice_number: "", amount: "", due_on: today(), notes: "" });
+const emptyPayment = () => ({ amount: "", method: "bank_transfer", paid_on: today(), reference: "" });
+const emptyMovement = () => ({ kind: "daily_receipt", direction: "in", method: "cash", amount: "", occurred_on: today(), reference: "", reason: "" });
 
 export default function FinancialAdministration() {
   const { user } = useSession();
   const { t } = useTranslation();
   const [params] = useSearchParams();
-  const canAccounting = Boolean(user?.permissions.includes("accounting.read"));
-  const canFiscal = Boolean(user?.permissions.includes("fiscal.read"));
-  const canCompliance = Boolean(user?.permissions.includes("compliance.read"));
-  if (!canAccounting && !canFiscal && !canCompliance) return <p role="alert">{t("admin.noAccess")}</p>;
-  return <Tabs defaultValue={canAccounting ? (params.get("tab") === "cash" ? "cash" : "payables") : canFiscal ? "fiscal" : "compliance"} className="space-y-5">
-    <div><h1 className="text-2xl font-semibold">{t("admin.title")}</h1><p className="text-muted-foreground">{t("admin.subtitle")}</p></div>
-    <TabsList className="h-auto max-w-full flex-wrap justify-start"><TabsTrigger value="payables" disabled={!canAccounting}>{t("admin.payables")}</TabsTrigger><TabsTrigger value="cash" disabled={!canAccounting}>{t("admin.cashBank")}</TabsTrigger><TabsTrigger value="fiscal" disabled={!canFiscal}>{t("admin.fiscal")}</TabsTrigger><TabsTrigger value="compliance" disabled={!canCompliance}>{t("admin.compliance")}</TabsTrigger></TabsList>
-    <TabsContent value="payables"><Payables /></TabsContent><TabsContent value="cash"><CashAndBank /></TabsContent><TabsContent value="fiscal"><FiscalDocuments /></TabsContent><TabsContent value="compliance"><ComplianceRegister /></TabsContent>
+  const accounting = Boolean(user?.permissions.includes("accounting.read"));
+  const fiscal = Boolean(user?.permissions.includes("fiscal.read"));
+  const compliance = Boolean(user?.permissions.includes("compliance.read"));
+  if (!accounting && !fiscal && !compliance) return <section className="crm-finance-desk"><h1>{t("admin.title")}</h1><p role="alert">{t("admin.noAccess")}</p></section>;
+  const active = accounting ? (params.get("tab") === "cash" ? "cash" : "payables") : fiscal ? "fiscal" : "compliance";
+  return <Tabs defaultValue={active} className="crm-finance-desk">
+    <h1>{t("admin.title")}</h1>
+    <TabsList className="fa-tabs" aria-label={t("admin.title")}>
+      <TabsTrigger value="payables" disabled={!accounting}>{t("admin.payables")}</TabsTrigger>
+      <TabsTrigger value="cash" disabled={!accounting}>{t("admin.cashBank")}</TabsTrigger>
+      <TabsTrigger value="fiscal" disabled={!fiscal}>{t("admin.fiscal")}</TabsTrigger>
+      <TabsTrigger value="compliance" disabled={!compliance}>{t("admin.compliance")}</TabsTrigger>
+    </TabsList>
+    {accounting && <TabsContent value="payables"><Payables /></TabsContent>}
+    {accounting && <TabsContent value="cash"><CashAndBank /></TabsContent>}
+    {fiscal && <TabsContent value="fiscal"><FiscalDocuments /></TabsContent>}
+    {compliance && <TabsContent value="compliance"><ComplianceRegister /></TabsContent>}
   </Tabs>;
 }
 
-function Payables() {
-  const { user } = useSession(); const canWrite = Boolean(user?.permissions.includes("accounting.write"));
+function Panel({ title, children }: { title: string; children: ReactNode }) {
+  const id = useId();
+  return <section className="fa-panel" aria-labelledby={id}><h2 id={id}>{title}</h2>{children}</section>;
+}
+function Field({ label, value, onChange, type = "text", max }: { label: string; value: string; onChange: (value: string) => void; type?: string; max?: number }) {
+  return <label className="fa-field"><span>{label}</span><input maxLength={max} type={type} step={type === "number" ? "any" : undefined} value={value} onChange={e => onChange(e.target.value)} /></label>;
+}
+function Choice({ label, value, onChange, options }: { label: string; value: string; onChange: (value: string) => void; options: readonly (readonly [string, string])[] }) {
+  return <label className="fa-field"><span>{label}</span><select value={value} onChange={e => onChange(e.target.value)}>{options.map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select></label>;
+}
+function Summary({ values }: { values: readonly (readonly [string, ReactNode])[] }) {
+  return <dl className="fa-summary">{values.map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{value ?? "—"}</dd></div>)}</dl>;
+}
+function ResourceState({ resource, empty }: { resource: { loading: boolean; error: string; reload: () => void }; empty?: string }) {
   const { t, translateError } = useTranslation();
-  const payables = useApiResource<Page<Payable>>("/administration/payables"); const suppliers = useApiResource<Page<Supplier>>("/suppliers?active=1");
-  const [draft, setDraft] = useState({ supplier_id: "", reference: "", invoice_number: "", amount: "", due_on: today(), notes: "" });
-  const [payment, setPayment] = useState<{ payable: Payable; amount: string; method: string; paid_on: string; reference: string } | null>(null);
-  const save = async () => { try { await api.post("/administration/payables", { ...draft, supplier_id: draft.supplier_id ? Number(draft.supplier_id) : null, invoice_number: draft.invoice_number || null, notes: draft.notes || null, creation_key: crypto.randomUUID() }); setDraft({ supplier_id: "", reference: "", invoice_number: "", amount: "", due_on: today(), notes: "" }); payables.reload(); toast.success(t("admin.payableRecorded")); } catch (e) { toast.error(e instanceof Error ? translateError(e.message) : t("admin.payableFailed")); } };
-  const recordPayment = async () => { if (!payment) return; try { await api.post(`/administration/payables/${payment.payable.id}/payments`, { version: payment.payable.version, amount: payment.amount, method: payment.method, paid_on: payment.paid_on, reference: payment.reference || null, creation_key: crypto.randomUUID() }); setPayment(null); payables.reload(); toast.success(t("admin.paymentRecorded")); } catch (e) { toast.error(e instanceof Error ? translateError(e.message) : t("admin.paymentFailed")); } };
-  return <div className="space-y-5"><Card><CardHeader><CardTitle>{t("admin.payableTitle")}</CardTitle></CardHeader><CardContent className="grid gap-3 md:grid-cols-3"><select aria-label={t("admin.supplierOptional")} className="h-9 rounded-md border bg-background px-3" value={draft.supplier_id} onChange={(e) => setDraft((v) => ({ ...v, supplier_id: e.target.value }))}><option value="">{t("admin.supplierOptional")}</option>{suppliers.data?.data.map((s) => <option value={s.id} key={s.id}>{s.name} · {s.code}</option>)}</select><Input placeholder={t("admin.referenceDescription")} value={draft.reference} onChange={(e) => setDraft((v) => ({ ...v, reference: e.target.value }))} /><Input placeholder={t("admin.supplierInvoice")} value={draft.invoice_number} onChange={(e) => setDraft((v) => ({ ...v, invoice_number: e.target.value }))} /><Input type="number" min="0" step="0.01" placeholder={t("admin.amount")} value={draft.amount} onChange={(e) => setDraft((v) => ({ ...v, amount: e.target.value }))} /><Input aria-label={t("admin.due")} type="date" value={draft.due_on} onChange={(e) => setDraft((v) => ({ ...v, due_on: e.target.value }))} /><Button disabled={!canWrite || !draft.reference || !draft.amount || !draft.due_on} onClick={() => void save()}>{t("admin.addPayable")}</Button></CardContent></Card><Card><CardContent className="pt-6"><Table><TableHeader><TableRow><TableHead>{t("admin.due")}</TableHead><TableHead>{t("admin.supplierReference")}</TableHead><TableHead>{t("admin.invoice")}</TableHead><TableHead>{t("admin.amount")}</TableHead><TableHead>{t("common.status")}</TableHead><TableHead /></TableRow></TableHeader><TableBody>{payables.data?.data.map((p) => <TableRow key={p.id}><TableCell>{p.due_on}</TableCell><TableCell><b>{p.supplier?.name || t("admin.unassignedSupplier")}</b><p className="text-xs text-muted-foreground">{p.reference}</p></TableCell><TableCell>{p.invoice_number || "—"}</TableCell><TableCell>{money(p.summary?.balance_minor ?? p.amount_minor, p.currency, p.price_decimals)}</TableCell><TableCell><Badge variant="secondary">{administrationStatus(t, p.summary?.effective_status ?? p.status)}</Badge></TableCell><TableCell>{canWrite && (p.summary?.balance_minor ?? p.amount_minor) > 0 && <Button size="sm" variant="outline" onClick={() => setPayment({ payable: p, amount: "", method: "bank_transfer", paid_on: today(), reference: "" })}>{t("admin.pay")}</Button>}</TableCell></TableRow>)}</TableBody></Table>{!payables.data?.data.length && <p className="py-4 text-sm text-muted-foreground">{t("admin.noPayables")}</p>}</CardContent></Card>{payment && <Card><CardHeader><CardTitle>{t("admin.recordPayment", { reference: payment.payable.reference })}</CardTitle></CardHeader><CardContent className="flex flex-wrap items-end gap-3"><Field label={t("admin.amount")} type="number" value={payment.amount} onChange={(v) => setPayment({ ...payment, amount: v })} /><Select label={t("admin.method")} value={payment.method} onChange={(v) => setPayment({ ...payment, method: v })} options={[["bank_transfer", t("cart.method.bank_transfer")], ["cash", t("cart.method.cash")], ["card", t("cart.method.card")], ["other", t("cart.method.other")]]} /><Field label={t("admin.paymentDate")} type="date" value={payment.paid_on} onChange={(v) => setPayment({ ...payment, paid_on: v })} /><Field label={t("admin.reference")} value={payment.reference} onChange={(v) => setPayment({ ...payment, reference: v })} /><Button disabled={!payment.amount} onClick={() => void recordPayment()}>{t("admin.postPayment")}</Button><Button variant="outline" onClick={() => setPayment(null)}>{t("common.cancel")}</Button></CardContent></Card>}</div>;
+  return <>
+    {resource.loading && <p className="fa-message" role="status">{t("common.loadingEllipsis")}</p>}
+    {resource.error && <div className="fa-message" role="alert">{translateError(resource.error)} <button type="button" className="fa-command" onClick={resource.reload}>{t("common.retry")}</button></div>}
+    {!resource.loading && !resource.error && empty && <p className="fa-message">{empty}</p>}
+  </>;
+}
+function useFinanceFormat() {
+  const { language, formatDate } = useTranslation();
+  return { formatDate, money: (record: { amount_minor: number; currency: string; price_decimals: number }, minor = record.amount_minor) => new Intl.NumberFormat(language === "it" ? "it-IT" : "en-GB", { style: "currency", currency: record.currency }).format(minor / 10 ** record.price_decimals) };
+}
+
+function Payables() {
+  const { user } = useSession();
+  const { t, translateError } = useTranslation();
+  const { money, formatDate } = useFinanceFormat();
+  const write = Boolean(user?.permissions.includes("accounting.write"));
+  const list = useApiResource<Page<Payable>>("/administration/payables");
+  const suppliers = useApiResource<Page<Supplier>>(write && user?.permissions.includes("suppliers.read") ? "/suppliers?active=1" : null);
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const rows = list.data?.data ?? [];
+  const activeId = selectedId ?? rows[0]?.id ?? null;
+  const selected = useApiResource<{ data: Payable }>(activeId === null ? null : `/administration/payables/${activeId}`);
+  const [draft, setDraft] = useState(emptyPayable);
+  const [payment, setPayment] = useState(emptyPayment);
+  const [paying, setPaying] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const detail = selected.data?.data;
+  const entry = detail ?? rows.find(p => p.id === activeId);
+  const start = (id: number, pay: boolean) => {
+    if (busy) return;
+    setSelectedId(id); setPaying(pay); setPayment(emptyPayment()); setError("");
+  };
+  async function save() {
+    if (!write || busy || list.loading || !draft.reference || !draft.amount || !draft.due_on) return;
+    setBusy(true); setError("");
+    try {
+      const { data } = await api.post<{ data: Payable }>("/administration/payables", {
+        ...draft, supplier_id: draft.supplier_id ? Number(draft.supplier_id) : null,
+        invoice_number: draft.invoice_number || null, notes: draft.notes || null, creation_key: crypto.randomUUID(),
+      });
+      setSelectedId(data.id); setDraft(emptyPayable()); list.reload(); toast.success(t("admin.payableRecorded"));
+    } catch (cause) {
+      setError(cause instanceof Error ? translateError(cause.message) : t("admin.payableFailed"));
+    } finally { setBusy(false); }
+  }
+  const payableNow = Boolean(detail?.summary && detail.summary.balance_minor > 0 && detail.summary.effective_status !== "void");
+  async function recordPayment() {
+    if (!write || !detail || !payableNow || !payment.amount || busy || selected.loading || selected.error) return;
+    setBusy(true); setError("");
+    try {
+      await api.post(`/administration/payables/${detail.id}/payments`, {
+        ...payment, version: detail.version, reference: payment.reference || null, creation_key: crypto.randomUUID(),
+      });
+      setPaying(false); setPayment(emptyPayment()); list.reload(); selected.reload(); toast.success(t("admin.paymentRecorded"));
+    } catch (cause) {
+      setError(cause instanceof Error ? translateError(cause.message) : t("admin.paymentFailed"));
+      selected.reload();
+    } finally { setBusy(false); }
+  }
+  // Only the detail endpoint includes the server-calculated payment status.
+  const status = (p: Payable) => p.summary || p.status === "void" ? t(`admin.status.${p.summary?.effective_status ?? p.status}`) : "—";
+  return <div className="fa-grid">
+    <div className="fa-left">
+      <Panel title={t("admin.desktop.payablesRegister")}>
+        <Summary values={[
+          [t("admin.desktop.supplier"), entry ? (entry.supplier?.name ?? t("admin.unassignedSupplier")) : null],
+          [t("admin.reference"), entry?.reference], [t("admin.invoice"), entry?.invoice_number],
+          [t("admin.desktop.remaining"), entry?.summary ? money(entry, entry.summary.balance_minor) : null],
+          [t("admin.due"), entry ? formatDate(entry.due_on) : null],
+          [t("common.status"), entry ? status(entry) : null],
+        ]} />
+        <ResourceState resource={selected} />
+      </Panel>
+      <Panel title={t("admin.payableTitle")}>
+        <ResourceState resource={list} empty={!rows.length ? t("admin.noPayables") : undefined} />
+        {rows.length > 0 && <div className="fa-table-scroll" tabIndex={0} aria-label={t("admin.payables")}>
+          <table aria-label={t("admin.payables")}><thead><tr>
+            <th>{t("admin.due")}</th><th>{t("admin.supplierReference")}</th><th>{t("admin.invoice")}</th><th className="fa-money">{t("admin.totalAmount")}</th><th>{t("common.status")}</th><th>{t("common.actions")}</th>
+          </tr></thead><tbody>{rows.map(p => {
+            const record = p.id === detail?.id ? detail : p;
+            return <tr key={p.id} data-selected={p.id === activeId}>
+              <td>{formatDate(p.due_on)}</td>
+              <td><button type="button" className="fa-record" aria-pressed={p.id === activeId} disabled={busy} onClick={() => start(p.id, false)}>{p.reference}</button><small>{p.supplier?.name ?? t("admin.unassignedSupplier")}</small></td>
+              <td>{p.invoice_number ?? "—"}</td><td className="fa-money">{money(p)}</td><td>{status(record)}</td>
+              <td>{write && record.status !== "void" && (record.summary?.balance_minor ?? record.amount_minor) > 0 && <button className="fa-command" type="button" disabled={busy || list.loading} onClick={() => start(p.id, true)}>{t("admin.pay")}</button>}</td>
+            </tr>;
+          })}</tbody></table>
+        </div>}
+      </Panel>
+    </div>
+    {write && <Panel title={paying && entry ? t("admin.recordPayment", { reference: entry.reference }) : t("admin.addPayable")}>
+      <div className="fa-right">
+        {error && <p role="alert" className="fa-error">{error}</p>}
+        {paying ? <form onSubmit={event => { event.preventDefault(); void recordPayment(); }}><fieldset disabled={busy || !payableNow || selected.loading || Boolean(selected.error)}>
+          <Field label={t("admin.amount")} type="number" value={payment.amount} onChange={amount => setPayment(v => ({ ...v, amount }))} />
+          <Choice label={t("admin.method")} value={payment.method} onChange={method => setPayment(v => ({ ...v, method }))} options={methods.map(v => [v, t(`cart.method.${v}`)])} />
+          <Field label={t("admin.paymentDate")} type="date" value={payment.paid_on} onChange={paid_on => setPayment(v => ({ ...v, paid_on }))} />
+          <Field label={t("admin.reference")} max={150} value={payment.reference} onChange={reference => setPayment(v => ({ ...v, reference }))} />
+          <button className="fa-command fa-primary" type="submit" disabled={!payment.amount || !payment.paid_on}>{t("admin.postPayment")}</button>
+        </fieldset>
+          {detail && !payableNow && !selected.loading && <p className="fa-message" role="status">{t("admin.desktop.noBalance")}</p>}
+          <button className="fa-command fa-wide" type="button" disabled={busy} onClick={() => { setPaying(false); setError(""); }}>{t("common.cancel")}</button>
+        </form> : <form onSubmit={event => { event.preventDefault(); void save(); }}><fieldset disabled={busy || list.loading}>
+          <Choice label={t("admin.supplierOptional")} value={draft.supplier_id} onChange={supplier_id => setDraft(v => ({ ...v, supplier_id }))} options={[["", t("admin.unassignedSupplier")], ...(suppliers.data?.data ?? []).map(s => [String(s.id), s.name + " · " + s.code] as const)]} />
+          {suppliers.error && <ResourceState resource={suppliers} />}
+          <Field label={t("admin.referenceDescription")} max={120} value={draft.reference} onChange={reference => setDraft(v => ({ ...v, reference }))} />
+          <Field label={t("admin.supplierInvoice")} max={100} value={draft.invoice_number} onChange={invoice_number => setDraft(v => ({ ...v, invoice_number }))} />
+          <Field label={t("admin.amount")} type="number" value={draft.amount} onChange={amount => setDraft(v => ({ ...v, amount }))} />
+          <Field label={t("admin.due")} type="date" value={draft.due_on} onChange={due_on => setDraft(v => ({ ...v, due_on }))} />
+          <label className="fa-field"><span>{t("admin.desktop.notes")}</span><textarea rows={2} maxLength={4000} value={draft.notes} onChange={e => setDraft(v => ({ ...v, notes: e.target.value }))} /></label>
+          <button className="fa-command fa-primary" type="submit" disabled={!draft.reference || !draft.amount || !draft.due_on}>{t("admin.addPayable")}</button>
+        </fieldset></form>}
+      </div>
+    </Panel>}
+  </div>;
 }
 
 function CashAndBank() {
-  const { user } = useSession(); const canWrite = Boolean(user?.permissions.includes("accounting.write")); const canExport = Boolean(user?.permissions.includes("accounting.export")); const cash = useApiResource<Page<CashMovement>>("/administration/cash-movements"); const [draft, setDraft] = useState({ kind: "daily_receipt", direction: "in", method: "cash", amount: "", occurred_on: today(), reference: "", reason: "" });
+  const { user } = useSession();
+  const { money, formatDate } = useFinanceFormat();
   const { t, translateError } = useTranslation();
-  const save = async () => { try { await api.post("/administration/cash-movements", { ...draft, reference: draft.reference || null, creation_key: crypto.randomUUID() }); setDraft({ kind: "daily_receipt", direction: "in", method: "cash", amount: "", occurred_on: today(), reference: "", reason: "" }); cash.reload(); toast.success(t("admin.cashRecorded")); } catch (e) { toast.error(e instanceof Error ? translateError(e.message) : t("admin.cashFailed")); } };
-  const exportCsv = async () => { const from = window.prompt(t("admin.exportFrom"), today().slice(0, 8) + "01"); const to = window.prompt(t("admin.exportTo"), today()); if (!from || !to) return; try { const response = await fetch(`/api/v1/administration/accountant-export?${new URLSearchParams({ from, to })}`, { credentials: "same-origin" }); if (!response.ok) throw new Error((await response.json()).message || t("admin.exportFailed")); const url = URL.createObjectURL(await response.blob()); const a = document.createElement("a"); a.href = url; a.download = `accountant-${from}-${to}.csv`; a.click(); window.setTimeout(() => URL.revokeObjectURL(url), 1000); } catch (e) { toast.error(e instanceof Error ? translateError(e.message) : t("admin.exportFailed")); } };
-  return <div className="space-y-5"><Card><CardHeader className="flex-row items-center justify-between"><CardTitle>{t("admin.cashTitle")}</CardTitle>{canExport && <Button variant="outline" onClick={() => void exportCsv()}>{t("admin.exportCsv")}</Button>}</CardHeader><CardContent className="grid gap-3 md:grid-cols-3"><Select label={t("admin.kind")} value={draft.kind} onChange={(v) => setDraft((d) => ({ ...d, kind: v }))} options={[["daily_receipt", t("admin.kind.daily_receipt")], ["bank_movement", t("admin.kind.bank_movement")], ["expense", t("admin.kind.expense")], ["adjustment", t("admin.kind.adjustment")]]} /><Select label={t("admin.direction")} value={draft.direction} onChange={(v) => setDraft((d) => ({ ...d, direction: v }))} options={[["in", t("admin.direction.in")], ["out", t("admin.direction.out")]]} /><Select label={t("admin.method")} value={draft.method} onChange={(v) => setDraft((d) => ({ ...d, method: v }))} options={[["cash", t("cart.method.cash")], ["bank_transfer", t("cart.method.bank_transfer")], ["card", t("cart.method.card")], ["other", t("cart.method.other")]]} /><Field label={t("admin.amount")} type="number" value={draft.amount} onChange={(v) => setDraft((d) => ({ ...d, amount: v }))} /><Field label={t("admin.date")} type="date" value={draft.occurred_on} onChange={(v) => setDraft((d) => ({ ...d, occurred_on: v }))} /><Field label={t("admin.reference")} value={draft.reference} onChange={(v) => setDraft((d) => ({ ...d, reference: v }))} /><div className="md:col-span-2"><Field label={t("admin.reason")} value={draft.reason} onChange={(v) => setDraft((d) => ({ ...d, reason: v }))} /></div><div className="self-end"><Button disabled={!canWrite || !draft.amount || !draft.reason} onClick={() => void save()}>{t("admin.recordMovement")}</Button></div></CardContent></Card><Card><CardContent className="pt-6"><Table><TableHeader><TableRow><TableHead>{t("admin.date")}</TableHead><TableHead>{t("admin.type")}</TableHead><TableHead>{t("admin.method")}</TableHead><TableHead>{t("admin.referenceReason")}</TableHead><TableHead>{t("admin.amount")}</TableHead></TableRow></TableHeader><TableBody>{cash.data?.data.map((m) => <TableRow key={m.id}><TableCell>{m.occurred_on}</TableCell><TableCell>{t(`admin.direction.short.${m.direction}`)} · {t(`admin.kind.${m.kind}`)}</TableCell><TableCell>{t(`cart.method.${m.method}`)}</TableCell><TableCell>{m.reference || "—"}<p className="text-xs text-muted-foreground">{m.reason}</p></TableCell><TableCell className={m.direction === "out" ? "text-destructive" : ""}>{m.direction === "out" ? "−" : "+"}{money(m.amount_minor, m.currency, m.price_decimals)}</TableCell></TableRow>)}</TableBody></Table></CardContent></Card></div>;
+  const write = Boolean(user?.permissions.includes("accounting.write"));
+  const canExport = Boolean(user?.permissions.includes("accounting.export"));
+  const cash = useApiResource<Page<CashMovement>>("/administration/cash-movements");
+  const [draft, setDraft] = useState(emptyMovement);
+  const [dateRange, setDateRange] = useState<{ from: string; to: string } | null>(null);
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const rows = cash.data?.data ?? [];
+  const selected = rows.find(row => row.id === selectedId) ?? rows[0];
+  const kind = (m: CashMovement) => t(`admin.kind.${m.kind}`);
+  async function save() {
+    if (!write || busy || cash.loading || !draft.amount || !draft.reason) return;
+    setBusy(true); setError("");
+    try {
+      const { data } = await api.post<{ data: CashMovement }>("/administration/cash-movements", {
+        ...draft, reference: draft.reference || null, creation_key: crypto.randomUUID(),
+      });
+      setSelectedId(data.id); setDraft(emptyMovement()); cash.reload(); toast.success(t("admin.cashRecorded"));
+    } catch (cause) {
+      setError(cause instanceof Error ? translateError(cause.message) : t("admin.cashFailed"));
+    } finally { setBusy(false); }
+  }
+  async function exportCsv() {
+    if (!canExport || busy || !dateRange?.from || !dateRange.to || dateRange.to < dateRange.from) return;
+    setBusy(true); setError("");
+    const { from, to } = dateRange;
+    try {
+      const response = await fetch(`/api/v1/administration/accountant-export?${new URLSearchParams({ from, to })}`, { credentials: "same-origin" });
+      if (!response.ok) {
+        const payload = await response.json().catch(() => null);
+        throw new Error(payload?.message || t("admin.exportFailed"));
+      }
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement("a");
+      link.href = url; link.download = `accountant-${from}-${to}.csv`; link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setDateRange(null);
+    } catch (cause) {
+      setError(cause instanceof Error ? translateError(cause.message) : t("admin.exportFailed"));
+    } finally { setBusy(false); }
+  }
+  return <div className="fa-grid">
+    <div className="fa-left">
+      <Panel title={t("admin.desktop.cashRegister")}>
+        <Summary values={[
+          [t("admin.date"), selected ? formatDate(selected.occurred_on) : null],
+          [t("admin.type"), selected ? kind(selected) : null],
+          [t("admin.direction"), selected ? t(`admin.direction.${selected.direction}`) : null],
+          [t("admin.method"), selected ? t(`cart.method.${selected.method}`) : null],
+          [t("admin.amount"), selected ? money(selected) : null], [t("admin.reference"), selected?.reference],
+        ]} />
+      </Panel>
+      <Panel title={t("admin.cashTitle")}>
+        <ResourceState resource={cash} empty={!rows.length ? t("admin.desktop.noCash") : undefined} />
+        {rows.length > 0 && <div className="fa-table-scroll" tabIndex={0} aria-label={t("admin.desktop.cashRegister")}><table aria-label={t("admin.desktop.cashRegister")}>
+          <thead><tr><th>{t("admin.date")}</th><th>{t("admin.type")}</th><th>{t("admin.method")}</th><th>{t("admin.referenceReason")}</th><th className="fa-money">{t("admin.amount")}</th></tr></thead>
+          <tbody>{rows.map(m => <tr key={m.id} data-selected={m.id === selected?.id}>
+            <td>{formatDate(m.occurred_on)}</td><td>{t(`admin.direction.short.${m.direction}`)} · {kind(m)}</td><td>{t(`cart.method.${m.method}`)}</td>
+            <td><button type="button" className="fa-record" aria-pressed={m.id === selected?.id} onClick={() => setSelectedId(m.id)}>{m.reference || m.reason}</button>{m.reference && <small>{m.reason}</small>}</td>
+            <td className="fa-money" data-out={m.direction === "out"}>{m.direction === "out" ? "−" : "+"}{money(m)}</td>
+          </tr>)}</tbody>
+        </table></div>}
+      </Panel>
+    </div>
+    {(write || canExport) && <Panel title={dateRange ? t("admin.exportCsv") : write ? t("admin.recordMovement") : t("common.actions")}>
+      <div className="fa-right">
+        {error && <p role="alert" className="fa-error">{error}</p>}
+        {dateRange ? <form onSubmit={event => { event.preventDefault(); void exportCsv(); }}><fieldset disabled={busy}>
+          <Field label={t("admin.exportFrom")} type="date" value={dateRange.from} onChange={from => setDateRange({ ...dateRange, from })} />
+          <Field label={t("admin.exportTo")} type="date" value={dateRange.to} onChange={to => setDateRange({ ...dateRange, to })} />
+          {dateRange.to < dateRange.from && dateRange.to && <p className="fa-error" role="alert">{t("admin.desktop.invalidDates")}</p>}
+          <button className="fa-command fa-primary" type="submit" disabled={!dateRange.from || !dateRange.to || dateRange.to < dateRange.from}>{t("admin.exportCsv")}</button>
+          <button className="fa-command" type="button" onClick={() => { setDateRange(null); setError(""); }}>{t("common.cancel")}</button>
+        </fieldset></form> : <>
+          {write && <form onSubmit={event => { event.preventDefault(); void save(); }}><fieldset disabled={busy || cash.loading}>
+            <Choice label={t("admin.kind")} value={draft.kind} onChange={kind => setDraft(v => ({ ...v, kind }))} options={["daily_receipt", "bank_movement", "expense", "adjustment"].map(v => [v, t(`admin.kind.${v}`)])} />
+            <Choice label={t("admin.direction")} value={draft.direction} onChange={direction => setDraft(v => ({ ...v, direction }))} options={["in", "out"].map(v => [v, t(`admin.direction.${v}`)])} />
+            <Choice label={t("admin.method")} value={draft.method} onChange={method => setDraft(v => ({ ...v, method }))} options={methods.map(v => [v, t(`cart.method.${v}`)])} />
+            <Field label={t("admin.amount")} type="number" value={draft.amount} onChange={amount => setDraft(v => ({ ...v, amount }))} />
+            <Field label={t("admin.date")} type="date" value={draft.occurred_on} onChange={occurred_on => setDraft(v => ({ ...v, occurred_on }))} />
+            <Field label={t("admin.reference")} max={150} value={draft.reference} onChange={reference => setDraft(v => ({ ...v, reference }))} />
+            <Field label={t("admin.reason")} max={2000} value={draft.reason} onChange={reason => setDraft(v => ({ ...v, reason }))} />
+            <button className="fa-command fa-primary" type="submit" disabled={!draft.amount || !draft.reason || !draft.occurred_on}>{t("admin.recordMovement")}</button>
+          </fieldset></form>}
+          {canExport && <button className="fa-command fa-wide" type="button" disabled={busy || cash.loading} onClick={() => { setError(""); setDateRange({ from: today().slice(0, 8) + "01", to: today() }); }}>{t("admin.exportCsv")}</button>}
+        </>}
+      </div>
+    </Panel>}
+  </div>;
 }
-
-function FiscalDocuments() {
-  const { user } = useSession(); const canWrite = Boolean(user?.permissions.includes("fiscal.write")); const documents = useApiResource<Page<FiscalDocument>>("/administration/fiscal-documents"); const [draft, setDraft] = useState({ document_type: "invoice", amount: "", description: "" });
-  const { t, translateError } = useTranslation();
-  const create = async () => { try { await api.post("/administration/fiscal-documents", { document_type: draft.document_type, amount: draft.amount, payload: { lines: [{ description: draft.description, amount: draft.amount }] } }); setDraft({ document_type: "invoice", amount: "", description: "" }); documents.reload(); toast.success(t("admin.fiscalDraftCreated")); } catch (e) { toast.error(e instanceof Error ? translateError(e.message) : t("admin.fiscalCreateFailed")); } };
-  const finalize = async (document: FiscalDocument) => { try { await api.post(`/administration/fiscal-documents/${document.id}/finalize`, { version: document.version }); documents.reload(); toast.success(t("admin.fiscalIdentifierAssigned")); } catch (e) { toast.error(e instanceof Error ? translateError(e.message) : t("admin.fiscalFinalizeFailed")); } };
-  return <div className="space-y-5"><Card><CardHeader><CardTitle>{t("admin.fiscalTitle")}</CardTitle></CardHeader><CardContent className="grid gap-3 md:grid-cols-4"><Select label={t("admin.type")} value={draft.document_type} onChange={(v) => setDraft((d) => ({ ...d, document_type: v }))} options={[["invoice", t("admin.invoiceType.invoice")], ["receipt", t("admin.invoiceType.receipt")], ["credit_note", t("admin.invoiceType.credit_note")]]} /><Field label={t("admin.lineDescription")} value={draft.description} onChange={(v) => setDraft((d) => ({ ...d, description: v }))} /><Field label={t("admin.totalAmount")} type="number" value={draft.amount} onChange={(v) => setDraft((d) => ({ ...d, amount: v }))} /><div className="self-end"><Button disabled={!canWrite || !draft.description || !draft.amount} onClick={() => void create()}>{t("admin.createDraft")}</Button></div></CardContent></Card><Card><CardContent className="pt-6"><p className="mb-4 text-sm text-muted-foreground">{t("admin.fiscalNote")}</p><Table><TableHeader><TableRow><TableHead>{t("admin.number")}</TableHead><TableHead>{t("admin.type")}</TableHead><TableHead>{t("admin.customerOrder")}</TableHead><TableHead>{t("admin.amount")}</TableHead><TableHead>{t("common.status")}</TableHead><TableHead /></TableRow></TableHeader><TableBody>{documents.data?.data.map((d) => <TableRow key={d.id}><TableCell>{d.number || t("admin.draft")}</TableCell><TableCell>{t(`admin.invoiceType.${d.document_type}`)}</TableCell><TableCell>{d.customer ? `${d.customer.first_name} ${d.customer.last_name}` : d.order?.number || "—"}</TableCell><TableCell>{money(d.amount_minor, d.currency, d.price_decimals)}</TableCell><TableCell><Badge variant="secondary">{administrationStatus(t, d.status)}</Badge></TableCell><TableCell>{canWrite && d.status === "draft" && <Button size="sm" variant="outline" onClick={() => void finalize(d)}>{t("admin.finalize")}</Button>}</TableCell></TableRow>)}</TableBody></Table></CardContent></Card></div>;
-}
-
-function ComplianceRegister() {
-  const { user } = useSession(); const canWrite = Boolean(user?.permissions.includes("compliance.write")); const records = useApiResource<Page<Compliance>>("/administration/compliance"); const [draft, setDraft] = useState({ code: "", area: "privacy", title: "", status: "not_started", evidence: "" });
-  const { t, translateError } = useTranslation();
-  const save = async () => { try { await api.post("/administration/compliance", { ...draft, evidence: draft.evidence || null }); setDraft({ code: "", area: "privacy", title: "", status: "not_started", evidence: "" }); records.reload(); toast.success(t("admin.complianceSaved")); } catch (e) { toast.error(e instanceof Error ? translateError(e.message) : t("admin.complianceSaveFailed")); } };
-  return <div className="space-y-5"><Card><CardHeader><CardTitle>{t("admin.complianceTitle")}</CardTitle></CardHeader><CardContent className="grid gap-3 md:grid-cols-3"><Field label={t("admin.controlCode")} value={draft.code} onChange={(v) => setDraft((d) => ({ ...d, code: v }))} /><Select label={t("admin.area")} value={draft.area} onChange={(v) => setDraft((d) => ({ ...d, area: v }))} options={["privacy", "fiscal", "security", "retention", "operations"].map((value) => [value, t(`admin.area.${value}`)])} /><Select label={t("common.status")} value={draft.status} onChange={(v) => setDraft((d) => ({ ...d, status: v }))} options={["not_started", "in_progress", "reviewed", "approved", "not_applicable"].map((value) => [value, t(`admin.compliance.${value}`)])} /><div className="md:col-span-2"><Field label={t("admin.controlTitle")} value={draft.title} onChange={(v) => setDraft((d) => ({ ...d, title: v }))} /></div><div className="self-end"><Button disabled={!canWrite || !draft.code || !draft.title} onClick={() => void save()}>{t("admin.addRecord")}</Button></div><div className="md:col-span-3"><Field label={t("admin.evidence")} value={draft.evidence} onChange={(v) => setDraft((d) => ({ ...d, evidence: v }))} /></div></CardContent></Card><Card><CardContent className="pt-6"><Table><TableHeader><TableRow><TableHead>{t("lab.code")}</TableHead><TableHead>{t("admin.area")}</TableHead><TableHead>{t("admin.control")}</TableHead><TableHead>{t("common.status")}</TableHead><TableHead>{t("admin.evidence")}</TableHead></TableRow></TableHeader><TableBody>{records.data?.data.map((r) => <TableRow key={r.id}><TableCell>{r.code}</TableCell><TableCell>{t(`admin.area.${r.area}`)}</TableCell><TableCell>{r.title}</TableCell><TableCell><Badge variant="secondary">{t(`admin.compliance.${r.status}`)}</Badge></TableCell><TableCell>{r.evidence || "—"}</TableCell></TableRow>)}</TableBody></Table></CardContent></Card></div>;
-}
-
-function Field({ label, value, onChange, type = "text" }: { label: string; value: string; onChange: (value: string) => void; type?: string }) { return <div className="space-y-1"><Label>{label}</Label><Input type={type} value={value} onChange={(e) => onChange(e.target.value)} /></div>; }
-function Select({ label, value, onChange, options }: { label: string; value: string; onChange: (value: string) => void; options: [string, string][] }) { return <div className="space-y-1"><Label>{label}</Label><select className="h-9 w-full rounded-md border bg-background px-3 text-sm" value={value} onChange={(e) => onChange(e.target.value)}>{options.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></div>; }

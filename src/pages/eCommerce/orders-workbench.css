@@ -1,0 +1,56 @@
+.crm-orders .crm-home-content { display: flex; flex-direction: column; gap: 6px; }
+.crm-order-filters { display: grid; grid-template-columns: 1.65fr 1.05fr 1fr 1fr; gap: 4px; }
+.crm-order-filters label, .crm-order-fields > div { min-width: 0; }
+.crm-order-filters label > span, .crm-order-fields dt {
+  display: block; padding: 1px 4px; color: var(--crm-accent); font: 11px/14px var(--crm-font);
+  background: linear-gradient(var(--crm-paper), var(--crm-band)); border: 1px solid var(--crm-grid);
+}
+.crm-order-filters :is(input,select), .crm-order-fields dd {
+  display: block; min-height: 23px; border: 1px solid var(--crm-line); border-top: 0;
+  width: 100%; background: var(--crm-paper); color: var(--crm-ink); border-radius: 0;
+  padding: 1px 4px; margin: 0; font: inherit; font-weight: 650; overflow-wrap: anywhere;
+}
+.crm-order-table { overflow: auto; max-height: min(43vh, 430px); border: 1px solid var(--crm-grid); }
+.crm-order-table table { width: 100%; min-width: 630px; border-collapse: collapse; table-layout: fixed; }
+.crm-order-table th:nth-child(2) { width: 22%; }
+.crm-order-table th:nth-child(4) { width: 15%; }
+.crm-order-table :is(th,td) {
+  padding: 3px 5px; border-inline-end: 1px solid var(--crm-grid); border-bottom: 1px solid var(--crm-grid);
+  text-align: start; overflow-wrap: anywhere;
+}
+.crm-order-table :is(th,td):last-child { border-inline-end: 0; }
+.crm-order-table tr:last-child td { border-bottom: 0; }
+.crm-order-table th {
+  position: sticky; top: 0; min-height: 22px; color: var(--crm-accent);
+  background: linear-gradient(var(--crm-band), var(--crm-band-strong));
+}
+.crm-order-table td { height: 29px; }
+.crm-order-table .crm-order-money { text-align: end; font-variant-numeric: tabular-nums; }
+.crm-order-table tr:nth-child(even) { background: color-mix(in srgb,var(--crm-frame),var(--crm-paper) 55%); }
+.crm-order-table tr.is-selected { background: var(--crm-selected); font-weight: 700; }
+.crm-order-table td > button { width: 100%; text-align: start; }
+.crm-order-table td > button:hover, .crm-order-fields a { text-decoration: underline; }
+.crm-order-table [data-order-status=confirmed] { color: #216544; }
+.crm-order-pager {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 1px 4px;
+  background: var(--crm-band); color: var(--crm-accent); border: 1px solid var(--crm-line);
+}
+.crm-order-pager span { margin-inline-end: auto; }
+.crm-order-pager button {
+  padding: 1px 6px; min-height: 22px; border: 1px solid var(--crm-line);
+  background: linear-gradient(var(--crm-paper), var(--crm-control));
+}
+.crm-order-selection { flex: 1; min-height: 133px; border: 1px solid var(--crm-line); }
+.crm-order-fields { padding: 8px 8px 4px; display: grid; grid-template-columns: 1.05fr 1fr 1.25fr 1fr; gap: 4px; }
+.crm-order-key { padding: 1px 8px 3px; color: var(--crm-accent); }
+.crm-order-error { color: #a0242e; }
+.crm-order-source { padding: 3px 8px; }
+.crm-order-source a, .crm-order-export button {
+  border-radius: 0; min-height: 25px; height: auto; box-shadow: none; font: inherit;
+  border: 1px solid var(--crm-line); color: var(--crm-ink); padding: 3px 6px;
+  background: linear-gradient(var(--crm-paper), var(--crm-control));
+}
+.crm-order-filters :is(input,select):focus-visible { outline: 2px solid var(--crm-focus); outline-offset: -2px; }
+@media (max-width: 760px) {
+  .crm-order-filters, .crm-order-fields { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}

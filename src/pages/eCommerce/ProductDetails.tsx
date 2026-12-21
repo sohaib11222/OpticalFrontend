@@ -14,8 +14,11 @@ import { toast } from "sonner";
 import { Choice, ProductPhoto } from "./catalog-shared";
 import ProductStock from "./ProductStock";
 import { money, type Product } from "../../../../contracts/commerce";
+import "@/pages/dashboard/eCommerce/home-overview.css";
+import "./product-detail-workbench.css";
+
 export default function ProductDetails() {
-  const { t, translateError } = useTranslation();
+  const { t, translateError, language } = useTranslation();
   const photoInput = useRef<HTMLInputElement>(null);
   const { id } = useParams();
   const r = useApiResource<{ data: Product }>("/products/" + id);
@@ -137,38 +140,38 @@ export default function ProductDetails() {
   const write = user?.permissions.includes("products.write");
   const canEdit = write && user?.permissions.includes("products.edit");
   const canArchive = write && user?.permissions.includes("products.archive");
+  const it = language === "it";
+  const canStock = user?.permissions.includes("stock.read");
+  const canVista = user?.permissions.includes("integrations.read");
+  const jump = (section: string) => {
+    const node = document.getElementById("product-detail-" + section);
+    node?.focus({ preventScroll: true });
+    node?.scrollIntoView({ block: "start" });
+  };
   return (
-    <div className="space-y-6">
-      {user?.permissions.includes("integrations.read") && (
-        <VistaPublish product={p} refresh={r.reload} />
-      )}
-      <div className="flex justify-between flex-wrap gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold">{p.name}</h1>
-          <p className="text-muted-foreground">
-            {p.sku} · {p.brand} · {p.model} · {p.color}
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <Button asChild variant="outline">
+    <div className="crm-home crm-product-detail">
+      <div className="crm-home-workbench">
+        <aside className="crm-home-side" aria-label={t("nav.products")}>
+          <h2 className="crm-home-band">{it ? "Area prodotti" : "Products workspace"}</h2>
+          <nav className="crm-home-side-links" aria-label={it ? "Sezioni prodotto" : "Product sections"}>
             <Link to="/products">{t("nav.products")}</Link>
-          </Button>
-          <Button
-            variant="outline"
-            disabled={busy || r.loading}
-            onClick={r.reload}
-          >
-            {t("products.refreshProduct")}
-          </Button>
-          {canEdit && p.status !== "archived" && (
-            <Button asChild>
-              <Link to={"/products/" + p.id + "/edit"}>
-                {t("products.editProduct")}
-              </Link>
-            </Button>
-          )}
-        </div>
-      </div>
+            <button type="button" onClick={() => jump("summary")}>{it ? "Riepilogo" : "Summary"}</button>
+            <button type="button" onClick={() => jump("images")}>{t("products.photographs")}</button>
+            <button type="button" onClick={() => jump("variants")}>{it ? "Varianti" : "Variants"}</button>
+            {canStock && <button type="button" onClick={() => jump("stock")}>{it ? "Scorte" : "Stock"}</button>}
+            {canVista && <button type="button" onClick={() => jump("vista")}>{it ? "Pubblicazione Vista" : "Vista publication"}</button>}
+          </nav>
+        </aside>
+        <div className="crm-home-center">
+          <h1 className="crm-home-band">{it ? "Dettaglio prodotto" : "Product detail"}</h1>
+          <div className="crm-home-content">
+            <div className="crm-detail-identity">
+              <strong>{p.sku}</strong> <strong>{p.name}</strong>
+              <span>{t("status." + p.status)}</span>
+              <span>{money(p)}</span>
+              <span>{t("products.availableLabel")}: {p.balance.available}</span>
+            </div>
+            <p className="crm-detail-subline">{[p.brand, p.model, p.color].filter(Boolean).join(" · ")}</p>
       {r.error && (
         <p role="alert" className="text-destructive">
           {translateError(r.error)}
@@ -179,9 +182,7 @@ export default function ProductDetails() {
           {actionError}
         </p>
       )}
-      <OperationsWorkspace module="variations" product={p} />
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="space-y-6 lg:col-span-2">
+          <section id="product-detail-summary" className="crm-detail-section" tabIndex={-1}>
           <Card>
             <CardHeader>
               <CardTitle>{t("products.productInformation")}</CardTitle>
@@ -243,6 +244,8 @@ export default function ProductDetails() {
               </p>
             </CardContent>
           </Card>
+          </section>
+          <section id="product-detail-images" className="crm-detail-section" tabIndex={-1}>
           <Card>
             <CardHeader>
               <CardTitle>{t("products.photographs")}</CardTitle>
@@ -396,8 +399,17 @@ export default function ProductDetails() {
               </div>
             </CardContent>
           </Card>
-        </div>
-        <div className="space-y-6">
+          </section>
+          <section id="product-detail-variants" className="crm-detail-section" tabIndex={-1} aria-label={it ? "Varianti" : "Variants"}>
+            <OperationsWorkspace module="variations" product={p} />
+          </section>
+          {canStock && <section id="product-detail-stock" className="crm-detail-section" tabIndex={-1} aria-label={it ? "Scorte" : "Stock"}>
+            <ProductStock product={p} changed={r.reload} />
+          </section>}
+          {canVista && <section id="product-detail-vista" className="crm-detail-section" tabIndex={-1} aria-label="Vista Express">
+            <VistaPublish product={p} refresh={r.reload} />
+          </section>}
+          <section id="product-detail-status" className="crm-detail-section" tabIndex={-1}>
           <Card>
             <CardHeader>
               <CardTitle>{t("products.statusTitle")}</CardTitle>
@@ -437,11 +449,18 @@ export default function ProductDetails() {
               )}
             </CardContent>
           </Card>
+          </section>
+          </div>
         </div>
+        <aside className="crm-home-actions" aria-label={t("desktop.actions")}>
+          <h2 className="crm-home-band">{t("desktop.actions")}</h2>
+          {canEdit && p.status !== "archived" && <Link to={"/products/" + p.id + "/edit"}>{t("products.editProduct")}</Link>}
+          {canStock && <button type="button" onClick={() => jump("stock")}>{it ? "Movimenti di magazzino" : "Stock movements"}</button>}
+          {canArchive && <button type="button" onClick={() => jump("status")}>{t("products.changeStatus")}</button>}
+          {canVista && <button type="button" onClick={() => jump("vista")}>{it ? "Pubblicazione Vista" : "Vista publication"}</button>}
+          <button type="button" disabled={busy || r.loading} onClick={r.reload}>{t("products.refreshProduct")}</button>
+        </aside>
       </div>
-      {user?.permissions.includes("stock.read") && (
-        <ProductStock product={p} changed={r.reload} />
-      )}
     </div>
   );
 }

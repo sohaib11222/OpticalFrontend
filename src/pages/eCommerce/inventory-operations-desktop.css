@@ -1,0 +1,60 @@
+.crm-procurement-index {
+  display: grid; align-content: start; gap: 2px; padding: 3px;
+}
+.crm-procurement-index a, .crm-procurement-index button {
+  display: block; width: 100%; min-height: 22px; padding: 3px 6px; border: 1px solid transparent;
+  color: var(--crm-ink); text-align: start; font: inherit; white-space: normal; border-radius: 0; box-shadow: none;
+}
+.crm-procurement-index a[aria-current], .crm-procurement-index button[data-state=active] {
+  background: var(--crm-selected); color: var(--crm-accent); border-color: var(--crm-grid); font-weight: 700;
+}
+.crm-procurement .crm-procurement-index.crm-procurement-tabs {
+  display: grid; justify-items: stretch; width: 100%; height: auto; margin: 0;
+  border-radius: 0; color: var(--crm-ink); background: var(--crm-paper);
+}
+.crm-procurement .crm-procurement-tabs button { justify-content: flex-start; }
+.crm-procurement-context { margin-top: 40px; }
+.crm-procurement-content { display: grid; align-content: start; gap: 6px; }
+.crm-procurement-content > [role=tabpanel] { min-width: 0; margin: 0; }
+.crm-procurement-note { margin: 0; padding: 2px 4px; color: var(--crm-accent); }
+.crm-procurement-actions :is(button,a) {
+  justify-content: flex-start; border-radius: 0; box-shadow: none;
+  color: var(--crm-ink); height: auto; font: inherit; white-space: normal; text-align: start;
+}
+.crm-procurement a:focus-visible, .crm-procurement button:focus-visible, .crm-procurement input:focus-visible {
+  outline: 2px solid var(--crm-focus); outline-offset: -2px;
+}
+.crm-stock-balances { display:grid; gap:5px; min-width:0; }
+.crm-stock-balance-filters { display:grid; grid-template-columns:1.45fr 1fr 1fr .8fr; gap:4px; }
+.crm-stock-balance-filters label,.crm-stock-summary dt {
+  display:block; background:linear-gradient(var(--crm-paper),var(--crm-band)); color:var(--crm-accent);
+  border:1px solid var(--crm-grid); font:11px/14px var(--crm-font); padding:1px 4px;
+}
+.crm-stock-balance-filters :is(input,select),.crm-stock-summary dd {
+  display:block; border:1px solid var(--crm-line); border-top:0; width:100%; min-width:0; min-height:23px;
+  background:var(--crm-paper); color:var(--crm-ink); padding:2px 4px; margin:0; font:inherit; border-radius:0;
+}
+.crm-stock-balance-table { overflow:auto; border:1px solid var(--crm-grid); max-height:44vh; }
+.crm-stock-balance-table table { width:100%; min-width:710px; border-collapse:collapse; font:inherit; }
+.crm-stock-balance-table :is(th,td) {
+  height:25px; padding:2px 5px; border-inline-end:1px solid var(--crm-grid); border-bottom:1px solid var(--crm-grid);
+  text-align:start; overflow-wrap:anywhere;
+}
+.crm-stock-balance-table :is(th,td):last-child { border-inline-end:0; }
+.crm-stock-balance-table tr:last-child td { border-bottom:0; }
+.crm-stock-balance-table th { height:23px; position:sticky; top:0; background:linear-gradient(var(--crm-band),var(--crm-band-strong)); color:var(--crm-accent); }
+.crm-stock-balance-table tbody tr:nth-child(even) { background:color-mix(in srgb,var(--crm-frame),var(--crm-paper) 55%); }
+.crm-stock-balance-table tbody tr.is-selected { background:var(--crm-selected); font-weight:700; }
+.crm-stock-balance-table td a:hover, .crm-stock-balance-table td button:hover { text-decoration:underline; }
+.crm-stock-balance-table td:nth-child(n+6):nth-child(-n+9) { text-align:end; font-variant-numeric:tabular-nums; }
+.crm-stock-balance-pager { background:var(--crm-band); border:1px solid var(--crm-grid); padding:2px 4px; }
+.crm-stock-balance-pager button { min-height:21px; height:auto; border-radius:0; font:inherit; padding:1px 5px; }
+.crm-stock-summary { min-width:0; min-height:120px; border:1px solid var(--crm-line); }
+.crm-stock-summary dl { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px; padding:7px; }
+.crm-stock-summary dd { min-height:23px; font-weight:700; overflow-wrap:anywhere; }
+.crm-stock-source { padding:3px 7px; }
+.crm-stock-source a { background:var(--crm-control); color:var(--crm-ink); border:1px solid var(--crm-line); border-radius:0; min-height:23px; height:auto; padding:2px 5px; box-shadow:none; font:inherit; }
+@media (max-width:760px) {
+  .crm-procurement-context { margin-top:2px; }
+  .crm-stock-balance-filters,.crm-stock-summary dl { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}

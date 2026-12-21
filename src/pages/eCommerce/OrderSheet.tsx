@@ -1,3 +1,4 @@
+import { OrderRecordFrame, OrderField } from "./OrderRecordFrame";
 import { Link, useParams } from "react-router-dom";
 import { useSession } from "@/auth/session";
 import { useApiResource } from "@/hooks/use-api-resource";
@@ -13,7 +14,7 @@ import {
 } from "@/components/ui/table";
 import { amount, type Order } from "../../../../contracts/commerce";
 export default function OrderSheet() {
-  const { t, translateError, formatDateTime } = useTranslation();
+  const { t, translateError, formatDateTime, language } = useTranslation();
   const { id } = useParams();
   const { user } = useSession();
   const r = useApiResource<{ data: Order }>("/orders/" + id + "?purpose=print");
@@ -25,20 +26,15 @@ export default function OrderSheet() {
       </p>
     );
   return (
-    <>
-      <style>
-        {
-          "@media print {body * {visibility:hidden} #order-sheet,#order-sheet * {visibility:visible} #order-sheet {position:absolute;left:0;top:0;width:100%;color:#000;background:#fff;padding:20px} tr {break-inside:avoid}}"
-        }
-      </style>
-      <div className="flex gap-3 mb-5 print:hidden">
+    <OrderRecordFrame title={t("orders.printSheet")} actions={<>
         <Button onClick={() => window.print()}>
           {t("orders.printSavePdf")}
         </Button>
         <Button variant="outline" asChild>
           <Link to={"/orders/" + o.id}>{t("orders.backToOrder")}</Link>
         </Button>
-      </div>
+
+      </>} printable>
       <article
         id="order-sheet"
         className="rounded-lg border p-6 space-y-6 bg-card"
@@ -47,13 +43,11 @@ export default function OrderSheet() {
           <h1 className="text-2xl font-semibold">
             {user?.shop?.name} {t("orders.sheetSuffix")}
           </h1>
-          <p>
-            {o.number} · {o.status === "draft" ? "Quotation" : t("status." + o.status)}
-          </p>
-          <p>
-            {t("orders.createdLabel")}{" "}
-            {formatDateTime(o.created_at, user?.shop?.timezone ?? "UTC")}
-          </p>
+          <div className="order-record-fields">
+            <OrderField label={t("orders.colOrder")}>{o.number}</OrderField>
+            <OrderField label={t("common.status")}>{o.status === "draft" ? (language === "it" ? "Preventivo" : "Quotation") : t("status." + o.status)}</OrderField>
+            <OrderField label={t("orders.createdLabel")}>{formatDateTime(o.created_at, user?.shop?.timezone ?? "UTC")}</OrderField>
+          </div>
         </header>
         <section>
           <h2 className="font-semibold">{t("orders.customerTitle")}</h2>
@@ -80,7 +74,7 @@ export default function OrderSheet() {
           <TableHeader>
             <TableRow>
               <TableHead>{t("orders.colProductSku")}</TableHead>
-              <TableHead>Destination</TableHead>
+              <TableHead>{t("cart.destination")}</TableHead>
               <TableHead>{t("orders.colQuantity")}</TableHead>
               <TableHead>{t("orders.colUnitPrice")}</TableHead>
               <TableHead>{t("common.total")}</TableHead>
@@ -95,7 +89,7 @@ export default function OrderSheet() {
                     {i.brand} · {i.model} · {i.color}
                   </p>
                 </TableCell>
-                <TableCell>{({ frame: "Frame", lens_od: "Right lens (OD)", lens_os: "Left lens (OS)", laboratory: "Laboratory", additional: "Additional service" } as Record<string, string>)[i.slot] ?? i.slot}</TableCell>
+                <TableCell>{({ frame: language === "it" ? "Montatura" : "Frame", lens_od: language === "it" ? "Lente destra (OD)" : "Right lens (OD)", lens_os: language === "it" ? "Lente sinistra (OS)" : "Left lens (OS)", laboratory: t("nav.laboratory"), additional: language === "it" ? "Servizio aggiuntivo" : "Additional service" } as Record<string, string>)[i.slot] ?? i.slot}</TableCell>
                 <TableCell>{i.quantity}</TableCell>
                 <TableCell>
                   {amount(i.unit_price_minor, o.currency, o.price_decimals)}
@@ -108,8 +102,8 @@ export default function OrderSheet() {
           </TableBody>
         </Table>
         <div className="space-y-1 text-right">
-          <p>Subtotal: {amount(o.subtotal_minor ?? o.total_minor, o.currency, o.price_decimals)}</p>
-          {(o.discount_minor ?? 0) > 0 && <p>Discount ({o.discount_percent}%): −{amount(o.discount_minor, o.currency, o.price_decimals)}</p>}
+          <p>{t("cart.subtotal")}: {amount(o.subtotal_minor ?? o.total_minor, o.currency, o.price_decimals)}</p>
+          {(o.discount_minor ?? 0) > 0 && <p>{t("cart.discount")} ({o.discount_percent}%): −{amount(o.discount_minor, o.currency, o.price_decimals)}</p>}
           <p className="font-semibold">{t("orders.orderTotalLabel")} {amount(o.total_minor, o.currency, o.price_decimals)}</p>
         </div>
         {o.notes && <p className="whitespace-pre-wrap">{o.notes}</p>}
@@ -127,6 +121,6 @@ export default function OrderSheet() {
           {t("orders.sheetFooter")}
         </footer>
       </article>
-    </>
+    </OrderRecordFrame>
   );
 }

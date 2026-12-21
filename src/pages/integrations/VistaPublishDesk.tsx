@@ -8,7 +8,7 @@ import type { VistaValues } from "../../../../contracts/vista-form";
 import "@/pages/dashboard/eCommerce/home-overview.css";
 import "./vista-publish-desk.css";
 
-export const publicationPanels = ["product", "attributes", "photos", "allocation"] as const;
+export const publicationPanels = ["product", "attributes", "variants", "sizes", "prescription", "packs", "price", "photos", "visibility", "allocation"] as const;
 export type PublicationPanel = typeof publicationPanels[number];
 export const publicationFormId = "vista-approved-publication-form";
 export const publishLabels = {
@@ -26,12 +26,16 @@ export const publishLabels = {
     viewProduct: "Apri prodotto CRM", open: "Apri", publish: "Pubblica", sections: "Sezioni pubblicazione" },
 } as const;
 
-export function VistaPublishDesk({ productId, refresh, busy, publish, children }: {
+export function VistaPublishDesk({ productId, refresh, busy, publish, children, title, sectionNav, review, validate }: {
   productId?: string | number;
   refresh: () => void;
   busy?: boolean;
   publish?: { disabled: boolean; submitting: boolean };
   children: ReactNode;
+  title?: string;
+  sectionNav?: ReactNode;
+  review?: () => void;
+  validate?: () => void;
 }) {
   const { t, language } = useTranslation();
   const { user } = useSession();
@@ -40,6 +44,8 @@ export function VistaPublishDesk({ productId, refresh, busy, publish, children }
   return <div className="crm-home crm-vista-publish">
     <div className="crm-home-workbench">
       <aside className="crm-home-side" aria-label={t("vista.title")}>
+        <h2 className="crm-home-band">{language === "it" ? "Area prodotti" : "Products workspace"}</h2>
+        {sectionNav}
         <h2 className="crm-home-band">{t("vista.title")}</h2>
         <nav className="crm-home-side-links" aria-label={t("vista.title")}>
           <Link to={connection}>{l.connection}</Link>
@@ -53,12 +59,14 @@ export function VistaPublishDesk({ productId, refresh, busy, publish, children }
         </section>
       </aside>
       <div className="crm-home-center">
-        <h1 className="crm-home-band">{t("vista.title")} / {l.workspace}</h1>
+        <h1 className="crm-home-band">{title || (t("vista.title") + " / " + l.workspace)}</h1>
         <div className="crm-home-content">{children}</div>
       </div>
       <aside className="crm-home-actions" aria-label={t("desktop.actions")}>
         <h2 className="crm-home-band">{t("desktop.actions")}</h2>
         <button type="button" disabled={busy} onClick={refresh}><RefreshCw aria-hidden="true" />{t("common.refresh")}</button>
+        {validate && <button type="button" disabled={busy} onClick={validate}>{language === "it" ? "Convalida campi" : "Validate fields"}</button>}
+        {review && <button type="button" disabled={busy} onClick={review}>{language === "it" ? "Rivedi allocazione" : "Review Allocation"}</button>}
         {publish && <button type="submit" form={publicationFormId} disabled={publish.disabled}
           aria-label={publish.submitting ? t("vista.queueing") : t("vista.publishBtn")}>
           <CheckCircle2 aria-hidden="true" />{publish.submitting ? t("vista.queueing") : l.publish}
@@ -85,6 +93,8 @@ export function VistaPublishSummary({ values, product, quantity, category }: {
       [l.selectedPhotos, photos],
       [l.price, value ? `${product.currency} ${value}` : t("common.dash")],
       [l.units, quantity],
+      [l.available, product.balance.available],
+      [language === "it" ? "Residuo previsto" : "Remaining preview", product.balance.available - quantity],
     ].map(([key, display]) => <div key={key}><dt>{key}</dt><dd>{display}</dd></div>)}</dl>
     <p>{l.note}</p>
   </section>;

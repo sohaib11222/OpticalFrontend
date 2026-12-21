@@ -22,7 +22,11 @@ import {
 import { Choice, Paging } from "./catalog-shared";
 import { amount, type Order } from "../../../../contracts/commerce";
 import type { Page } from "../../../../contracts/customers";
+import StandaloneOrders from "./StandaloneOrders";
 export default function OrderList({ customerId }: { customerId?: number }) {
+  return customerId === undefined ? <StandaloneOrders /> : <EmbeddedOrderList customerId={customerId} />;
+}
+function EmbeddedOrderList({ customerId }: { customerId: number }) {
   const { t, formatDate } = useTranslation();
   const [params] = useSearchParams();
   const { user } = useSession();

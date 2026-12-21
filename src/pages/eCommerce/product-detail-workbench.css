@@ -1,0 +1,35 @@
+.crm-product-detail .crm-home-center { min-width:0; }
+.crm-product-detail .crm-detail-identity {
+  display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; padding:4px 7px;
+  background:var(--crm-band); color:var(--crm-ink); border:1px solid var(--crm-line);
+}
+.crm-product-detail .crm-detail-subline { margin:3px 0 6px; color:var(--crm-accent); }
+.crm-product-detail .crm-detail-section {
+  min-width:0; margin:0 0 6px; scroll-margin-top:125px; overflow-wrap:anywhere;
+}
+.crm-product-detail .crm-detail-section:focus-visible { outline:2px solid var(--crm-accent); outline-offset:1px; }
+.crm-product-detail .crm-detail-section .rounded-xl,
+.crm-product-detail .crm-detail-section .rounded-lg,
+.crm-product-detail .crm-detail-section .rounded-md { border-radius:0; }
+.crm-product-detail .crm-detail-section .shadow,
+.crm-product-detail .crm-detail-section .shadow-sm { box-shadow:none; }
+.crm-product-detail .crm-detail-section :is(.p-3,.p-4,.p-5,.p-6) { padding:5px 7px; }
+.crm-product-detail .crm-detail-section :is(.gap-2,.gap-3,.gap-4,.gap-5) { gap:5px; }
+.crm-product-detail .crm-detail-section .space-y-4 > :not([hidden]) ~ :not([hidden]) { margin-block:5px 0; }
+.crm-product-detail .crm-detail-section :is(h2,h3) { font-weight:700; color:var(--crm-accent); }
+.crm-product-detail .crm-detail-section > :is(.border,.rounded-lg,.rounded-xl) {
+  border:1px solid var(--crm-grid); background:var(--crm-paper);
+}
+.crm-product-detail .crm-detail-section > :is(.border,.rounded-lg,.rounded-xl) > :first-child {
+  background:linear-gradient(var(--crm-paper),var(--crm-band)); border-bottom:1px solid var(--crm-grid);
+}
+.crm-product-detail .crm-detail-section :is(input,select,button) { border-radius:0; }
+.crm-product-detail .crm-detail-section table { border-collapse:collapse; }
+.crm-product-detail .crm-detail-section table :is(th,td) { height:auto; padding:3px 5px; }
+.crm-product-detail .crm-detail-section table th { background:var(--crm-band); color:var(--crm-accent); }
+.crm-product-detail .crm-detail-section :is(input,select)[type=file] { max-width:100%; }
+.crm-product-detail .crm-home-side-links button {
+  display:block; width:100%; border:1px solid var(--crm-grid); background:var(--crm-paper);
+  padding:3px 5px; line-height:1.2; text-align:start;
+}
+.crm-product-detail .crm-home-side-links button:hover { background:var(--crm-selected); }

@@ -38,6 +38,7 @@ import CommunicationsHistory from "./CommunicationsHistory";
 import { HomeReminderLayout, HomeFollowupLayout } from "./HomeReminders";
 import { EmployeeHomeHistory, ActivityHomeHistory } from "./HomeWorkforce";
 import Payments from "../../../../contracts/operations/Payments";
+import { salesPaymentUI } from "./SalesPaymentsFrame";
 import Daily from "../../../../contracts/operations/Daily";
 
 const ui: UI = {
@@ -193,6 +194,7 @@ const ui: UI = {
     </Link>
   ),
 };
+const paymentsUi = salesPaymentUI(ui);
 const permissions: Record<string, string> = {
   employees: "employees.read",
   activity: "audit.read",
@@ -217,14 +219,15 @@ export default function OperationsWorkspace({
   product?: Product;
 }) {
   const { user } = useSession();
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const [params] = useSearchParams();
   const location = useLocation();
   const desktopRoute = location.pathname.replace(/\/$/, "");
+  const standalonePayments = module === "payments" && !customerId && desktopRoute === "/payments";
   const recipientState = location.state as { recipientIds?: number[]; recipientCount?: number } | null;
   const value = useMemo(
     () => ({
-      ui,
+      ui: standalonePayments ? paymentsUi : ui,
       request: api.request,
       can: (p: string) => !!user?.permissions.includes(p),
       t,
@@ -242,7 +245,7 @@ export default function OperationsWorkspace({
       initialRecipientIds: Array.isArray(recipientState?.recipientIds) ? recipientState.recipientIds.filter((id): id is number => Number.isInteger(id) && id > 0) : [],
       initialRecipientCount: Number.isInteger(recipientState?.recipientCount) ? Math.max(0, recipientState?.recipientCount ?? 0) : 0,
     }),
-    [user, t, params, recipientState],
+    [user, t, params, recipientState, standalonePayments],
   );
   if (
     !module.startsWith("output-") &&
@@ -264,7 +267,17 @@ export default function OperationsWorkspace({
       ) : module === "communications" ? (
         <Communications customerId={customerId} HistoryLayout={!customerId && desktopRoute === "/communications" ? CommunicationsHistory : undefined} />
       ) : module === "payments" ? (
-        <Payments customerId={customerId} compact={compact} />
+        <Payments customerId={customerId} compact={compact} desktop={standalonePayments ? language === "it" ? {
+          balances: "Saldi clienti", movements: "Movimenti", scope: "Ambito", payment: "Pagamento", reversal: "Storno",
+          listScope: "Crediti del negozio. La ricerca filtra per riferimento; il CSV segue le date.",
+          customerScope: "Elenco e CSV limitati al cliente selezionato.",
+          orderScope: "Elenco limitato all’ordine selezionato. Apri il saldo per esportare solo quel record.",
+        } : {
+          balances: "Customer balances", movements: "Movements", scope: "Scope", payment: "Payment", reversal: "Reversal",
+          listScope: "Shop receivables. Search filters by reference; CSV follows the date range.",
+          customerScope: "The list and CSV are limited to the selected customer.",
+          orderScope: "The list is limited to this order. Open the balance to export just that record.",
+        } : undefined} />
       ) : (
         <Daily compact={compact} />
       )}

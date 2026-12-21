@@ -1,3 +1,4 @@
+import "./order-draft-desktop.css";
 import { useState } from "react";
 import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
 import {
@@ -111,7 +112,7 @@ function DraftEditor({ order }: { order?: Order }) {
     );
   return (
     <form
-      className="space-y-6"
+      className="crm-order-draft"
       onSubmit={f.handleSubmit(async (v) => {
         setMessage("");
         setErrorKey(null);
@@ -150,7 +151,7 @@ function DraftEditor({ order }: { order?: Order }) {
         }
       })}
     >
-      <div className="flex justify-between flex-wrap gap-3">
+      <header className="crm-order-draft-title">
         <div>
           <h1 className="text-2xl font-semibold">
             {order
@@ -159,17 +160,8 @@ function DraftEditor({ order }: { order?: Order }) {
           </h1>
           <p className="text-muted-foreground">{t("orders.draftHint")}</p>
         </div>
-        <div className="flex gap-2">
-          <Button variant="outline" asChild>
-            <Link to={order ? "/orders/" + order.id : "/orders"}>
-              {t("common.cancel")}
-            </Link>
-          </Button>
-          <Button type="submit" disabled={f.formState.isSubmitting}>
-            {t("orders.saveDraft")}
-          </Button>
-        </div>
-      </div>
+      </header>
+      <div className="crm-order-draft-errors">
       {error && (
         <p role="alert" className="text-destructive">
           {error}
@@ -180,13 +172,71 @@ function DraftEditor({ order }: { order?: Order }) {
           {t(errorKey)}
         </p>
       )}
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="space-y-6 lg:col-span-2">
+      </div>
+      <aside className="crm-order-draft-rail">
+        <h2>{t("nav.sales")}</h2>
+        <nav aria-label={t("nav.sales")}>
+          <Link to="/orders">{t("nav.orders")}</Link>
+          {user.permissions.includes("payments.read") && <Link to="/payments">{t("ops.payments")}</Link>}
+          {user.permissions.includes("reports.read") && <Link to="/reports/sales">{t("nav.salesReport")}</Link>}
+        </nav>
+        <h2>{t("home.context")}</h2>
+        <p className="px-2 py-1 text-sm">{user.shop?.name}</p>
+      </aside>
+      <div className="crm-order-draft-main">
+        <section className="crm-order-draft-details">
           <Card>
             <CardHeader>
-              <CardTitle>{t("orders.itemsTitle")}</CardTitle>
+              <CardTitle>{t("orders.customerTitle")}</CardTitle>
             </CardHeader>
-            <CardContent className="space-y-4">
+            <CardContent className="space-y-3">
+              <Controller
+                control={f.control}
+                name="customer_id"
+                rules={{ required: t("orders.chooseCustomer") }}
+                render={({ field }) => (
+                  <CustomerPicker
+                    id="order-customer"
+                    required
+                    value={field.value}
+                    initial={order?.customer}
+                    onChange={(id) => {
+                      field.onChange(id);
+                      f.setValue("prescription_id", null);
+                    }}
+                  />
+                )}
+              />
+              {f.formState.errors.customer_id && (
+                <p role="alert">{f.formState.errors.customer_id.message}</p>
+              )}
+            </CardContent>
+          </Card>
+          {customer && user.permissions.includes("optical.read") && (
+            <Card>
+              <CardHeader>
+                <CardTitle>{t("orders.prescriptionTitle")}</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <Controller
+                  control={f.control}
+                  name="prescription_id"
+                  render={({ field }) => (
+                    <OpticalRecordPicker
+                      key={customer}
+                      customerId={customer}
+                      value={field.value}
+                      onChange={field.onChange}
+                      finalized
+                      kinds={["prescription"]}
+                      label={t("orders.linkedPrescriptionOptional")}
+                    />
+                  )}
+                />
+              </CardContent>
+            </Card>
+          )}
+        </section>
               <ProductSearch
                 selected={items.map((i) => i.product_id ?? -1)}
                 onAdd={(p) =>
@@ -202,6 +252,11 @@ function DraftEditor({ order }: { order?: Order }) {
                   })
                 }
               />
+          <Card>
+            <CardHeader>
+              <CardTitle>{t("orders.itemsTitle")}</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -294,61 +349,20 @@ function DraftEditor({ order }: { order?: Order }) {
               )}
             </CardContent>
           </Card>
-        </div>
-        <div className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>{t("orders.customerTitle")}</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <Controller
-                control={f.control}
-                name="customer_id"
-                rules={{ required: t("orders.chooseCustomer") }}
-                render={({ field }) => (
-                  <CustomerPicker
-                    id="order-customer"
-                    required
-                    value={field.value}
-                    initial={order?.customer}
-                    onChange={(id) => {
-                      field.onChange(id);
-                      f.setValue("prescription_id", null);
-                    }}
-                  />
-                )}
-              />
-              {f.formState.errors.customer_id && (
-                <p role="alert">{f.formState.errors.customer_id.message}</p>
-              )}
-            </CardContent>
-          </Card>
-          {customer && user.permissions.includes("optical.read") && (
-            <Card>
-              <CardHeader>
-                <CardTitle>{t("orders.prescriptionTitle")}</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <Controller
-                  control={f.control}
-                  name="prescription_id"
-                  render={({ field }) => (
-                    <OpticalRecordPicker
-                      key={customer}
-                      customerId={customer}
-                      value={field.value}
-                      onChange={field.onChange}
-                      finalized
-                      kinds={["prescription"]}
-                      label={t("orders.linkedPrescriptionOptional")}
-                    />
-                  )}
-                />
-              </CardContent>
-            </Card>
-          )}
-        </div>
       </div>
+      <aside className="crm-order-draft-actions">
+        <h2>{t("desktop.actions")}</h2>
+        <div className="flex gap-2">
+          <Button variant="outline" asChild>
+            <Link to={order ? "/orders/" + order.id : "/orders"}>
+              {t("common.cancel")}
+            </Link>
+          </Button>
+          <Button type="submit" disabled={f.formState.isSubmitting}>
+            {t("orders.saveDraft")}
+          </Button>
+        </div>
+      </aside>
     </form>
   );
 }
@@ -372,8 +386,10 @@ function ProductSearch({
       }),
   );
   return (
-    <div className="space-y-3 rounded-md border p-4">
-      <Label htmlFor="order-product-search">{t("orders.findProducts")}</Label>
+    <Card className="crm-order-draft-catalog">
+      <CardHeader><CardTitle>{t("orders.findProducts")}</CardTitle></CardHeader>
+      <CardContent className="space-y-2">
+      <Label htmlFor="order-product-search" className="sr-only">{t("orders.findProducts")}</Label>
       <Input
         id="order-product-search"
         placeholder={t("orders.productSearchPlaceholder")}
@@ -420,6 +436,7 @@ function ProductSearch({
         loading={r.loading}
         onChange={setPage}
       />
-    </div>
+      </CardContent>
+    </Card>
   );
 }

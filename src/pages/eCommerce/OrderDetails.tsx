@@ -1,3 +1,4 @@
+import { OrderRecordFrame, OrderField } from "./OrderRecordFrame";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api, useSession } from "@/auth/session";
@@ -44,7 +45,7 @@ const messages: Record<Action, string> = {
   reverse: "orders.msg.reverse",
 };
 export default function OrderDetails() {
-  const { t, translateError, formatDateTime } = useTranslation();
+  const { t, translateError, formatDateTime, language } = useTranslation();
   const { id } = useParams();
   const { user } = useSession();
   const r = useApiResource<{ data: Order }>("/orders/" + id);
@@ -63,16 +64,7 @@ export default function OrderDetails() {
     );
   const can = (p: string) => user?.permissions.includes(p);
   return (
-    <div className="order-detail-page space-y-6">
-      <div className="flex flex-wrap justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold">{o.number}</h1>
-          <p className="text-muted-foreground">
-            {t("orders.inStore")}{" "}
-            <Badge variant="outline">{t("status." + o.status)}</Badge>
-          </p>
-        </div>
-        <div className="flex gap-2 flex-wrap">
+    <OrderRecordFrame title={o.number} actions={<>
           <Button asChild variant="outline">
             <Link to="/orders">{t("nav.orders")}</Link>
           </Button>
@@ -91,11 +83,56 @@ export default function OrderDetails() {
               </Link>
             </Button>
           )}
-        </div>
+
+              {o.status === "draft" && can("orders.write") && can("orders.edit") && (
+                <Button
+                  className="w-full"
+                  disabled={r.loading}
+                  onClick={() => setAction("confirm")}
+                >
+                  {t("orders.action.confirm")}
+                </Button>
+              )}
+              {o.status === "confirmed" && can("orders.fulfil") && (
+                <Button
+                  className="w-full"
+                  disabled={r.loading}
+                  onClick={() => setAction("fulfil")}
+                >
+                  {t("orders.action.fulfil")}
+                </Button>
+              )}
+              {["draft", "confirmed"].includes(o.status) &&
+                can("orders.write") && can("orders.archive") && (
+                  <Button
+                    variant="outline"
+                    className="w-full"
+                    disabled={r.loading}
+                    onClick={() => setAction("cancel")}
+                  >
+                    {t("orders.action.cancel")}
+                  </Button>
+                )}
+              {o.status === "fulfilled" && can("sales.reverse") && (
+                <Button
+                  variant="outline"
+                  className="w-full"
+                  disabled={r.loading}
+                  onClick={() => setAction("reverse")}
+                >
+                  {t("orders.action.reverse")}
+                </Button>
+              )}
+
+      </>}>
+      {r.error && <p role="alert">{translateError(r.error)}</p>}
+      <div className="order-record-fields">
+        <OrderField label={t("orders.colOrder")}>{o.number}</OrderField>
+        <OrderField label={t("orders.colCustomer")}>{o.customer_snapshot.first_name} {o.customer_snapshot.last_name}</OrderField>
+        <OrderField label={t("common.status")}><Badge variant="outline">{t("status." + o.status)}</Badge></OrderField>
+        <OrderField label={t("common.total")}>{amount(o.total_minor, o.currency, o.price_decimals)}</OrderField>
       </div>
-      {r.error && <p role="alert">{r.error}</p>}
-      <div className="grid grid-cols-12 gap-6">
-        <div className="col-span-12 lg:col-span-8 space-y-6">
+      <p className="order-record-hint">{t("orders.inStore")} · {t("orders.actionsExplain")}</p>
           <Card>
             <CardHeader>
               <CardTitle>{t("orders.itemsTitle")}</CardTitle>
@@ -106,7 +143,7 @@ export default function OrderDetails() {
                   <TableRow>
                     {[
                       t("orders.colProduct"),
-                      "Destination",
+                      t("cart.destination"),
                       t("orders.colQuantity"),
                       t("orders.colUnitPrice"),
                       t("orders.colLineTotal"),
@@ -124,7 +161,7 @@ export default function OrderDetails() {
                           {i.sku} · {i.brand} · {i.model} · {i.color}
                         </p>
                       </TableCell>
-                      <TableCell>{({ frame: "Frame", lens_od: "Right lens (OD)", lens_os: "Left lens (OS)", laboratory: "Laboratory", additional: "Additional service" } as Record<string, string>)[i.slot] ?? i.slot}</TableCell>
+                      <TableCell>{({ frame: language === "it" ? "Montatura" : "Frame", lens_od: language === "it" ? "Lente destra (OD)" : "Right lens (OD)", lens_os: language === "it" ? "Lente sinistra (OS)" : "Left lens (OS)", laboratory: t("nav.laboratory"), additional: language === "it" ? "Servizio aggiuntivo" : "Additional service" } as Record<string, string>)[i.slot] ?? i.slot}</TableCell>
                       <TableCell>{i.quantity}</TableCell>
                       <TableCell className="whitespace-nowrap">
                         {amount(
@@ -141,8 +178,8 @@ export default function OrderDetails() {
                 </TableBody>
               </Table>
               <div className="ml-auto mt-4 max-w-xs space-y-1 border-t pt-4 text-right text-sm">
-                <p>Subtotal: {amount(o.subtotal_minor ?? o.total_minor, o.currency, o.price_decimals)}</p>
-                {(o.discount_minor ?? 0) > 0 && <p>Discount ({o.discount_percent}%): −{amount(o.discount_minor, o.currency, o.price_decimals)}</p>}
+                <p>{t("cart.subtotal")}: {amount(o.subtotal_minor ?? o.total_minor, o.currency, o.price_decimals)}</p>
+                {(o.discount_minor ?? 0) > 0 && <p>{t("cart.discount")} ({o.discount_percent}%): −{amount(o.discount_minor, o.currency, o.price_decimals)}</p>}
               <p className="text-lg font-semibold">
                 {t("orders.orderTotal", {
                   amount: amount(o.total_minor, o.currency, o.price_decimals),
@@ -153,13 +190,58 @@ export default function OrderDetails() {
           </Card>
           {o.laboratory_job && (
             <Card>
-              <CardHeader><CardTitle>Laboratory job</CardTitle></CardHeader>
+              <CardHeader><CardTitle>{language === "it" ? "Lavoro laboratorio" : "Laboratory job"}</CardTitle></CardHeader>
               <CardContent className="space-y-2">
                 <p><Link className="font-medium underline" to="/laboratory">{o.laboratory_job.number}</Link> · {o.laboratory_job.status.replace(/_/g, " ")}</p>
-                <p className="text-sm text-muted-foreground">{o.laboratory_job.laboratory?.name ?? "Laboratory assignment pending"}</p>
+                <p className="text-sm text-muted-foreground">{o.laboratory_job.laboratory?.name ?? (language === "it" ? "Assegnazione laboratorio in attesa" : "Laboratory assignment pending")}</p>
               </CardContent>
             </Card>
           )}
+
+          <Card>
+            <CardHeader>
+              <CardTitle>{t("orders.customerTitle")}</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <Link
+                className="underline font-medium"
+                to={"/customers/" + o.customer_id}
+              >
+                {o.customer_snapshot.first_name} {o.customer_snapshot.last_name}
+              </Link>
+              {o.customer_snapshot.email && <p>{o.customer_snapshot.email}</p>}
+              {o.customer_snapshot.phone && <p>{o.customer_snapshot.phone}</p>}
+              {o.prescription_id && (
+                <p>
+                  {can("optical.read") && can("optical.print") ? (
+                    <Link
+                      className="underline"
+                      to={
+                        "/customers/" +
+                        o.customer_id +
+                        "/optical/" +
+                        o.prescription_id +
+                        "/print"
+                      }
+                    >
+                      {t("orders.prescriptionNumber", {
+                        id: o.prescription_id,
+                      })}
+                    </Link>
+                  ) : (
+                    t("orders.linkedPrescription", {
+                      id: o.prescription_id,
+                    })
+                  )}
+                </p>
+              )}
+              <p className="text-xs text-muted-foreground">
+                {t("orders.customerRetained")}
+              </p>
+            </CardContent>
+          </Card>
+
+      <OrderHistory key={o.id} id={o.id} version={o.version} />
           <Card>
             <CardHeader>
               <CardTitle>{t("orders.salesHistory")}</CardTitle>
@@ -217,100 +299,7 @@ export default function OrderDetails() {
               )}
             </CardContent>
           </Card>
-          <OrderHistory id={o.id} version={o.version} />
-        </div>
-        <div className="col-span-12 lg:col-span-4 space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>{t("orders.customerTitle")}</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <Link
-                className="underline font-medium"
-                to={"/customers/" + o.customer_id}
-              >
-                {o.customer_snapshot.first_name} {o.customer_snapshot.last_name}
-              </Link>
-              {o.customer_snapshot.email && <p>{o.customer_snapshot.email}</p>}
-              {o.customer_snapshot.phone && <p>{o.customer_snapshot.phone}</p>}
-              {o.prescription_id && (
-                <p>
-                  {can("optical.read") && can("optical.print") ? (
-                    <Link
-                      className="underline"
-                      to={
-                        "/customers/" +
-                        o.customer_id +
-                        "/optical/" +
-                        o.prescription_id +
-                        "/print"
-                      }
-                    >
-                      {t("orders.prescriptionNumber", {
-                        id: o.prescription_id,
-                      })}
-                    </Link>
-                  ) : (
-                    t("orders.linkedPrescription", {
-                      id: o.prescription_id,
-                    })
-                  )}
-                </p>
-              )}
-              <p className="text-xs text-muted-foreground">
-                {t("orders.customerRetained")}
-              </p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader>
-              <CardTitle>{t("orders.actionsTitle")}</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              {o.status === "draft" && can("orders.write") && can("orders.edit") && (
-                <Button
-                  className="w-full"
-                  disabled={r.loading}
-                  onClick={() => setAction("confirm")}
-                >
-                  {t("orders.action.confirm")}
-                </Button>
-              )}
-              {o.status === "confirmed" && can("orders.fulfil") && (
-                <Button
-                  className="w-full"
-                  disabled={r.loading}
-                  onClick={() => setAction("fulfil")}
-                >
-                  {t("orders.action.fulfil")}
-                </Button>
-              )}
-              {["draft", "confirmed"].includes(o.status) &&
-                can("orders.write") && can("orders.archive") && (
-                  <Button
-                    variant="outline"
-                    className="w-full"
-                    disabled={r.loading}
-                    onClick={() => setAction("cancel")}
-                  >
-                    {t("orders.action.cancel")}
-                  </Button>
-                )}
-              {o.status === "fulfilled" && can("sales.reverse") && (
-                <Button
-                  variant="outline"
-                  className="w-full"
-                  disabled={r.loading}
-                  onClick={() => setAction("reverse")}
-                >
-                  {t("orders.action.reverse")}
-                </Button>
-              )}
-              <p className="text-sm text-muted-foreground">
-                {t("orders.actionsExplain")}
-              </p>
-            </CardContent>
-          </Card>
+
           {o.notes && (
             <Card>
               <CardHeader>
@@ -321,8 +310,7 @@ export default function OrderDetails() {
               </CardContent>
             </Card>
           )}
-        </div>
-      </div>
+
       {action && (
         <TransitionLoader
           id={o.id}
@@ -334,7 +322,8 @@ export default function OrderDetails() {
           }}
         />
       )}
-    </div>
+
+    </OrderRecordFrame>
   );
 }
 function OrderHistory({ id, version }: { id: number; version: number }) {
@@ -352,28 +341,21 @@ function OrderHistory({ id, version }: { id: number; version: number }) {
       </CardHeader>
       <CardContent className="space-y-4">
         {r.error && <p role="alert">{r.error}</p>}
-        <ol className="space-y-4">
-          {r.data?.data.map((e) => {
+        <Table>
+          <TableHeader><TableRow>
+            {["common.when", "common.status", "ops.actor", "common.reason"].map((key) => <TableHead key={key}>{t(key)}</TableHead>)}
+          </TableRow></TableHeader>
+          <TableBody>{r.data?.data.map((e) => {
             const actionKey = "orders.action." + e.action;
             const actionLabel = t(actionKey);
-            return (
-              <li className="border-l-2 pl-4" key={e.id}>
-                <p className="font-medium">
-                  {actionLabel === actionKey ? e.action : actionLabel} →{" "}
-                  {t("status." + e.to_status)}
-                </p>
-                <p className="text-sm text-muted-foreground">
-                  {formatDateTime(e.created_at, user?.shop?.timezone ?? "UTC")}{" "}
-                  · {e.actor?.name ?? t("common.system")} ·{" "}
-                  {t("common.version", { version: e.version })}
-                </p>
-                {e.reason && (
-                  <p className="whitespace-pre-wrap break-words">{e.reason}</p>
-                )}
-              </li>
-            );
-          })}
-        </ol>
+            return <TableRow key={e.id}>
+              <TableCell>{formatDateTime(e.created_at, user?.shop?.timezone ?? "UTC")}</TableCell>
+              <TableCell>{actionLabel === actionKey ? e.action : actionLabel} · {t("status." + e.to_status)}</TableCell>
+              <TableCell>{e.actor?.name ?? t("common.system")} · {t("common.version", { version: e.version })}</TableCell>
+              <TableCell className="whitespace-pre-wrap break-words">{e.reason ?? t("common.dash")}</TableCell>
+            </TableRow>;
+          })}</TableBody>
+        </Table>
         <Paging
           data={r.data}
           page={page}
@@ -401,7 +383,7 @@ function TransitionLoader(props: {
         if (!v) props.close();
       }}
     >
-      <DialogContent>
+      <DialogContent className="order-record-dialog">
         <DialogHeader>
           <DialogTitle>{t(labels[props.action])}</DialogTitle>
           <DialogDescription>{t("orders.checkingLatest")}</DialogDescription>
@@ -443,15 +425,17 @@ function TransitionDialog({
         if (!v && !busy) close();
       }}
     >
-      <DialogContent>
+      <DialogContent className="order-record-dialog">
         <DialogHeader>
           <DialogTitle>{t(labels[action])}</DialogTitle>
           <DialogDescription>{t(messages[action])}</DialogDescription>
         </DialogHeader>
-        <p>
-          {order.number} · {t("status." + order.status)} ·{" "}
-          {amount(order.total_minor, order.currency, order.price_decimals)}
-        </p>
+        <div className="order-record-fields">
+          <OrderField label={t("orders.colOrder")}>{order.number}</OrderField>
+          <OrderField label={t("common.status")}>{t("status." + order.status)}</OrderField>
+          <OrderField label={t("common.total")}>{amount(order.total_minor, order.currency, order.price_decimals)}</OrderField>
+          <OrderField label={t("common.version", { version: order.version })}>{order.version}</OrderField>
+        </div>
         <form
           className="space-y-4"
           onSubmit={async (e) => {

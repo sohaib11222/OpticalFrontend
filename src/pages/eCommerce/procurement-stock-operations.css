@@ -1,0 +1,18 @@
+.crm-stock-operations{display:grid;gap:.45rem;align-items:start;font-family:var(--crm-font);color:var(--crm-ink)}
+.crm-stock-main,.crm-stock-side{display:grid;gap:.45rem;min-width:0}
+:is(.crm-stock-operations,.crm-stock-side) [data-slot=card],.crm-stock-dialog{border-radius:0;border:1px solid var(--crm-line);box-shadow:none;background:var(--crm-paper)}
+:is(.crm-stock-operations,.crm-stock-side) [data-slot=card]{padding:0;gap:0}
+:is(.crm-stock-operations,.crm-stock-side) [data-slot=card-header],.crm-stock-dialog [data-slot=dialog-header]{background:linear-gradient(var(--crm-band),var(--crm-title));color:var(--crm-accent);padding:.32rem .52rem;border-bottom:1px solid var(--crm-line)}
+:is(.crm-stock-operations,.crm-stock-side) [data-slot=card-content]{padding:.42rem .52rem;display:grid;gap:.4rem;min-width:0}
+:is(.crm-stock-operations,.crm-stock-side) [data-slot=card-title]{font-size:.86rem}
+.crm-stock-dialog :is(h2,[data-slot=dialog-title]){color:var(--crm-accent);font-size:1rem}
+:is(.crm-stock-operations,.crm-stock-side,.crm-stock-dialog) :is(button,input,select){border-radius:0}
+:is(.crm-stock-operations,.crm-stock-side,.crm-stock-dialog) select{padding:.24rem .34rem;border:1px solid var(--crm-line);background:var(--crm-paper);min-width:0;max-width:100%}
+:is(.crm-stock-operations,.crm-stock-side,.crm-stock-dialog) label:not(.crm-stock-check){display:grid;min-width:0;gap:.2rem;align-content:end;font-size:.8rem}
+.crm-stock-side .crm-stock-check{display:flex;align-items:center;gap:.35rem;font-size:.8rem}
+:is(.crm-stock-operations,.crm-stock-side,.crm-stock-dialog) :is(td,th){border:1px solid var(--crm-grid);height:auto;padding:.24rem .4rem}
+:is(.crm-stock-operations,.crm-stock-side,.crm-stock-dialog) thead{background:var(--crm-band)}
+.crm-stock-buttons,.crm-stock-pages,.crm-stock-filters{display:flex;align-items:end;gap:.3rem;flex-wrap:wrap}
+.crm-stock-buttons{justify-content:flex-end}
+.crm-stock-filters label{flex:1 1 8rem}
+@media(min-width:1100px){.crm-stock-operations:has(> .crm-stock-side){grid-template-columns:minmax(0,1fr) minmax(12rem,16rem)}}
