@@ -10,7 +10,7 @@ import { api } from "@/auth/session";
 import { useTranslation } from "@/i18n";
 import { ApiError } from "../../../../contracts/session";
 import type { Customer, Municipality } from "../../../../contracts/customers";
-import { cityPostalCodes, postalValueForCity, type PostalOrigin } from "@/lib/customer-postal-code";
+import { cityPostalCodes, generalCityPostalCode, postalValueForCity, type PostalOrigin } from "@/lib/customer-postal-code";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
@@ -572,9 +572,12 @@ export default function CustomerForm({
     && postalSelection?.municipalityId === String(formValues.residence_municipality_id)
     && postalSelection?.province === formValues.residence_province_code
     ? postalSelection.codes : [];
+  const generalPostal = generalCityPostalCode(suggestedPostalCodes);
+  const generalPostalSelected = Boolean(generalPostal && formValues.postal_code === generalPostal);
   const postalMismatch = Boolean(formValues.postal_code && suggestedPostalCodes.length
-    && !suggestedPostalCodes.includes(formValues.postal_code));
-  const postalHint = postalMismatch ? t("customers.cap.preserved")
+    && !generalPostalSelected && !suggestedPostalCodes.includes(formValues.postal_code));
+  const postalHint = generalPostalSelected ? t("customers.cap.generalCity")
+    : postalMismatch ? t("customers.cap.preserved")
     : postalFilled && suggestedPostalCodes.length === 1 ? t("customers.cap.filled")
     : postalFilled && suggestedPostalCodes.length > 1 ? t("customers.cap.verifyStreet")
     : suggestedPostalCodes.length > 1 && !formValues.postal_code ? t("customers.cap.multiple") : "";
@@ -633,8 +636,8 @@ export default function CustomerForm({
       </div>
       {(postalHint || showPostalChoices) && <div className="crm-profile-cap-feedback">
         {postalHint && <p id={formId + "-postal-hint"} role="status" className="text-xs leading-tight text-muted-foreground">{postalHint}</p>}
-        {postalMismatch && <button type="button" aria-expanded={postalChoicesOpen} className="text-xs text-primary underline underline-offset-2" onClick={() => setPostalChoicesOpen(!postalChoicesOpen)}>{t("customers.cap.see")}</button>}
-        {showPostalChoices && (!postalMismatch || postalChoicesOpen) && (
+        {(postalMismatch || generalPostalSelected) && <button type="button" aria-expanded={postalChoicesOpen} className="text-xs text-primary underline underline-offset-2" onClick={() => setPostalChoicesOpen(!postalChoicesOpen)}>{t("customers.cap.see")}</button>}
+        {showPostalChoices && (!(postalMismatch || generalPostalSelected) || postalChoicesOpen) && (
           <select aria-label={t("customers.cap.choose")} className="crm-profile-cap-choices border border-input bg-background px-1"
             value={suggestedPostalCodes.includes(formValues.postal_code ?? "") ? formValues.postal_code : ""}
             onChange={(event) => {
