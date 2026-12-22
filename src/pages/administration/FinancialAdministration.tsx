@@ -1,7 +1,7 @@
 import { CrmLoading } from "@/components/ui/crm-loading";
 import { useId, useRef, useState, type ReactNode } from "react";
 import { CsvDateRangeDialog } from "@/components/crm-csv-export";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { api, useSession } from "@/auth/session";
 import { useApiResource } from "@/hooks/use-api-resource";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -12,9 +12,10 @@ import { useTranslation } from "@/i18n";
 import type { Page } from "../../../../contracts/customers";
 import { FiscalDocuments, ComplianceRegister } from "./FiscalCompliancePanels";
 import "./financial-administration-desktop.css";
+import "./administration-documents-workspace.css";
 
 type Supplier = { id: number; code: string; name: string };
-type Payable = { id: number; supplier_id?: number | null; reference: string; invoice_number?: string | null; amount_minor: number; currency: string; price_decimals: number; due_on: string; status: string; version: number; supplier?: Supplier | null; summary?: { paid_minor: number; balance_minor: number; effective_status: string } };
+type Payable = { id: number; supplier_invoice_id?:number|null; supplier_id?: number | null; reference: string; invoice_number?: string | null; amount_minor: number; currency: string; price_decimals: number; due_on: string; status: string; version: number; supplier?: Supplier | null; summary?: { paid_minor: number; balance_minor: number; effective_status: string } };
 type CashMovement = { id: number; kind: string; direction: "in" | "out"; method: string; amount_minor: number; currency: string; price_decimals: number; occurred_on: string; reference?: string | null; reason: string };
 const today = () => new Date().toISOString().slice(0, 10);
 const methods = ["bank_transfer", "cash", "card", "other"];
@@ -24,16 +25,18 @@ const emptyMovement = () => ({ kind: "daily_receipt", direction: "in", method: "
 
 export default function FinancialAdministration() {
   const { user } = useSession();
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
+  const l=(en:string,it:string)=>language==="it"?it:en;
   const [params] = useSearchParams();
   const canFinance = user?.permissions.includes("financial.accounting") === true;
   const accounting = canFinance && user?.permissions.includes("accounting.read");
   const fiscal = canFinance && user?.permissions.includes("fiscal.read");
   const compliance = canFinance && user?.permissions.includes("compliance.read");
   if (!accounting && !fiscal && !compliance) return <section className="crm-finance-desk"><h1>{t("admin.title")}</h1><p role="alert">{t("admin.noAccess")}</p></section>;
-  const active = accounting ? (params.get("tab") === "cash" ? "cash" : "payables") : fiscal ? "fiscal" : "compliance";
+  const requested=params.get("tab");
+  const active = requested === "fiscal" && fiscal ? "fiscal" : requested === "compliance" && compliance ? "compliance" : accounting ? (requested === "cash" ? "cash" : "payables") : fiscal ? "fiscal" : "compliance";
   return <Tabs defaultValue={active} className="crm-finance-desk">
-    <h1>{t("admin.title")}</h1>
+    <div className="adm-landing-heading"><h1>{t("admin.title")}</h1>{accounting && <div className="adm-entry-commands"><Link className="fa-command fa-primary" to="/administration/documents">{l("Documents","Documenti")}</Link>{user?.permissions.includes("financial.cost") && <Link className="fa-command fa-primary" to="/administration/supplier-schedule">{l("Supplier payment schedule","Scadenzario fornitori")}</Link>}</div>}</div>
     <TabsList className="fa-tabs" aria-label={t("admin.title")}>
       <TabsTrigger value="payables" disabled={!accounting}>{t("admin.payables")}</TabsTrigger>
       <TabsTrigger value="cash" disabled={!accounting}>{t("admin.cashBank")}</TabsTrigger>
@@ -75,7 +78,7 @@ function useFinanceFormat() {
 
 function Payables() {
   const { user } = useSession();
-  const { t, translateError } = useTranslation();
+  const { t, translateError,language } = useTranslation();
   const { money, formatDate } = useFinanceFormat();
   const write = Boolean(user?.permissions.includes("accounting.write"));
   const list = useApiResource<Page<Payable>>("/administration/payables");
@@ -96,7 +99,7 @@ function Payables() {
   const entry = detail ?? rows.find(p => p.id === activeId);
   const start = (id: number) => { if (!busy) setSelectedId(id); };
   const beginPayment = (id: number, opener: HTMLButtonElement) => {
-    if (busy || !write) return;
+    if (busy || !write || rows.find(p=>p.id===id)?.supplier_invoice_id) return;
     paymentOpener.current = opener;
     setSelectedId(id);
     setPayment(emptyPayment());
@@ -119,7 +122,7 @@ function Payables() {
       setError(cause instanceof Error ? translateError(cause.message) : t("admin.payableFailed"));
     } finally { setBusy(false); }
   }
-  const payableNow = Boolean(detail?.summary && detail.summary.balance_minor > 0 && detail.summary.effective_status !== "void");
+  const payableNow = Boolean(detail?.summary && !detail.supplier_invoice_id && detail.summary.balance_minor > 0 && detail.summary.effective_status !== "void");
   async function recordPayment() {
     if (!paying || !write || !detail || !payableNow || !payment.amount || !payment.paid_on || busy || selected.loading || selected.error) return;
     setBusy(true); setPaymentError("");
@@ -158,7 +161,7 @@ function Payables() {
               <td>{formatDate(p.due_on)}</td>
               <td><button type="button" className="fa-record" aria-pressed={p.id === activeId} disabled={busy} onClick={() => start(p.id)}>{p.reference}</button><small>{p.supplier?.name ?? t("admin.unassignedSupplier")}</small></td>
               <td>{p.invoice_number ?? "—"}</td><td className="fa-money">{money(p)}</td><td>{status(record)}</td>
-              <td>{write && record.status !== "void" && (record.summary?.balance_minor ?? record.amount_minor) > 0 && <button className="fa-command" type="button" disabled={busy || list.loading} onClick={event => beginPayment(p.id, event.currentTarget)}>{t("admin.pay")}</button>}</td>
+              <td>{record.supplier_invoice_id ? (user?.permissions.includes("financial.cost") && <Link className="fa-command" to={`/administration/documents?type=purchase_invoice&invoice=${record.supplier_invoice_id}`}>{language==="it"?"Apri fattura":"Open invoice"}</Link>) : write && record.status !== "void" && (record.summary?.balance_minor ?? record.amount_minor) > 0 && <button className="fa-command" type="button" disabled={busy || list.loading} onClick={event => beginPayment(p.id, event.currentTarget)}>{t("admin.pay")}</button>}</td>
             </tr>;
           })}</tbody></table>
         </div>}

@@ -180,6 +180,11 @@ function PurchaseOrderDetail({ id, canWrite, canStock, canCost, canAccounting, r
   const [scan, setScan] = useState("");
   const [scanFeedback, setScanFeedback] = useState<{ text: string; error: boolean }>();
   const [checked, setChecked] = useState(false);
+  const receiptToday = new Date().toLocaleDateString("sv-SE");
+  const [ddtEnabled,setDdtEnabled]=useState(false);
+  const [ddt,setDdt]=useState({number:"",document_date:receiptToday,received_on:receiptToday,notes:""});
+  const validDdt=!ddtEnabled || Boolean(ddt.number.trim() && ddt.document_date && ddt.received_on && ddt.document_date<=ddt.received_on && ddt.received_on<=receiptToday);
+  const changeDdt=(patch:Partial<typeof ddt>)=>{setDdt(v=>({...v,...patch}));setChecked(false);};
   const [source, setSource] = useState<ReceiptFile | null>(null);
   const canAttach = Boolean(canCost && hasAction("files.create") && user?.permissions.includes("files.read") && user?.permissions.includes("files.write"));
   const scanInput = useRef<HTMLInputElement>(null);
@@ -232,7 +237,7 @@ function PurchaseOrderDetail({ id, canWrite, canStock, canCost, canAccounting, r
     const qty=currentReceipt(line).quantity; return Number.isInteger(qty) && qty>=0 && qty<=remaining(line);
   }));
   const documentCleared = receivingMethod !== "document" || (source?.scan_status === "clean" && !source.archived_at);
-  const reviewed = !assisted || (checked && documentCleared);
+  const reviewed = validDdt && (!assisted || (checked && documentCleared));
   async function mutate(path:string, payload:object, message:string, idempotent=false, done?:()=>void) {
     if (blocked || !po || lock.current) return;
     const body={version:po.version,...payload};
@@ -254,8 +259,8 @@ function PurchaseOrderDetail({ id, canWrite, canStock, canCost, canAccounting, r
   const showReceiptDialog = receivable && receiptDialogOpen;
   function receiveEntered(inDialog = false) {
     if (!receivable || !po || !validReceipt || !reviewed) return;
-    void mutate("receive",{items:po.items.map(line=>({id:line.id,...currentReceipt(line),expires_on:currentReceipt(line).expires_on || null})).filter(x=>x.quantity>0), ...(source && { source_document_id: source.id })},k("goodsReceived"),true,()=>{
-      setReceipt({}); setSource(null); setChecked(false); setScanFeedback(undefined); setScan("");
+    void mutate("receive",{items:po.items.map(line=>({id:line.id,...currentReceipt(line),expires_on:currentReceipt(line).expires_on || null})).filter(x=>x.quantity>0), ...(source && { source_document_id: source.id }), ...(ddtEnabled ? {ddt:{...ddt,number:ddt.number.trim(),notes:ddt.notes.trim() || null}} : {})},k("goodsReceived"),true,()=>{
+      setReceipt({}); setSource(null); setChecked(false); setScanFeedback(undefined); setScan(""); setDdtEnabled(false); setDdt({number:"",document_date:receiptToday,received_on:receiptToday,notes:""});
       if (inDialog) setReceiptDialogOpen(false);
     });
   }
@@ -283,6 +288,12 @@ function PurchaseOrderDetail({ id, canWrite, canStock, canCost, canAccounting, r
     <p>{l("Review the matched product, actual quantity, lot and expiry. Unreceived rows stay at zero. Stock changes only when you confirm the receipt.", "Verifica prodotto, quantità effettiva, lotto e scadenza. Le righe non ricevute restano a zero. Le scorte cambiano solo alla conferma della ricezione.")}</p>
   </div>;
   const approval = assisted && <label className="po-receiving-approval"><input type="checkbox" disabled={blocked || !validReceipt || !documentCleared} checked={checked} onChange={event => setChecked(event.target.checked)} />{l("I verified these products and quantities.", "Ho verificato questi prodotti e quantità.")}</label>;
+  const ddtFields = <div className="po-receiving-method"><label className="po-receiving-approval"><input type="checkbox" checked={ddtEnabled} disabled={blocked} onChange={e=>{setDdtEnabled(e.target.checked);setChecked(false);}}/>{l("Register supplier DDT with this receipt","Registra DDT fornitore con questa ricezione")}</label>{ddtEnabled && <div className="po-fields">
+    <Field label={l("DDT number","Numero DDT")}><input value={ddt.number} maxLength={100} onChange={e=>changeDdt({number:e.target.value})}/></Field>
+    <Field label={l("DDT date","Data DDT")}><input type="date" max={receiptToday} value={ddt.document_date} onChange={e=>changeDdt({document_date:e.target.value})}/></Field>
+    <Field label={l("Received on","Ricevuto il")}><input type="date" min={ddt.document_date} max={receiptToday} value={ddt.received_on} onChange={e=>changeDdt({received_on:e.target.value})}/></Field>
+    <Field label={l("DDT notes","Note DDT")}><input value={ddt.notes} maxLength={1000} onChange={e=>changeDdt({notes:e.target.value})}/></Field>
+  </div>}</div>;
   const receiptFields = po?.items.filter(line=>remaining(line)>0).map(line=><fieldset disabled={blocked} className="po-fields" key={line.id}>
     <Field label={k("product")}><output>{line.product_name}</output></Field>
     <Field label={k("receiveQuantity")}><input aria-label={k("receiveQuantity")+" · "+line.product_name} type="number" min={0} max={remaining(line)} value={currentReceipt(line).quantity} onChange={e=>setLine(line,{quantity:Number(e.target.value)})}/></Field>
@@ -317,14 +328,14 @@ function PurchaseOrderDetail({ id, canWrite, canStock, canCost, canAccounting, r
         </Grid>
         {receivable && !showReceiptDialog && !reviewedMode && <div className="po-receipt">
           <h3 className="crm-home-band">{k("receive")}</h3>
-          {assistedTools}{receiptFields}{approval}
+          {assistedTools}{ddtFields}{receiptFields}{approval}
         </div>}
         {(receiveInDialog || assisted) && <Dialog open={showReceiptDialog} onOpenChange={next=>{if (!next && !lock.current) setReceiptDialogOpen(false);}}>
           <DialogContent className="crm-procurement-dialog crm-procurement-dialog-wide purchase-order-desk">
             <DialogHeader><DialogTitle>{assisted ? l("Review stock receipt","Verifica ricezione scorte") : l("Receive a batch","Ricevi un lotto")}</DialogTitle><DialogDescription>{po.number} · {po.supplier.name} · {po.location.name}</DialogDescription></DialogHeader>
             <div className="crm-procurement-dialog-body po-receipt">
               <p>{k("purchaseOrderReceiptDescription")}</p>
-              {assistedTools}{receiptFields}{approval}
+              {assistedTools}{ddtFields}{receiptFields}{approval}
               {(error || details.error) && <p role="alert">{error || translateError(details.error)}</p>}
             </div>
             <DialogFooter>

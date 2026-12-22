@@ -38,6 +38,9 @@ export default function StockOperations() {
   const [batchLocation, setBatchLocation] = useState("");
   const [batchExpiry, setBatchExpiry] = useState("");
   const [batchPage, setBatchPage] = useState(1);
+  const [params,setParams]=useSearchParams();
+  const linkedTransfer=params.get("transfer");
+  const transferId=linkedTransfer && /^\d+$/.test(linkedTransfer) && Number(linkedTransfer)>0 ? linkedTransfer : undefined;
   const [transferStatus, setTransferStatus] = useState("");
   const [transferPage, setTransferPage] = useState(1);
   const locations = useApiResource<{ data: Location[] }>("/stock-locations");
@@ -46,7 +49,7 @@ export default function StockOperations() {
     ...(batchExpiry ? { expiring_before: batchExpiry } : {}),
   }));
   const transfers = useApiResource<Page<Transfer>>(pageUrl("/stock-transfers", {
-    page: String(transferPage), ...(transferStatus ? { status: transferStatus } : {}),
+    page: String(transferPage), ...(transferId ? {id:transferId} : {}), ...(transferStatus ? { status: transferStatus } : {}),
   }));
   const [pending, setPending] = useState<{ transfer: Transfer; action: TransferAction } | null>(null);
   const [transitionBusy, setTransitionBusy] = useState(false);
@@ -109,6 +112,7 @@ export default function StockOperations() {
       <Card id="warehouse-transfers"><CardHeader><CardTitle>{t("inventoryOps.stockTransfers")}</CardTitle></CardHeader>
         <CardContent>
           <label>{t("inventoryOps.status")} <select value={transferStatus} onChange={e => {setTransferStatus(e.target.value); setTransferPage(1);}}><option value="">{tr("All statuses", "Tutti gli stati")}</option>{["draft","in_transit","received","cancelled"].map(s => <option value={s} key={s}>{status(t,s)}</option>)}</select></label>
+          {transferId && <Button size="sm" variant="outline" onClick={()=>{setTransferPage(1);setParams(p=>{const next=new URLSearchParams(p);next.delete("transfer");return next;});}}>{tr("Show all transfers","Mostra tutti i trasferimenti")}</Button>}
           {feedback(transfers, !transfers.data?.data.length)}
           <Table><TableHeader><TableRow>{["transfer","fromLocation","toLocation","status"].map(key => <TableHead key={key}>{t("inventoryOps." + key)}</TableHead>)}{canPostTransfer && <TableHead>{t("desktop.actions")}</TableHead>}</TableRow></TableHeader>
             <TableBody>{transfers.data?.data.map(transfer => {

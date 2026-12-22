@@ -24,6 +24,7 @@ export function WarehouseLinks({ workspace, className = "crm-procurement-index" 
   if (workspace === "stock" && can("stock.read")) {
     links.push(["/inventory", t("products.stockBalances")]);
     if (can("products.read")) links.push(["/warehouse/lenses", choice("Lens warehouse search", "Ricerca nel magazzino lenti")]);
+    if (can("procurement.read")) links.push(["/warehouse/deliveries", choice("Incoming supplier DDT", "DDT fornitore in entrata")]);
     links.push(["/warehouse/outgoing", choice("Stock outgoing", "Scarico di magazzino")],
       ["/warehouse/movements", choice("Stock movement history", "Storico movimenti")]);
   }

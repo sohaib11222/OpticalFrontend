@@ -1,0 +1,21 @@
+/* Dedicated in-app document windows reuse the approved Administration tokens. */
+.crm-finance-desk.adm-window { padding: 9px; }
+.adm-window-heading { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; background:var(--fa-header); border:1px solid var(--fa-line); padding:5px 9px; }
+.adm-window-heading h1 { margin:0; font-size:16px; }
+.adm-window-commands,.adm-entry-commands { display:flex; flex-wrap:wrap; gap:5px; align-items:center; }
+.adm-window-commands .fa-command,.adm-entry-commands .fa-command { display:inline-flex; align-items:center; justify-content:center; text-decoration:none; margin:0; }
+.adm-window-content { display:grid; grid-template-columns:minmax(0,1fr); gap:9px; padding-top:8px; }
+.adm-window-with-types { grid-template-columns:minmax(185px, 228px) minmax(0,1fr); align-items:start; }
+.adm-window-main { min-width:0; }
+.adm-doc-types { display:grid; gap:0; }
+.adm-doc-types .fa-panel { border-bottom:0; }
+.adm-doc-types .fa-panel:last-child { border-bottom:1px solid var(--fa-line); }
+.adm-doc-types .fa-panel h2 { font-size:12px; padding:4px 7px; }
+.adm-doc-types button { display:block;width:100%;border:0;border-bottom:1px solid var(--fa-line);border-radius:0;text-align:left;background:#fff;min-height:28px;padding:4px 7px;font:inherit;color:#173d62; }
+.adm-doc-types button:last-child { border-bottom:0; }
+.adm-doc-types button[aria-current=page] { background:var(--fa-active);font-weight:bold; }
+.adm-doc-types button:hover:enabled { background:var(--fa-field); }
+.adm-doc-types button:disabled { color:#788695;cursor:not-allowed; }
+.adm-landing-heading { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; }
+@media (max-width: 780px) { .adm-window-with-types { grid-template-columns:minmax(0,1fr); } .adm-doc-types { grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; } .adm-doc-types .fa-panel { border-bottom:1px solid var(--fa-line); } }
+@media (max-width: 460px) { .adm-doc-types { grid-template-columns:minmax(0,1fr); } }

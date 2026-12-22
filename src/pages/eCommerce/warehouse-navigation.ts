@@ -20,7 +20,7 @@ export function warehouseWorkspace(pathname: string): WarehouseWorkspace | undef
       path === "/product-categories" || path === "/products" ||
       (path.startsWith("/products/") && !/^\/products\/[^/]+\/vista$/.test(path))) return "products";
   if (path === "/inventory" || path === "/warehouse" || path === "/warehouse/lenses" ||
-      path === "/warehouse/movements" || path === "/warehouse/outgoing") return "stock";
+      path === "/warehouse/movements" || path === "/warehouse/outgoing" || path === "/warehouse/deliveries") return "stock";
   return undefined;
 }
 

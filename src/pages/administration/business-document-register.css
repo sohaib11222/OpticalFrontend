@@ -1,0 +1,47 @@
+.crm-finance-desk .bd-register { min-width: 0; }
+.crm-finance-desk .bd-grid { grid-template-columns: minmax(0,2fr) minmax(260px,1fr); }
+.crm-finance-desk .bd-actions { display:flex; flex-wrap:wrap; gap:5px; padding:6px 8px; align-items:center; }
+.crm-finance-desk .bd-actions .fa-primary { margin:0; }
+.crm-finance-desk .bd-actions > span { font-variant-numeric:tabular-nums; }
+.crm-finance-desk .bd-link { display:inline-flex; align-items:center; text-decoration:none; }
+.crm-finance-desk .bd-filters { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); align-items:end; gap:6px; padding:8px; }
+.crm-finance-desk .bd-editor fieldset { gap:6px; }
+.crm-finance-desk .bd-pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px; }
+.crm-finance-desk .bd-editor h3 { font-weight:700; font-size:12px; padding:4px 6px; background:var(--fa-field); border:1px solid var(--fa-line); margin:5px 0 0; }
+.crm-finance-desk .bd-note { padding:5px 7px; margin:0; background:#f5f7fa; border:1px solid var(--fa-line); color:#43566c; }
+.crm-finance-desk .bd-check { display:flex; align-items:center; gap:6px; min-height:25px; }
+.crm-finance-desk .bd-template-field { display:grid; min-width:0; gap:4px; padding:6px; border:1px solid var(--fa-line); background:#f5f7fa; }
+.crm-finance-desk .bd-template-field .bd-actions { padding:0; }
+.bd-preview-fields { display:grid; gap:5px; }
+.bd-preview .fa-command { border:1px solid #c8d0dc; border-radius:0; padding:5px 12px; background:#d7e2f2; color:#192330; font-size:13px; }
+@media(max-width:1000px) { .crm-finance-desk .bd-filters { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:780px) { .crm-finance-desk .bd-grid { grid-template-columns:minmax(0,1fr); } }
+@media(max-width:420px) { .crm-finance-desk .bd-filters,.crm-finance-desk .bd-pair { grid-template-columns:minmax(0,1fr); } }
+@media print {
+  body:has(.bd-register .bd-print) * { visibility:hidden; }
+  body:has(.bd-register .bd-print) .bd-register .bd-print, body:has(.bd-register .bd-print) .bd-register .bd-print * { visibility:visible; }
+  body:has(.bd-register .bd-print) .bd-register .bd-print { position:absolute; inset:0; padding:1cm; background:white; }
+}
+
+/* Approved registers place the edit workbench below the full-width register. */
+.crm-finance-desk .bd-register .bd-grid { grid-template-columns:minmax(0,1fr); gap:12px; }
+.crm-finance-desk .bd-register .fa-left { gap:8px; }
+.crm-finance-desk .bd-register .bd-filters { grid-template-columns:repeat(4,minmax(0,1fr)); }
+.crm-finance-desk .bd-form-fields { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; align-items:start; }
+.crm-finance-desk .bd-form-fields > :is(h3,.bd-note,.fa-message,.fa-error) { grid-column:1/-1; }
+.crm-finance-desk .bd-form-fields > div.bd-actions { padding:0; align-self:center; }
+.crm-finance-desk .bd-form-fields > small { align-self:center; }
+.crm-finance-desk .bd-form-section { border-top:1px solid var(--fa-line); padding-top:5px; margin-top:2px; }
+.crm-finance-desk .bd-form-section h3 { margin:0; }
+.crm-finance-desk .bd-editor-actions { padding:0; justify-content:flex-start; }
+.crm-finance-desk .bd-template-editor fieldset { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.crm-finance-desk .bd-template-editor :is(.bd-template-field,.bd-note,h3,.fa-error) { grid-column:1/-1; }
+.crm-finance-desk .bd-template-editor .bd-template-field { grid-template-columns:1fr 2fr 1fr auto; align-items:end; }
+.crm-finance-desk .bd-template-editor .bd-template-field .bd-actions { grid-column:1/-1; }
+@media(max-width:1100px) { .crm-finance-desk .bd-register .bd-filters { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:850px) {
+ .crm-finance-desk .bd-template-editor .bd-template-field,.crm-finance-desk .bd-template-editor fieldset,.crm-finance-desk .bd-form-fields { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media(max-width:540px) {
+ .crm-finance-desk .bd-template-editor .bd-template-field,.crm-finance-desk .bd-template-editor fieldset,.crm-finance-desk .bd-form-fields,.crm-finance-desk .bd-register .bd-filters { grid-template-columns:minmax(0,1fr); }
+}

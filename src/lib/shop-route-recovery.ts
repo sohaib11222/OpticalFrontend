@@ -60,6 +60,9 @@ const exactBackLandings: ReadonlyArray<{ to:string; canAccess:PermissionCheck }>
   { to:"/warehouse/lenses", canAccess:has("stock.read","products.read") },
   { to:"/warehouse/movements", canAccess:has("stock.read") },
   { to:"/warehouse/outgoing", canAccess:has("stock.read") },
+  { to:"/warehouse/deliveries", canAccess:has("stock.read","procurement.read") },
+  { to:"/administration/documents",canAccess:has("financial.accounting","accounting.read") },
+  { to:"/administration/supplier-schedule",canAccess:has("financial.accounting","financial.cost","accounting.read") },
 ];
 export function safeRecoveryBack(pathname: string | null | undefined, permissions: readonly string[] = []) {
   if (!pathname?.startsWith("/") || pathname.startsWith("//") || /[\\?#]/.test(pathname)) return null;

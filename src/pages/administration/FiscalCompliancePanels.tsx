@@ -1,3 +1,4 @@
+import { useSearchParams } from "react-router-dom";
 import { CrmLoading } from "@/components/ui/crm-loading";
 import { useId, useRef, useState } from "react";
 import { api, useSession } from "@/auth/session";
@@ -18,7 +19,7 @@ const administrationStatus = (t: TranslateFn, value: string) => t(`admin.status.
 import "./fiscal-compliance-desktop.css";
 
 export function FiscalDocuments() {
-  const { user } = useSession(); const canWrite = Boolean(user?.permissions.includes("fiscal.write")); const documents = useApiResource<Page<FiscalDocument>>("/administration/fiscal-documents"); const [draft, setDraft] = useState({ document_type: "invoice", amount: "", description: "" });
+  const { user } = useSession(); const canWrite = Boolean(user?.permissions.includes("fiscal.write")); const [params,setParams]=useSearchParams(); const requested=params.get("document"); const recordId=requested && /^\d+$/.test(requested) && Number(requested)>0 ? requested : null; const documents = useApiResource<Page<FiscalDocument>>("/administration/fiscal-documents"+(recordId ? "?id="+recordId : "")); const [draft, setDraft] = useState({ document_type: "invoice", amount: "", description: "" });
   const { t, translateError, language } = useTranslation();
   const pendingRef = useRef(false);
   const [pending, setPending] = useState(false);
@@ -39,7 +40,7 @@ export function FiscalDocuments() {
         [t("admin.number"), selected.number ?? "-"],
         [language === "it" ? "Versione" : "Version", selected.version],
       ]} />}
-      <p className="mb-4 text-sm text-muted-foreground">{t("admin.fiscalNote")}</p><Table><TableHeader><TableRow><TableHead>{t("admin.number")}</TableHead><TableHead>{t("admin.type")}</TableHead><TableHead>{t("admin.customerOrder")}</TableHead><TableHead className="crm-fc-money">{t("admin.amount")}</TableHead><TableHead>{t("common.status")}</TableHead><TableHead /></TableRow></TableHeader><TableBody>{documents.data?.data.map((d) => <TableRow key={d.id}><TableCell><button type="button" className="crm-fc-select-record" aria-pressed={selected?.id === d.id} onClick={() => setSelectedId(d.id)}>{d.number || t("admin.draft")}</button></TableCell><TableCell>{t(`admin.invoiceType.${d.document_type}`)}</TableCell><TableCell>{d.customer ? `${d.customer.first_name} ${d.customer.last_name}` : d.order?.number || "-"}</TableCell><TableCell className="crm-fc-money">{money(d.amount_minor, d.currency, d.price_decimals)}</TableCell><TableCell><Badge variant="secondary">{administrationStatus(t, d.status)}</Badge></TableCell><TableCell>{canWrite && d.status === "draft" && <Button size="sm" variant="outline" disabled={pending || documents.loading} onClick={() => void finalize(d)}>{t("admin.finalize")}</Button>}</TableCell></TableRow>)}</TableBody></Table></CardContent></Card></div>;
+      <p className="mb-4 text-sm text-muted-foreground">{t("admin.fiscalNote")}</p>{recordId && <Button size="sm" variant="outline" onClick={()=>setParams(p=>{const next=new URLSearchParams(p);next.delete("document");return next;})}>{t("common.all")}</Button>}<Table><TableHeader><TableRow><TableHead>{t("admin.number")}</TableHead><TableHead>{t("admin.type")}</TableHead><TableHead>{t("admin.customerOrder")}</TableHead><TableHead className="crm-fc-money">{t("admin.amount")}</TableHead><TableHead>{t("common.status")}</TableHead><TableHead /></TableRow></TableHeader><TableBody>{documents.data?.data.map((d) => <TableRow key={d.id}><TableCell><button type="button" className="crm-fc-select-record" aria-pressed={selected?.id === d.id} onClick={() => setSelectedId(d.id)}>{d.number || t("admin.draft")}</button></TableCell><TableCell>{t(`admin.invoiceType.${d.document_type}`)}</TableCell><TableCell>{d.customer ? `${d.customer.first_name} ${d.customer.last_name}` : d.order?.number || "-"}</TableCell><TableCell className="crm-fc-money">{money(d.amount_minor, d.currency, d.price_decimals)}</TableCell><TableCell><Badge variant="secondary">{administrationStatus(t, d.status)}</Badge></TableCell><TableCell>{canWrite && d.status === "draft" && <Button size="sm" variant="outline" disabled={pending || documents.loading} onClick={() => void finalize(d)}>{t("admin.finalize")}</Button>}</TableCell></TableRow>)}</TableBody></Table></CardContent></Card></div>;
 }
 
 export function ComplianceRegister() {

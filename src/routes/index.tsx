@@ -24,6 +24,7 @@ import { WarehouseImportExport, WarehouseLabelPrinter } from "@/pages/eCommerce/
 import LaboratoryPage from "@/pages/eCommerce/LaboratoryPage";
 import ShopSettings from "@/pages/account/ShopSettings";
 import FinancialAdministration from "@/pages/administration/FinancialAdministration";
+import { AdministrationDocuments, AdministrationSupplierSchedule, WarehouseSupplierDeliveries } from "@/pages/administration/AdministrationWindows";
 import CustomerImports, {
   CustomerImportDetails,
 } from "@/pages/imports/CustomerImports";
@@ -82,6 +83,8 @@ export const router = createBrowserRouter(
                 { path: "/reports/sales", element: <SalesReport /> },
                 { path: "/reports/analytics", element: <AnalyticsReport /> },
                 { path: "/administration", element: <FinancialAdministration /> },
+                { path: "/administration/documents", element: <AdministrationDocuments /> },
+                { path: "/administration/supplier-schedule", element: <AdministrationSupplierSchedule /> },
                 { path: "/orders", element: <OrderList /> },
                 { path: "/orders/new", element: <OrderForm /> },
                 { path: "/orders/:id", element: <OrderDetails /> },
@@ -100,6 +103,7 @@ export const router = createBrowserRouter(
                 { path: "/inventory/import-export", element: <WarehouseImportExport /> },
                 { path: "/inventory/labels", element: <WarehouseLabelPrinter /> },
                 { path: "/warehouse", element: <WarehouseEntry /> },
+                { path: "/warehouse/deliveries", element: <WarehouseSupplierDeliveries /> },
                 { path: "/warehouse/lenses", element: <WarehouseLensSearch /> },
                 { path: "/warehouse/movements", element: <WarehouseMovements /> },
                 { path: "/warehouse/outgoing", element: <WarehouseMovements outgoing /> },

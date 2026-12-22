@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { useLocation, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { useSession } from "@/auth/session";
 import { useTranslation } from "@/i18n";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -10,7 +10,7 @@ import StockOperations from "./ProcurementStockOperations";
 
 export default function ProcurementHub() {
   const { user } = useSession();
-  const { t } = useTranslation();
+  const { t,language } = useTranslation();
   const [params, setParams] = useSearchParams();
   const { hash } = useLocation();
   const sections = [
@@ -39,6 +39,7 @@ export default function ProcurementHub() {
   }
   return <Tabs value={active.id} onValueChange={select} orientation="vertical">
     <InventoryOperationsFrame current="operations" title={t("inventoryOps.title")} subtitle={t("inventoryOps.subtitle")}
+      actions={user?.permissions.includes("procurement.read") && user?.permissions.includes("stock.read") ? <Link className="crm-inventory-command" to="/warehouse/deliveries">{language==="it"?"DDT fornitore in entrata":"Incoming supplier DDT"}</Link> : undefined}
       navigation={<TabsList className="crm-procurement-index crm-procurement-tabs" aria-label={t("inventoryOps.title")}>
         {sections.map(section => <TabsTrigger key={section.id} value={section.id}>{t(section.title)}</TabsTrigger>)}
       </TabsList>}>
