@@ -1,5 +1,6 @@
 import { CrmLoading } from "@/components/ui/crm-loading";
 import { useState } from "react";
+import type { RegisterDraftSave } from "@/lib/customer-draft-save";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { ClipboardPlus, Pencil, Printer } from "lucide-react";
@@ -15,13 +16,14 @@ import "./optical-clinical-sheet.css";
 type Kind = Extract<OpticalDefinition["kind"], "optometry" | "contact_lens" | "examination">;
 
 export function OpticalClinicalSheet({
-  customer, kind, onChange, actionMount, onEditingChange, onLensDocuments,
+  customer, kind, onChange, actionMount, onEditingChange, onLensDocuments, registerSaveAndLeave,
 }: {
   customer: Customer;
   kind: Kind;
   onChange: () => void;
   actionMount?: HTMLElement | null;
   onEditingChange?: (editing: boolean) => void;
+  registerSaveAndLeave?: RegisterDraftSave;
   onLensDocuments?: () => void;
 }) {
   const { user } = useSession();
@@ -170,6 +172,7 @@ export function OpticalClinicalSheet({
           <button type="button" className="crm-sheet-command" disabled={busy || record?.status !== "draft" || !permitted("optical.edit")} onClick={() => { if (record) setEditor(record); }}>{t("common.edit")}</button>
         </> : undefined}
         onLensDocuments={onLensDocuments}
+        registerSaveAndLeave={editing ? registerSaveAndLeave : undefined}
         inline
         readOnly={!editing}
       />

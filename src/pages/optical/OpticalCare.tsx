@@ -1,6 +1,7 @@
 import { CrmLoading } from "@/components/ui/crm-loading";
 import OperationsWorkspace from "@/pages/operations/OperationsWorkspace";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import type { RegisterDraftSave } from "@/lib/customer-draft-save";
 import { Link } from "react-router-dom";
 import { api, useSession } from "@/auth/session";
 import { ApiError } from "../../../../contracts/session";
@@ -38,6 +39,8 @@ export default function OpticalCare({
   onChange,
   hiddenKinds = [],
   initialKind,
+  onEditingChange,
+  registerSaveAndLeave,
 }: {
   customer: Customer;
   onChange: () => void;
@@ -45,6 +48,8 @@ export default function OpticalCare({
   hiddenKinds?: string[];
   /** A customer-tab shortcut can focus an existing Optical Care record type. */
   initialKind?: string;
+  onEditingChange?: (editing: boolean) => void;
+  registerSaveAndLeave?: RegisterDraftSave;
 }) {
   const { user } = useSession();
   const { t, translateError, formatDate } = useTranslation();
@@ -52,6 +57,8 @@ export default function OpticalCare({
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState("");
   const [editor, setEditor] = useState<OpticalRecord | "new" | null>(null);
+  const isEditing = !!editor;
+  useEffect(() => { onEditingChange?.(isEditing); }, [isEditing, onEditingChange]);
   const [selected, setSelected] = useState<OpticalRecord | null>(null);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -265,6 +272,7 @@ export default function OpticalCare({
             customerName={`${customer.first_name} ${customer.last_name}`}
             definition={definition}
             record={editor === "new" ? undefined : editor}
+            registerSaveAndLeave={registerSaveAndLeave}
             onClose={() => setEditor(null)}
             onSaved={(r) => {
               setEditor(null);

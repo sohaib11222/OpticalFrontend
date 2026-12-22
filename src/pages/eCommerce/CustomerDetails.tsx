@@ -7,7 +7,8 @@ import CalendarPage from "@/pages/apps/CalendarPage";
 import DocumentsPanel from "@/pages/documents/DocumentsPanel";
 import OpticalCare from "@/pages/optical/OpticalCare";
 import { OpticalClinicalSheet } from "@/pages/optical/OpticalClinicalSheet";
-import { useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import type { DraftSave } from "@/lib/customer-draft-save";
 import { Link, useBlocker, useParams } from "react-router-dom";
 import { Archive, ArchiveRestore, ArrowLeft, CalendarDays, Mail, Pencil, ShoppingCart } from "lucide-react";
 import { api, useSession } from "@/auth/session";
@@ -65,6 +66,16 @@ function CustomerWorkbench({ id, embedded }: { id: string; embedded: boolean }) 
   const [lastClinical, setLastClinical] = useState<string>("optometry");
   const [editingProfile, setEditingProfile] = useState(false);
   const [editingClinical, setEditingClinical] = useState(false);
+  const [editingCart, setEditingCart] = useState(false);
+  const [leavingBusy, setLeavingBusy] = useState(false);
+  const [leaveError, setLeaveError] = useState("");
+  const leaveLock = useRef(false);
+  const profileSaveRef = useRef<DraftSave | null>(null);
+  const clinicalSaveRef = useRef<DraftSave | null>(null);
+  const cartSaveRef = useRef<DraftSave | null>(null);
+  const registerProfileSave = useCallback((save: DraftSave | null) => { profileSaveRef.current = save; }, []);
+  const registerClinicalSave = useCallback((save: DraftSave | null) => { clinicalSaveRef.current = save; }, []);
+  const registerCartSave = useCallback((save: DraftSave | null) => { cartSaveRef.current = save; }, []);
   const [exitTab, setExitTab] = useState<string | null>(null);
   const [identityMount, setIdentityMount] = useState<HTMLDivElement | null>(null);
   const [actionMount, setActionMount] = useState<HTMLDivElement | null>(null);
@@ -82,15 +93,17 @@ function CustomerWorkbench({ id, embedded }: { id: string; embedded: boolean }) 
   // Consent placement and Sales remain intentionally gated; the design approval
   // does not authorize changing who has access or altering the underlying workflows.
   const showDeferredCustomerTabs = false;
-  const blocker = useBlocker(editingProfile || editingClinical);
-  const clearEditing = () => { setEditingProfile(false); setEditingClinical(false); };
+  const editingAny = editingProfile || editingClinical || editingCart;
+  const blocker = useBlocker(editingAny || leavingBusy);
+  const clearEditing = () => { setEditingProfile(false); setEditingClinical(false); setEditingCart(false); };
   const choose = (next: string) => {
-    if (next === activeTab) return;
-    if (editingProfile || editingClinical) { setExitTab(next); return; }
+    if (next === activeTab || leaveLock.current) return;
+    setLeaveError("");
+    if (editingAny) { setExitTab(next); return; }
     if (isClinical(next) || next === "optical") setLastClinical(next);
     setActiveTab(next);
   };
-  const abandon = () => {
+  const finishExit = () => {
     clearEditing();
     if (blocker.state === "blocked") blocker.proceed?.();
     else if (exitTab) {
@@ -99,9 +112,41 @@ function CustomerWorkbench({ id, embedded }: { id: string; embedded: boolean }) 
     }
     setExitTab(null);
   };
-  const stay = () => {
+  const cancelExit = () => {
     if (blocker.state === "blocked") blocker.reset?.();
     setExitTab(null);
+  };
+  const abandon = () => {
+    if (leaveLock.current) return;
+    setLeaveError("");
+    finishExit();
+  };
+  const stay = () => {
+    if (leaveLock.current) return;
+    cancelExit();
+  };
+  const saveAndLeave = async () => {
+    if (leaveLock.current) return;
+    leaveLock.current = true;
+    setLeavingBusy(true);
+    setLeaveError("");
+    const saver = editingProfile ? profileSaveRef.current : editingClinical ? clinicalSaveRef.current : cartSaveRef.current;
+    try {
+      // A normal save might have finished while the guard was open. In that
+      // case the draft is already persisted and must not be submitted again.
+      if (!editingAny || (saver && await saver())) {
+        finishExit();
+        return;
+      }
+      cancelExit();
+      setLeaveError(it ? "Salvataggio non completato. Controlla i campi e riprova." : "Changes were not saved. Review the fields and try again.");
+    } catch (error) {
+      cancelExit();
+      setLeaveError(error instanceof Error ? translateError(error.message) : t("customers.saveFailed"));
+    } finally {
+      leaveLock.current = false;
+      setLeavingBusy(false);
+    }
   };
   const eventLabel = (action: string) => {
     const key = "customers.event." + action.replace(/\./g, "_");
@@ -217,6 +262,7 @@ function CustomerWorkbench({ id, embedded }: { id: string; embedded: boolean }) 
           ))}
         </header>
         {record.error && <p role="alert" className="crm-customer-error">{translateError(record.error)}</p>}
+        {leaveError && editingAny && <p role="alert" className="crm-customer-error">{leaveError}</p>}
 
         <Tabs value={group} onValueChange={(next) => choose(next === "optical" ? lastClinical : next)} className="crm-customer-sections">
           <TabsList aria-label={it ? "Schede cliente" : "Customer tabs"} className="crm-customer-tabs">
@@ -224,7 +270,7 @@ function CustomerWorkbench({ id, embedded }: { id: string; embedded: boolean }) 
           </TabsList>
           <TabsContent value="personal" className="crm-customer-pane">
             <CustomerForm key={editingIdentity ? "edit" : ("read:" + c.version)} inline customer={c} readOnly={!editingIdentity} hideInlineIdentity={!editingIdentity}
-              identityMount={identityMount} actionMount={actionMount}
+              identityMount={identityMount} actionMount={actionMount} registerSaveAndLeave={registerProfileSave}
               onClose={() => setEditingProfile(false)} onSaved={(saved) => { setSavedProfile(saved); setEditingProfile(false); reloadCustomer(); }} />
           </TabsContent>
           <TabsContent value="optical" className="crm-customer-pane crm-customer-clinical-pane">
@@ -233,13 +279,13 @@ function CustomerWorkbench({ id, embedded }: { id: string; embedded: boolean }) 
                 {(["optometry", "examination", "optical", "contact_lens"] as const).map((section) => <TabsTrigger key={section} value={section}>{section === "optical" ? (it ? "Prescrizioni e occhiali" : "Prescriptions and glasses") : t(clinicalNames[section])}</TabsTrigger>)}
               </TabsList>
               {clinicalKinds.map((kind) => <TabsContent value={kind} key={kind} className="crm-customer-clinical-content">
-                <OpticalClinicalSheet key={c.id + ":" + kind} customer={c} kind={kind} onChange={history.reload} actionMount={actionMount} onEditingChange={setEditingClinical} onLensDocuments={can("files.read") ? () => choose("documents") : undefined} />
+                <OpticalClinicalSheet key={c.id + ":" + kind} customer={c} kind={kind} onChange={history.reload} actionMount={actionMount} onEditingChange={setEditingClinical} registerSaveAndLeave={registerClinicalSave} onLensDocuments={can("files.read") ? () => choose("documents") : undefined} />
               </TabsContent>)}
-              <TabsContent value="optical" className="crm-customer-clinical-content"><OpticalCare customer={c} onChange={history.reload} hiddenKinds={[...clinicalKinds]} /></TabsContent>
+              <TabsContent value="optical" className="crm-customer-clinical-content"><OpticalCare customer={c} onChange={history.reload} hiddenKinds={[...clinicalKinds]} onEditingChange={setEditingClinical} registerSaveAndLeave={registerClinicalSave} /></TabsContent>
             </Tabs>
           </TabsContent>
           {["communications", "reminders", "payments"].map((module) => <TabsContent key={module} value={module} className="crm-customer-pane" data-customer-module={module}><OperationsWorkspace module={module} customerId={c.id} customerName={[c.first_name, c.last_name].filter(Boolean).join(" ")} customerWhatsAppHref={module === "reminders" ? remindersWhatsAppHref : undefined} compact /></TabsContent>)}
-          <TabsContent value="cart" className="crm-customer-pane"><CustomerCart customerId={c.id} customerName={c.first_name + " " + c.last_name} onCompleted={reloadCustomer} /></TabsContent>
+          <TabsContent value="cart" className="crm-customer-pane"><CustomerCart customerId={c.id} customerName={c.first_name + " " + c.last_name} onCompleted={reloadCustomer} onEditingChange={setEditingCart} registerSaveAndLeave={registerCartSave} /></TabsContent>
           <TabsContent value="documents" className="crm-customer-pane"><DocumentsPanel customerId={c.id} onChange={history.reload} /></TabsContent>
           <TabsContent value="agenda" className="crm-customer-pane" data-customer-module="agenda"><CalendarPage customer={c} onReminders={can("reminders.read") ? () => choose("reminders") : undefined} /></TabsContent>
           {showDeferredCustomerTabs && <TabsContent value="sales" className="crm-customer-pane"><CustomerSales customerId={c.id} /></TabsContent>}
@@ -301,14 +347,15 @@ function CustomerWorkbench({ id, embedded }: { id: string; embedded: boolean }) 
         </DialogContent>
       </Dialog>
       <Dialog open={exitTab !== null || blocker.state === "blocked"} onOpenChange={(open) => { if (!open) stay(); }}>
-        <DialogContent className="crm-customer-portal">
+        <DialogContent className="crm-customer-portal" aria-busy={leavingBusy} onEscapeKeyDown={event => { if (leaveLock.current) event.preventDefault(); }} onPointerDownOutside={event => { if (leaveLock.current) event.preventDefault(); }}>
           <DialogHeader>
             <DialogTitle>{it ? "Uscire senza salvare?" : "Leave without saving?"}</DialogTitle>
-            <DialogDescription>{it ? "Le modifiche non salvate alla scheda verranno perse." : "Unsaved changes on this sheet will be lost."}</DialogDescription>
+            <DialogDescription>{it ? "Salva le modifiche prima di uscire, oppure scartale o continua la modifica." : "Save changes before leaving, discard them, or keep editing."}</DialogDescription>
           </DialogHeader>
           <div className="flex flex-wrap justify-end gap-2">
-            <Button variant="outline" onClick={stay}>{it ? "Continua la modifica" : "Keep editing"}</Button>
-            <Button variant="destructive" onClick={abandon}>{it ? "Esci senza salvare" : "Discard and leave"}</Button>
+            <Button variant="outline" disabled={leavingBusy} onClick={stay}>{it ? "Continua la modifica" : "Keep editing"}</Button>
+            <Button variant="destructive" disabled={leavingBusy} onClick={abandon}>{it ? "Esci senza salvare" : "Discard and leave"}</Button>
+            <Button disabled={leavingBusy} onClick={() => void saveAndLeave()}>{leavingBusy ? t("common.saving") : it ? "Salva ed esci" : "Save and leave"}</Button>
           </div>
         </DialogContent>
       </Dialog>

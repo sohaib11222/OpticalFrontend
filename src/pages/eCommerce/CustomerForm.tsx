@@ -3,6 +3,7 @@ import "./customer-profile-desktop.css";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
+import { toast } from "sonner";
 import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -11,6 +12,7 @@ import { useTranslation } from "@/i18n";
 import { ApiError } from "../../../../contracts/session";
 import type { Customer, Municipality } from "../../../../contracts/customers";
 import { cityPostalCodes, generalCityPostalCode, postalValueForCity, type PostalOrigin } from "@/lib/customer-postal-code";
+import { billingFields, billingOverrideFields, initialBillingOverrides, synchronizedBilling, type BillingField } from "@/lib/customer-billing-sync";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
@@ -18,6 +20,8 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { TerritoryAutocomplete } from "@/components/territory-autocomplete";
 import { HealthCardScanner } from "@/components/health-card-scanner";
+import type { FiscalCodeDecode } from "@/lib/fiscal-code";
+import { createDraftSaveGate } from "@/lib/customer-draft-save";
 import {
   Sheet,
   SheetContent,
@@ -151,7 +155,7 @@ function formValuesFor(customer?: Customer): Values {
   const standard = Object.fromEntries(
     Object.keys(FIELD_KEYS)
       .filter((key) => !PROFILE_EXTRA_FIELDS.includes(key as ProfileExtraField))
-      .map((key) => [key, customer?.[key as keyof Customer] ?? ""]),
+      .map((key) => [key, String(customer?.[key as keyof Customer] ?? "")]),
   );
   const extras = Object.fromEntries(
     PROFILE_EXTRA_FIELDS.map((field) => [field, customer?.custom_fields?.[PROFILE_EXTRA_STORAGE_KEYS[field]] ?? ""]),
@@ -175,6 +179,7 @@ export default function CustomerForm({
   identityMount,
   actionMount,
   hideInlineIdentity = false,
+  registerSaveAndLeave,
 }: {
   customer?: Customer;
   onClose: () => void;
@@ -186,6 +191,7 @@ export default function CustomerForm({
   actionMount?: HTMLElement | null;
   /** Hide the view-only identity fields when the workspace already shows them. */
   hideInlineIdentity?: boolean;
+  registerSaveAndLeave?: (save: (() => Promise<boolean>) | null) => void;
 }) {
   const { t, translateError } = useTranslation();
   const formId = useId();
@@ -271,11 +277,23 @@ export default function CustomerForm({
       ) as Record<keyof Values, string>,
     [t],
   );
-  const defaults = useMemo(() => formValuesFor(customer), [customer]);
+  const storedValues = useMemo(() => formValuesFor(customer), [customer]);
+  const initialOverrides = useMemo(() => initialBillingOverrides(storedValues, customer?.billing_sync_overrides), [storedValues, customer?.billing_sync_overrides]);
+  const billingOverrides = useRef(initialOverrides);
+  const [billingOverrideCount, setBillingOverrideCount] = useState(initialOverrides.size);
+  const defaults = useMemo(() => readOnly ? storedValues : synchronizedBilling(storedValues, initialOverrides), [storedValues, initialOverrides, readOnly]);
+  const markBillingOverride = (key: keyof Values) => {
+    if (!billingFields.includes(key as BillingField)) return;
+    for (const field of billingOverrideFields(key as BillingField)) billingOverrides.current.add(field);
+    setBillingOverrideCount(billingOverrides.current.size);
+  };
+  const [savePending, setSavePending] = useState(false);
+  const [saveGate] = useState(createDraftSaveGate);
   const {
     register,
     handleSubmit,
     setError,
+    clearErrors,
     setValue,
     reset,
     getValues,
@@ -286,6 +304,23 @@ export default function CustomerForm({
     defaultValues: defaults,
   });
   const formValues = useWatch({ control }) ?? defaults;
+  const isSaving = isSubmitting || savePending;
+  const syncBilling = useCallback(() => {
+    if (readOnly) return;
+    const current = getValues();
+    const synced = synchronizedBilling(current, billingOverrides.current);
+    for (const field of billingFields) if (current[field] !== synced[field]) setValue(field, synced[field], { shouldDirty: true });
+  }, [getValues, readOnly, setValue]);
+  useEffect(() => { syncBilling(); }, [formValues, syncBilling]);
+  const restoreBillingSync = () => {
+    billingOverrides.current = new Set();
+    setBillingOverrideCount(0);
+    syncBilling();
+  };
+  const resetBilling = (values: Values, overrides?: readonly string[] | null) => {
+    billingOverrides.current = initialBillingOverrides(values, overrides);
+    setBillingOverrideCount(billingOverrides.current.size);
+  };
   const postalOrigin = useRef<PostalOrigin>("untouched");
   const previousAutomaticPostal = useRef<string | null>(null);
   const [postalSelection, setPostalSelection] = useState<PostalSelection | null>(null);
@@ -370,6 +405,9 @@ export default function CustomerForm({
         maxLength={key === "birth_province_code" || key === "residence_province_code" || key === "billing_province_code" ? 3 : undefined}
         placeholder={provinceCode ? t("customers.provinceCodePlaceholder") : undefined}
         {...register(key, { onChange: () => {
+          markBillingOverride(key);
+          markBirthEdit(key);
+          if (key === "billing_city" || key === "billing_province_code") setValue("billing_municipality_id", "", { shouldDirty: true });
           if (key === "postal_code") {
             postalOrigin.current = "manual";
             previousAutomaticPostal.current = null;
@@ -395,7 +433,7 @@ export default function CustomerForm({
         id={"customer-form-" + key}
         form={formId}
         className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-ring"
-        {...register(key)}
+        {...register(key, { onChange: () => markBirthEdit(key) })}
       >
         {options.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
       </select>
@@ -404,6 +442,72 @@ export default function CustomerForm({
   );
   const [taxCodeError, setTaxCodeError] = useState("");
   const taxCodeRequest = useRef(0);
+  const decodeRequest = useRef(0);
+  const decodePending = useRef<Promise<void> | null>(null);
+  const decodeFailure = useRef("");
+  const fiscalModeRef = useRef<"automatic" | "entered">(customer?.fiscal_code ? "entered" : "automatic");
+  const [fiscalMode, setFiscalMode] = useState(fiscalModeRef.current);
+  const [decoding, setDecoding] = useState(false);
+  const [decodedFiscal, setDecodedFiscal] = useState<FiscalCodeDecode | null>(null);
+  const [identityEdited, setIdentityEdited] = useState(false);
+  // Existing meaningful identity values and any subsequent human edit are
+  // protected. Auto-filled fields can follow a new valid code in this draft.
+  const protectedBirth = useRef(new Set<string>([
+    ...(storedValues.date_of_birth ? ["date"] : []),
+    ...(storedValues.sex ? ["sex"] : []),
+    ...(storedValues.birth_municipality_id || storedValues.birth_place || storedValues.birth_province_code || (storedValues.birth_country_code && storedValues.birth_country_code !== "IT") ? ["place"] : []),
+  ]));
+  const markBirthEdit = (key: keyof Values) => {
+    if (["first_name", "last_name", "date_of_birth", "sex", "birth_country_code", "birth_municipality_id", "birth_place", "birth_province_code"].includes(key)) setIdentityEdited(true);
+    if (key === "date_of_birth") protectedBirth.current.add("date");
+    if (key === "sex") protectedBirth.current.add("sex");
+    if (["birth_country_code", "birth_municipality_id", "birth_place", "birth_province_code"].includes(key)) protectedBirth.current.add("place");
+  };
+  const enterMode = () => {
+    fiscalModeRef.current = "entered";
+    setFiscalMode("entered");
+    ++taxCodeRequest.current;
+  };
+  const applyDecoded = (decoded: FiscalCodeDecode) => {
+    setDecodedFiscal(decoded);
+    if (!protectedBirth.current.has("sex")) setValue("sex", decoded.sex, { shouldDirty: true });
+    if (!protectedBirth.current.has("date")) setValue("date_of_birth", decoded.date_of_birth ?? "", { shouldDirty: true });
+    if (!protectedBirth.current.has("place")) {
+      setValue("birth_country_code", decoded.birth_country?.code ?? (decoded.place_code.startsWith("Z") ? "" : "IT"), { shouldDirty: true });
+      setValue("birth_municipality_id", decoded.birth_municipality ? String(decoded.birth_municipality.id) : "", { shouldDirty: true });
+      setValue("birth_place", decoded.birth_municipality?.name ?? "", { shouldDirty: true });
+      setValue("birth_province_code", decoded.birth_municipality?.province_code ?? "", { shouldDirty: true });
+    }
+  };
+  const enterFiscalCode = (raw: string, scanned?: FiscalCodeDecode) => {
+    enterMode();
+    setDistinct(false);
+    setIdentityEdited(false);
+    const code = raw.trim().toUpperCase();
+    setValue("fiscal_code", code, { shouldDirty: true });
+    clearErrors("fiscal_code");
+    setTaxCodeError("");
+    decodeFailure.current = "";
+    setDecodedFiscal(null);
+    const request = ++decodeRequest.current;
+    decodePending.current = null;
+    setDecoding(false);
+    if (scanned) { applyDecoded(scanned); return; }
+    if (code.length !== 16) return;
+    setDecoding(true);
+    const pending = api.post<{ data: FiscalCodeDecode }>("/customers/identity/health-card", { barcode: code })
+      .then(({ data }) => {
+        if (decodeRequest.current === request && getValues("fiscal_code") === code) applyDecoded(data);
+      }).catch(error => {
+        if (decodeRequest.current !== request) return;
+        decodeFailure.current = error instanceof ApiError && error.status === 422 ? t("customers.fiscalInvalid") : error instanceof Error ? translateError(error.message) : t("customers.fiscalInvalid");
+        setTaxCodeError(decodeFailure.current);
+      }).finally(() => {
+        if (decodeRequest.current === request) { decodePending.current = null; setDecoding(false); }
+      });
+    decodePending.current = pending;
+  };
+  useEffect(() => () => { ++decodeRequest.current; ++taxCodeRequest.current; }, []);
   // Italy is the default country in the form, not a fiscal place by itself.
   // A valid Italian Codice Fiscale can only be calculated once a mapped birth
   // municipality has been selected. Foreign fiscal-place mappings are not
@@ -433,12 +537,12 @@ export default function CustomerForm({
             : null,
         },
       );
-      if (taxCodeRequest.current === requestId) {
+      if (taxCodeRequest.current === requestId && fiscalModeRef.current === "automatic") {
         setValue("fiscal_code", result.data.fiscal_code, { shouldDirty: true });
         setTaxCodeError("");
       }
     } catch (error) {
-      if (taxCodeRequest.current === requestId) {
+      if (taxCodeRequest.current === requestId && fiscalModeRef.current === "automatic") {
         setTaxCodeError(error instanceof Error ? error.message : "Unable to generate fiscal code.");
       }
     }
@@ -452,11 +556,11 @@ export default function CustomerForm({
     setValue,
   ]);
   useEffect(() => {
-    if (readOnly || !canGenerateFiscalCode) return;
+    if (readOnly || !canGenerateFiscalCode || fiscalMode !== "automatic") return;
     const requestId = ++taxCodeRequest.current;
     const timer = window.setTimeout(() => { void generateFiscalCode(requestId); }, 300);
-    return () => window.clearTimeout(timer);
-  }, [canGenerateFiscalCode, generateFiscalCode, readOnly]);
+    return () => { window.clearTimeout(timer); if (taxCodeRequest.current === requestId) ++taxCodeRequest.current; };
+  }, [canGenerateFiscalCode, generateFiscalCode, readOnly, fiscalMode]);
 
   const age = useMemo(() => {
     if (!formValues.date_of_birth) return "";
@@ -491,24 +595,24 @@ export default function CustomerForm({
     return {
       ...profile,
       fiscal_code: values.fiscal_code || null,
+      ...(fiscalModeRef.current === "entered" && values.fiscal_code ? { preserve_fiscal_code: true } : {}),
       billing_fiscal_code: values.billing_fiscal_code || null,
       birth_municipality_id: values.birth_municipality_id ? Number(values.birth_municipality_id) : null,
       residence_municipality_id: values.residence_municipality_id ? Number(values.residence_municipality_id) : null,
       billing_municipality_id: values.billing_municipality_id ? Number(values.billing_municipality_id) : null,
+      billing_sync_overrides: [...billingOverrides.current].sort(),
       custom_fields: profileCustomFields(values),
       replace_custom_fields: true,
     };
   };
-  const save = handleSubmit(async (values) => {
-    if (readOnly) return;
-    setMessage("");
-    setMessageKey(null);
-    const payload = customerPayload(values);
+  const persist = async (values: Values): Promise<boolean> => {
+    if (readOnly) return false;
+    const payload = customerPayload(synchronizedBilling(values, billingOverrides.current));
     // Preserve every existing imported value instead of trimming to the
     // established API cap when an extra field is added.
     if (Object.keys(payload.custom_fields).length > 20) {
       setMessageKey("customers.customFieldsLimit");
-      return;
+      return false;
     }
     try {
       const matches = await api.post<{ data: Customer[] }>(
@@ -518,7 +622,7 @@ export default function CustomerForm({
       setDuplicates(matches.data);
       if (matches.data.length && !distinct) {
         setMessageKey("customers.reviewMatches");
-        return;
+        return false;
       }
       const result = await api.request<{ data: Customer }>(
         "/customers" + (customer ? "/" + customer.id : ""),
@@ -536,8 +640,11 @@ export default function CustomerForm({
       // variant closes immediately, while the workspace variant stays open.
       const savedValues = formValuesFor(result.data);
       resetResidencePostal(savedValues);
+      resetBilling(savedValues, result.data.billing_sync_overrides);
       reset(savedValues);
+      toast.success(t("customers.saved"));
       onSaved(result.data);
+      return true;
     } catch (e) {
       setMessage(e instanceof Error ? e.message : t("customers.saveFailed"));
       if (e instanceof ApiError)
@@ -546,12 +653,49 @@ export default function CustomerForm({
             setError(field as keyof Values, {
               message: translateError(messages[0]),
             });
+      return false;
+    }
+  };
+  const submit = (): Promise<boolean> => saveGate(async () => {
+    if (readOnly) return false;
+    setSavePending(true);
+    setMessage("");
+    setMessageKey(null);
+    let saved = false;
+    try {
+      if (decodePending.current) await decodePending.current;
+      if (decodeFailure.current) {
+        setMessage(decodeFailure.current);
+        return false;
+      }
+      if (fiscalModeRef.current === "automatic" && canGenerateFiscalCode) {
+        await generateFiscalCode(++taxCodeRequest.current);
+      }
+      syncBilling();
+      await handleSubmit(async values => { saved = await persist(values); }, invalid => {
+        const fields = Object.keys(invalid).map(key => labels[key as keyof Values]);
+        setMessage(t("customers.invalidFields") + (fields.length ? " " + fields.join(", ") : ""));
+      })();
+      return saved;
+    } catch (error) {
+      setMessage(error instanceof Error ? translateError(error.message) : t("customers.saveFailed"));
+      return false;
+    } finally {
+      setSavePending(false);
     }
   });
-  const clearChecks = () => { setDistinct(false); setTaxCodeError(""); };
+  const submitRef = useRef(submit);
+  submitRef.current = submit;
+  useEffect(() => {
+    if (!registerSaveAndLeave || readOnly) return;
+    registerSaveAndLeave(() => submitRef.current());
+    return () => registerSaveAndLeave(null);
+  }, [registerSaveAndLeave, readOnly]);
+  const clearChecks = () => { setDistinct(false); };
   const cancel = () => {
     if (inline) {
       resetResidencePostal(defaults);
+      resetBilling(storedValues, customer?.billing_sync_overrides);
       reset(defaults);
       setDuplicates([]);
       setMessage("");
@@ -562,10 +706,11 @@ export default function CustomerForm({
   };
   const actions = !readOnly && (
     <div className="crm-profile-actions">
-      <Button type="submit" form={formId} disabled={isSubmitting}>
-        {isSubmitting ? t("common.saving") : t("customers.save")}
+      <Button type="button" disabled={isSaving} onClick={() => void submit()} aria-busy={isSaving}>
+        {isSaving ? t("common.saving") : t("customers.save")}
       </Button>
-      <Button type="button" variant="outline" disabled={isSubmitting} onClick={cancel}>{t("common.cancel")}</Button>
+      <Button type="button" variant="outline" disabled={isSaving} onClick={cancel}>{t("common.cancel")}</Button>
+      {actionMount && (message || messageKey) && <p role="alert" className="text-xs text-destructive break-words">{message || t(messageKey!)}</p>}
     </div>
   );
   const suggestedPostalCodes = !readOnly && formValues.residence_country_code === "IT"
@@ -582,7 +727,7 @@ export default function CustomerForm({
     : postalFilled && suggestedPostalCodes.length > 1 ? t("customers.cap.verifyStreet")
     : suggestedPostalCodes.length > 1 && !formValues.postal_code ? t("customers.cap.multiple") : "";
   const showPostalChoices = suggestedPostalCodes.length > 1 || postalMismatch;
-  const identity = <fieldset className="crm-profile-identity" disabled={readOnly || isSubmitting} onChange={clearChecks}>
+  const identity = <fieldset className="crm-profile-identity" disabled={readOnly || isSaving} onChange={clearChecks}>
       <div className="crm-customer-identity-row crm-customer-identity-row-0" data-new-profile={!customer}>
       {formSelect("title", [["", "-"], ["Mr.", "Mr."], ["Ms.", "Ms."], ["Dr.", "Dr."], ["Prof.", "Prof."]])}
       {formInput("last_name")}
@@ -606,7 +751,7 @@ export default function CustomerForm({
                     placeholder={t("customers.placeholder.italianCity")}
                     emptyMessage={t("customers.territory.noItalianCities")}
                     loadErrorMessage={t("customers.territory.loadError")}
-                    disabled={isSubmitting || readOnly}
+                    disabled={isSaving || readOnly}
                     onChange={(value) => {
                       setValue("residence_municipality_id", value ? String(value) : "", { shouldDirty: true });
                       if (!value) {
@@ -660,27 +805,29 @@ export default function CustomerForm({
       {errors[key] && <p id={key + "-error"} role="alert" className="text-sm text-destructive">{errors[key]?.message}</p>}
     </div>;
   const editor = (
-        <form id={formId} noValidate onSubmit={save} className="crm-customer-form crm-profile-form" data-readonly={readOnly}>
+        <form id={formId} noValidate onSubmit={(event) => { event.preventDefault(); void submit(); }} className="crm-customer-form crm-profile-form" data-readonly={readOnly}>
           {!(readOnly && hideInlineIdentity) && (identityMount ? createPortal(identity, identityMount) : identity)}
-          <fieldset onChange={clearChecks} disabled={readOnly || isSubmitting} className="crm-profile-body">
+          <fieldset onChange={clearChecks} disabled={readOnly || isSaving} className="crm-profile-body">
             <div className="crm-profile-main">
               <section className="crm-profile-panel">
                 <h3 className="crm-profile-band">{t("customers.section.personal")}</h3>
                 <div className="crm-profile-grid">
                   {formSelect("sex", [["", "-"], ["male", t("customers.sex.male")], ["female", t("customers.sex.female")], ["other", t("customers.sex.other")]], "crm-profile-span-2")}
-                <div className="crm-profile-span-6">
+                <div className="crm-profile-span-5">
                   {formValues.birth_country_code === "IT" ? <TerritoryAutocomplete
                     key={"birth-municipality-" + formValues.birth_country_code}
                     kind="municipality"
                     label={labelFor("birth_municipality_id")}
                     value={formValues.birth_municipality_id}
-                    initial={customer?.birth_municipality?.name ?? formValues.birth_place}
+                    initial={formValues.birth_place || (String(customer?.birth_municipality?.id ?? "") === formValues.birth_municipality_id ? customer?.birth_municipality?.name : "")}
+                    synchronizeInitial
                     countryCode="IT"
                     placeholder={t("customers.placeholder.italianBirthMunicipality")}
                     emptyMessage={t("customers.territory.noItalianCities")}
                     loadErrorMessage={t("customers.territory.loadError")}
-                    disabled={isSubmitting || readOnly}
+                    disabled={isSaving || readOnly}
                     onChange={(value) => {
+                      markBirthEdit("birth_municipality_id");
                       setValue("birth_municipality_id", value ? String(value) : "", { shouldDirty: true });
                       if (!value) setValue("birth_place", "", { shouldDirty: true });
                     }}
@@ -696,12 +843,16 @@ export default function CustomerForm({
                 </div>
 
                   {formInput("secondary_last_name", "crm-profile-span-3")}
-                <div className="crm-profile-span-5">
+                <div className="crm-profile-span-6">
                   <Label htmlFor="customer-form-fiscal_code">{labelFor("fiscal_code")}</Label>
                   <div className="crm-fiscal-control">
-                    <Input id="customer-form-fiscal_code" readOnly value={formValues.fiscal_code} aria-invalid={!readOnly && !!taxCodeError} aria-describedby={!readOnly ? "customer-fiscal-code-help" : undefined} />
+                    <Input id="customer-form-fiscal_code" readOnly={readOnly} maxLength={16} value={formValues.fiscal_code ?? ""}
+                      onChange={event => enterFiscalCode(event.target.value)}
+                      title={formValues.fiscal_code ?? ""}
+                      aria-invalid={!readOnly && Boolean(taxCodeError || errors.fiscal_code)}
+                      aria-describedby={!readOnly ? "customer-fiscal-code-help" : undefined} />
                     <input type="hidden" {...register("fiscal_code")} />
-                    {!readOnly && <HealthCardScanner disabled={isSubmitting || readOnly} onScanned={(fiscalCode) => setValue("fiscal_code", fiscalCode, { shouldDirty: true })} />}
+                    {!readOnly && <HealthCardScanner disabled={isSaving || readOnly} onScanned={(code, decoded) => enterFiscalCode(code, decoded)} />}
                   </div>
                 </div>
 
@@ -717,7 +868,34 @@ export default function CustomerForm({
                   {formInput("profile_language", "crm-profile-span-2")}
                 </div>
                 {!readOnly && <p id="customer-fiscal-code-help" className="sr-only">{t("customers.taxCodeAutomaticHint")}</p>}
-                {!readOnly && canGenerateFiscalCode && taxCodeError && <p role="alert" className="text-destructive">{taxCodeError}</p>}
+                {!readOnly && <div className="px-2 pb-1 text-xs">
+                  {decoding && <p role="status">{t("customers.fiscalDecoding")}</p>}
+                  {(taxCodeError || errors.fiscal_code) && <p role="alert" className="text-destructive">{taxCodeError || errors.fiscal_code?.message}</p>}
+                  {decodedFiscal && decodedFiscal.date_candidates.length > 1 && !decodedFiscal.date_candidates.includes(formValues.date_of_birth ?? "") && <div className="flex flex-wrap items-center gap-2">
+                    <Label htmlFor={formId + "-birth-century"}>{t("customers.fiscalCentury")}</Label>
+                    <select id={formId + "-birth-century"} className="border border-input bg-background px-1" style={{ width: "auto", maxWidth: "100%" }} disabled={isSaving} value="" onChange={event => {
+                      if (decodedFiscal.date_candidates.includes(event.target.value)) {
+                        markBirthEdit("date_of_birth");
+                        setValue("date_of_birth", event.target.value, { shouldDirty: true });
+                      }
+                    }}>
+                      <option value="">{t("customers.fiscalChooseDate")}</option>
+                      {decodedFiscal.date_candidates.map(date => <option key={date} value={date}>{date}</option>)}
+                    </select>
+                  </div>}
+                  {decodedFiscal && !decodedFiscal.birth_municipality && <p className="text-muted-foreground">{t("customers.fiscalPlaceUnresolved")}</p>}
+                  {decodedFiscal && ((formValues.date_of_birth && !decodedFiscal.date_candidates.includes(formValues.date_of_birth))
+                    || (formValues.sex && formValues.sex !== decodedFiscal.sex)
+                    || (decodedFiscal.birth_municipality && formValues.birth_municipality_id && String(decodedFiscal.birth_municipality.id) !== String(formValues.birth_municipality_id))
+                    || (decodedFiscal.birth_country && formValues.birth_country_code && decodedFiscal.birth_country.code !== formValues.birth_country_code)) &&
+                    <p role="status" className="text-muted-foreground">{t("customers.fiscalPreserved")}</p>}
+                  {!decodedFiscal && identityEdited && fiscalMode === "entered" && formValues.fiscal_code && <p role="status" className="text-muted-foreground">{t("customers.fiscalPreserved")}</p>}
+                  {canGenerateFiscalCode && <Button type="button" variant="outline" size="sm" disabled={isSaving || decoding} onClick={() => {
+                    ++decodeRequest.current; decodePending.current = null; decodeFailure.current = ""; setDecodedFiscal(null); setTaxCodeError("");
+                    fiscalModeRef.current = "automatic"; setFiscalMode("automatic");
+                    void generateFiscalCode(++taxCodeRequest.current);
+                  }}>{t("customers.generateFiscalCode")}</Button>}
+                </div>}
               </section>
 
               <section className="crm-profile-panel">
@@ -736,23 +914,50 @@ export default function CustomerForm({
                     kind="country"
                     label={labelFor("billing_country_code")}
                     value={formValues.billing_country_code}
-                    initial={customer?.billing_country_code === "IT" ? "Italy" : customer?.billing_country_code}
-                    disabled={isSubmitting || readOnly}
-                    onChange={(value) => setValue("billing_country_code", String(value ?? ""), { shouldDirty: true })}
+                    initial={formValues.billing_country_code === "IT" ? "Italy" : formValues.billing_country_code}
+                    synchronizeInitial
+                    disabled={isSaving || readOnly}
+                    onChange={(value) => {
+                      markBillingOverride("billing_country_code");
+                      if (String(value ?? "") !== getValues("billing_country_code")) {
+                        setValue("billing_municipality_id", "", { shouldDirty: true });
+                        setValue("billing_city", "", { shouldDirty: true });
+                        setValue("billing_province_code", "", { shouldDirty: true });
+                        setValue("billing_postal_code", "", { shouldDirty: true });
+                      }
+                      setValue("billing_country_code", String(value ?? ""), { shouldDirty: true });
+                    }}
                   /></div>
                   <div className="crm-profile-span-3"><TerritoryAutocomplete
                     kind="municipality"
                     label={labelFor("billing_municipality_id")}
                     value={formValues.billing_municipality_id}
-                    initial={customer?.billing_municipality?.name}
-                    disabled={isSubmitting || readOnly}
-                    onChange={(value) => setValue("billing_municipality_id", value ? String(value) : "", { shouldDirty: true })}
+                    initial={formValues.billing_municipality_id ? formValues.billing_city || customer?.billing_municipality?.name : ""}
+                    synchronizeInitial
+                    countryCode={formValues.billing_country_code || "IT"}
+                    disabled={isSaving || readOnly || Boolean(formValues.billing_country_code && formValues.billing_country_code !== "IT")}
+                    onChange={(value) => {
+                      markBillingOverride("billing_municipality_id");
+                      setValue("billing_municipality_id", value ? String(value) : "", { shouldDirty: true });
+                    }}
+                    onSelected={(option) => {
+                      if (!option) return;
+                      const municipality = option as PostalMunicipality;
+                      setValue("billing_country_code", "IT", { shouldDirty: true });
+                      setValue("billing_city", municipality.name, { shouldDirty: true });
+                      setValue("billing_province_code", municipality.province_code ?? "", { shouldDirty: true });
+                      const codes = cityPostalCodes(municipality.postal_codes);
+                      setValue("billing_postal_code", codes.length === 1 ? codes[0] : generalCityPostalCode(codes), { shouldDirty: true });
+                    }}
                   /></div>
 
                   {formInput("billing_name", "crm-profile-span-9")}
                   {formInput("billing_fiscal_code", "crm-profile-span-6")}
                 </div>}
-                <p className="sr-only">{t("customers.billingHint")}</p>
+                {!readOnly && billingOpen && <div className="flex flex-wrap items-center gap-2 px-2 pb-2 text-xs text-muted-foreground">
+                  <span>{t("customers.billingHint")}</span>
+                  {billingOverrideCount > 0 && <Button type="button" size="sm" variant="outline" onClick={restoreBillingSync} disabled={isSaving}>{t("customers.billingUsePersonal")}</Button>}
+                </div>}
               </section>
 
               <section className="crm-profile-panel">
@@ -783,7 +988,7 @@ export default function CustomerForm({
                     placeholder={t("customers.placeholder.residenceCountry")}
                     emptyMessage={t("customers.territory.noCountries")}
                     loadErrorMessage={t("customers.territory.loadError")}
-                    disabled={isSubmitting || readOnly}
+                    disabled={isSaving || readOnly}
                     onChange={(value) => {
                       if (!value || String(value) !== getValues("residence_country_code")) reviewPostalCity();
                       setValue("residence_country_code", String(value ?? ""), { shouldDirty: true });
@@ -810,8 +1015,9 @@ export default function CustomerForm({
                     placeholder={t("customers.placeholder.birthCountry")}
                     emptyMessage={t("customers.territory.noCountries")}
                     loadErrorMessage={t("customers.territory.loadError")}
-                    disabled={isSubmitting || readOnly}
-                    onChange={(value) => setValue("birth_country_code", String(value ?? ""), { shouldDirty: true })}
+                    disabled={isSaving || readOnly}
+                    synchronizeInitial
+                    onChange={(value) => { markBirthEdit("birth_country_code"); setValue("birth_country_code", String(value ?? ""), { shouldDirty: true }); }}
                     onSelected={(option) => {
                       if (!option) return;
                       const country = option as { code: string };
@@ -875,12 +1081,12 @@ export default function CustomerForm({
               </div>
             </div>
           )}
-          {message && (
+          {!actionMount && message && (
             <p role="alert" className="text-destructive">
               {message}
             </p>
           )}
-          {messageKey && (
+          {!actionMount && messageKey && (
             <p role="alert" className="text-destructive">
               {t(messageKey)}
             </p>
@@ -900,7 +1106,7 @@ export default function CustomerForm({
     <Sheet
       open
       onOpenChange={(open) => {
-        if (!open && !isSubmitting) onClose();
+        if (!open && !isSaving) onClose();
       }}
     >
       <SheetContent className="crm-customer-portal w-[calc(100vw-1.5rem)] overflow-y-auto sm:w-[94vw] sm:max-w-[1280px]">

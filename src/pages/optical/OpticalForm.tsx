@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { createDraftSaveGate, type RegisterDraftSave } from "@/lib/customer-draft-save";
 import ContactLensWorkbench from "./ContactLensWorkbench";
 import { readLensWorkspace, serializeLensWorkspace } from "@/lib/contact-lens-workspace";
 import OpticalRecordPicker from "@/components/optical-record-picker";
@@ -51,6 +52,7 @@ export default function OpticalForm({
   onLensTab,
   lensCommands,
   onLensDocuments,
+  registerSaveAndLeave,
 }: {
   customerId: number;
   definition: OpticalDefinition;
@@ -64,6 +66,7 @@ export default function OpticalForm({
   onLensTab?: (tab: number) => void;
   lensCommands?: ReactNode;
   onLensDocuments?: () => void;
+  registerSaveAndLeave?: RegisterDraftSave;
 }) {
   const [key] = useState(() => crypto.randomUUID());
   const isLensWorkbench = inline && definition.kind === "contact_lens";
@@ -158,9 +161,18 @@ export default function OpticalForm({
     setMessage(changed ? "" : t("optical.tools.vertexMissing"));
   };
   const keratometryRadius = keratometryRadiusFromDiopters(keratometryDiopters);
-  const save = handleSubmit(async (values) => {
-    if (readOnly) return;
+  const [saveGate] = useState(createDraftSaveGate);
+  const formRef = useRef<HTMLFormElement>(null);
+  const saveDraft = () => saveGate(async () => {
+    if (readOnly) return false;
     setMessage("");
+    if (formRef.current && !formRef.current.checkValidity()) {
+      const invalid = formRef.current.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>("input:invalid, select:invalid, textarea:invalid");
+      setMessage(invalid?.validationMessage || t("optical.error.saveFailed"));
+      return false;
+    }
+    let saved = false;
+    await handleSubmit(async (values) => {
     try {
       let clinicalData = Object.fromEntries(
         Object.entries(values.data || {}).map(([field, value]) => [
@@ -169,7 +181,7 @@ export default function OpticalForm({
         ]),
       ) as Values["data"];
       if (isLensWorkbench) {
-        if (!lensModel) return;
+        if (!lensModel) { setMessage(t("optical.error.saveFailed")); return; }
         clinicalData = serializeLensWorkspace(lensModel, clinicalData);
       }
       if (definition.kind === "optometry") {
@@ -206,6 +218,7 @@ export default function OpticalForm({
           }),
         },
       );
+      saved = true;
       onSaved(result.data);
     } catch (e) {
       setMessage(
@@ -219,7 +232,20 @@ export default function OpticalForm({
             message: translateError(errors[0]),
           });
     }
+    }, () => { setMessage(t("optical.error.saveFailed")); })();
+    return saved;
   });
+  const latestSave = useRef(saveDraft);
+  latestSave.current = saveDraft;
+  useEffect(() => {
+    if (!registerSaveAndLeave || readOnly) return;
+    registerSaveAndLeave(() => latestSave.current());
+    return () => registerSaveAndLeave(null);
+  }, [registerSaveAndLeave, readOnly]);
+  const save = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    void saveDraft();
+  };
   const eyeForField = (name: string): "od" | "os" | null => {
     if (name.startsWith("od_") || name.includes("_od_") || name.endsWith("_od")) return "od";
     if (name.startsWith("os_") || name.includes("_os_") || name.endsWith("_os")) return "os";
@@ -740,7 +766,7 @@ export default function OpticalForm({
     </section>;
   };
   const form = (
-        <form onSubmit={save} className={inline ? "crm-sheet-form crm-sheet-form--" + definition.kind : definition.kind === "optometry" ? "space-y-6" : "mt-6 space-y-6"} data-sheet-readonly={inline && readOnly || undefined}>
+        <form ref={formRef} onSubmit={save} className={inline ? "crm-sheet-form crm-sheet-form--" + definition.kind : definition.kind === "optometry" ? "space-y-6" : "mt-6 space-y-6"} data-sheet-readonly={inline && readOnly || undefined}>
           {inline && definition.kind === "examination" && <aside className="crm-sheet-exam-controls">{inlineActions()}{recordedDateField()}</aside>}
           {isLensWorkbench && <ContactLensWorkbench
             customerId={customerId} model={lensModel} onChange={setLensModel} tab={lensTab} onTab={onLensTab ?? (() => {})}

@@ -1,5 +1,8 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import type { FiscalCodeDecode } from "@/lib/fiscal-code";
 import { api } from "@/auth/session";
+import { useTranslation } from "@/i18n";
+import { ApiError } from "../../../contracts/session";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -10,23 +13,28 @@ import { Label } from "@/components/ui/label";
  * raw barcode exists only in component state and is sent once for parsing; it
  * is never persisted by the API.
  */
-export function HealthCardScanner({ onScanned, disabled }: { onScanned: (fiscalCode: string) => void; disabled?: boolean }) {
+export function HealthCardScanner({ onScanned, disabled }: { onScanned: (fiscalCode: string, decoded: FiscalCodeDecode) => void; disabled?: boolean }) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [barcode, setBarcode] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const inFlight = useRef(false);
 
   const scan = async () => {
+    if (inFlight.current || disabled || !barcode.trim()) return;
+    inFlight.current = true;
     setBusy(true);
     setMessage("");
     try {
-      const result = await api.post<{ data: { fiscal_code: string } }>("/customers/identity/health-card", { barcode });
-      onScanned(result.data.fiscal_code);
+      const result = await api.post<{ data: FiscalCodeDecode }>("/customers/identity/health-card", { barcode });
+      onScanned(result.data.fiscal_code, result.data);
       setBarcode("");
       setOpen(false);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "The health card could not be read.");
+      setMessage(error instanceof ApiError && error.status === 422 ? t("customers.healthCard.error") : error instanceof Error ? error.message : t("customers.healthCard.error"));
     } finally {
+      inFlight.current = false;
       setBusy(false);
     }
   };
@@ -34,15 +42,19 @@ export function HealthCardScanner({ onScanned, disabled }: { onScanned: (fiscalC
   return (
     <>
       <Button type="button" variant="outline" size="sm" disabled={disabled} onClick={() => setOpen(true)}>
-        Scan health card
+        {t("customers.healthCard.scan")}
       </Button>
-      <Dialog open={open} onOpenChange={(value) => !busy && setOpen(value)}>
+      <Dialog open={open} onOpenChange={(value) => {
+        if (inFlight.current) return;
+        setOpen(value);
+        if (!value) { setBarcode(""); setMessage(""); }
+      }}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Scan Italian health card</DialogTitle>
-            <DialogDescription>Use a connected barcode scanner or paste the scanned value. Only a valid Codice Fiscale is returned; the raw barcode is not stored.</DialogDescription>
+            <DialogTitle>{t("customers.healthCard.title")}</DialogTitle>
+            <DialogDescription>{t("customers.healthCard.description")}</DialogDescription>
           </DialogHeader>
-          <Label htmlFor="health-card-barcode">Scanner input</Label>
+          <Label htmlFor="health-card-barcode">{t("customers.healthCard.input")}</Label>
           <Input
             id="health-card-barcode"
             autoFocus

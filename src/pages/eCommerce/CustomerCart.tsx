@@ -1,5 +1,6 @@
 import { CrmLoading, CrmLoadingRows } from "@/components/ui/crm-loading";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { createDraftSaveGate, type RegisterDraftSave } from "@/lib/customer-draft-save";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { Link } from "react-router-dom";
 import { api, useSession } from "@/auth/session";
@@ -40,7 +41,7 @@ function minorFromText(value: string, decimals: number) {
   return Number.isFinite(number) && number > 0 ? Math.round(number * 10 ** decimals) : 0;
 }
 
-export default function CustomerCart({ customerId, customerName, onCompleted }: { customerId: number; customerName: string; onCompleted?: () => void }) {
+export default function CustomerCart({ customerId, customerName, onCompleted, onEditingChange, registerSaveAndLeave }: { customerId: number; customerName: string; onCompleted?: () => void; onEditingChange?: (editing: boolean) => void; registerSaveAndLeave?: RegisterDraftSave }) {
   const { t, translateError } = useTranslation();
   const { user } = useSession();
   const [order, setOrder] = useState<Order | null>(null);
@@ -58,9 +59,22 @@ export default function CustomerCart({ customerId, customerName, onCompleted }: 
   const discountMinor = Math.round(subtotal * Math.min(100, Math.max(0, Number(discount) || 0)) / 100);
   const canWrite = !!user?.permissions.includes("orders.write") && !!user.permissions.includes("orders.create");
 
-  const saveQuotation = async (values: CartValues) => {
-    if (!values.items.length) { setError(t("cart.empty")); return; }
+  const formRef = useRef<HTMLFormElement>(null);
+  const [creationKey] = useState(() => crypto.randomUUID());
+  const [saveGate] = useState(createDraftSaveGate);
+  const unsaved = canWrite && !order && f.formState.isDirty;
+  useEffect(() => { onEditingChange?.(unsaved); }, [onEditingChange, unsaved]);
+  const saveQuotation = () => saveGate(async () => {
+    if (!canWrite || order) return false;
     setError("");
+    if (formRef.current && !formRef.current.checkValidity()) {
+      const invalid = formRef.current.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>("input:invalid, select:invalid, textarea:invalid");
+      setError(invalid?.validationMessage || t("cart.saveFailed"));
+      return false;
+    }
+    let saved = false;
+    await f.handleSubmit(async (values) => {
+    if (!values.items.length) { setError(t("cart.empty")); return; }
     try {
       const response = await api.request<{ data: Order }>("/orders", {
         method: "POST",
@@ -69,22 +83,36 @@ export default function CustomerCart({ customerId, customerName, onCompleted }: 
           intended_uses: values.intended_uses,
           discount_percent: values.discount_percent || "0",
           notes: values.notes || null,
-          creation_key: crypto.randomUUID(),
+          creation_key: creationKey,
           items: values.items.map((line) => line.line_type === "product"
             ? { line_type: "product", slot: line.slot, product_id: line.product_id, quantity: Number(line.quantity) }
             : { line_type: "service", slot: line.slot, service_code: line.service_code || null, name: line.name, unit_price: line.unit_price, quantity: Number(line.quantity) }),
         }),
       });
+      saved = true;
       setOrder(response.data);
     } catch (reason) {
       setError(reason instanceof Error ? translateError(reason.message) : t("cart.saveFailed"));
     }
+    }, () => setError(t("cart.saveFailed")))();
+    return saved;
+  });
+  const latestSave = useRef(saveQuotation);
+  latestSave.current = saveQuotation;
+  useEffect(() => {
+    if (!registerSaveAndLeave || !canWrite || order) return;
+    registerSaveAndLeave(() => latestSave.current());
+    return () => registerSaveAndLeave(null);
+  }, [registerSaveAndLeave, canWrite, order]);
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    void saveQuotation();
   };
 
   if (!canWrite) return <p className="text-muted-foreground">{t("cart.noPermission")}</p>;
   if (order) return <Checkout order={order} customerName={customerName} onCompleted={onCompleted} />;
 
-  return <form className="space-y-5" onSubmit={f.handleSubmit(saveQuotation)}>
+  return <form ref={formRef} className="space-y-5" onSubmit={submit}>
     <Card>
       <CardHeader>
         <div><CardTitle>{t("cart.title")}</CardTitle><p className="text-sm text-muted-foreground">{t("cart.subtitle", { customer: customerName })}</p></div>

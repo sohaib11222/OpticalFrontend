@@ -32,6 +32,7 @@ export function TerritoryAutocomplete({
   label: fieldLabel,
   value,
   initial,
+  synchronizeInitial = false,
   onChange,
   onSelected,
   countryCode,
@@ -45,6 +46,7 @@ export function TerritoryAutocomplete({
   label: string;
   value: string | number | null | undefined;
   initial?: string | null;
+  synchronizeInitial?: boolean;
   onChange: (value: string | number | null) => void;
   /** Provides the selected record when related profile fields need updating. */
   onSelected?: (option: Option | null) => void;
@@ -60,6 +62,9 @@ export function TerritoryAutocomplete({
   const [text, setText] = useState(() => initial || "");
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (synchronizeInitial && !open) setText(initial || "");
+  }, [synchronizeInitial, initial, open]);
   const [response, setResponse] = useState<{ path: string; options: Option[]; error: boolean } | null>(null);
   const query = loadAllOnOpen && initial && text === initial ? "" : text.trim();
   const params = new URLSearchParams({ query, limit: "12" });
