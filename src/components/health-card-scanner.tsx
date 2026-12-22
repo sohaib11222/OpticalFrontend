@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import type { FiscalCodeDecode } from "@/lib/fiscal-code";
+import { isFiscalCodeDecode, type FiscalCodeDecode } from "@/lib/fiscal-code";
 import { api } from "@/auth/session";
 import { useTranslation } from "@/i18n";
 import { ApiError } from "../../../contracts/session";
@@ -13,7 +13,7 @@ import { Label } from "@/components/ui/label";
  * raw barcode exists only in component state and is sent once for parsing; it
  * is never persisted by the API.
  */
-export function HealthCardScanner({ onScanned, disabled }: { onScanned: (fiscalCode: string, decoded: FiscalCodeDecode) => void; disabled?: boolean }) {
+export function HealthCardScanner({ onScanned, disabled, dateOfBirthHint }: { onScanned: (fiscalCode: string, decoded: FiscalCodeDecode) => void; disabled?: boolean; dateOfBirthHint?: string }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [barcode, setBarcode] = useState("");
@@ -27,7 +27,11 @@ export function HealthCardScanner({ onScanned, disabled }: { onScanned: (fiscalC
     setBusy(true);
     setMessage("");
     try {
-      const result = await api.post<{ data: FiscalCodeDecode }>("/customers/identity/health-card", { barcode });
+      const result = await api.post<{ data: FiscalCodeDecode }>("/customers/identity/health-card", { barcode, ...(dateOfBirthHint ? { date_of_birth: dateOfBirthHint } : {}) });
+      if (!isFiscalCodeDecode(result.data)) {
+        setMessage(t("customers.fiscalDecoderUnavailable"));
+        return;
+      }
       onScanned(result.data.fiscal_code, result.data);
       setBarcode("");
       setOpen(false);

@@ -20,8 +20,9 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { TerritoryAutocomplete } from "@/components/territory-autocomplete";
 import { HealthCardScanner } from "@/components/health-card-scanner";
-import type { FiscalCodeDecode } from "@/lib/fiscal-code";
+import { isFiscalCodeDecode, type FiscalCodeDecode } from "@/lib/fiscal-code";
 import { createDraftSaveGate } from "@/lib/customer-draft-save";
+import { formatCustomerText, formattedCustomerFields, type FormattedCustomerField } from "@/lib/customer-text-format";
 import {
   Sheet,
   SheetContent,
@@ -383,6 +384,13 @@ export default function CustomerForm({
     setPostalFilled(false);
     setPostalChoicesOpen(false);
   };
+  const editedText = useRef(new Set<FormattedCustomerField>());
+  const commitText = (key: keyof Values) => {
+    if (!formattedCustomerFields.includes(key as FormattedCustomerField) || !editedText.current.has(key as FormattedCustomerField)) return;
+    const current = getValues(key);
+    const formatted = formatCustomerText(current);
+    if (current !== formatted) setValue(key, formatted, { shouldDirty: true });
+  };
   const labelFor = (key: keyof Values) => labels[key];
   const inputType = (key: keyof Values) =>
     key === "date_of_birth"
@@ -404,7 +412,8 @@ export default function CustomerForm({
         readOnly={key === "fiscal_code"}
         maxLength={key === "birth_province_code" || key === "residence_province_code" || key === "billing_province_code" ? 3 : undefined}
         placeholder={provinceCode ? t("customers.provinceCodePlaceholder") : undefined}
-        {...register(key, { onChange: () => {
+        {...register(key, { onBlur: () => commitText(key), onChange: () => {
+          if (formattedCustomerFields.includes(key as FormattedCustomerField)) editedText.current.add(key as FormattedCustomerField);
           markBillingOverride(key);
           markBirthEdit(key);
           if (key === "billing_city" || key === "billing_province_code") setValue("billing_municipality_id", "", { shouldDirty: true });
@@ -473,11 +482,36 @@ export default function CustomerForm({
     if (!protectedBirth.current.has("sex")) setValue("sex", decoded.sex, { shouldDirty: true });
     if (!protectedBirth.current.has("date")) setValue("date_of_birth", decoded.date_of_birth ?? "", { shouldDirty: true });
     if (!protectedBirth.current.has("place")) {
-      setValue("birth_country_code", decoded.birth_country?.code ?? (decoded.place_code.startsWith("Z") ? "" : "IT"), { shouldDirty: true });
+      setValue("birth_country_code", decoded.birth_country?.code ?? (/^[A-M]/.test(decoded.place_code) ? "IT" : ""), { shouldDirty: true });
       setValue("birth_municipality_id", decoded.birth_municipality ? String(decoded.birth_municipality.id) : "", { shouldDirty: true });
       setValue("birth_place", decoded.birth_municipality?.name ?? "", { shouldDirty: true });
       setValue("birth_province_code", decoded.birth_municipality?.province_code ?? "", { shouldDirty: true });
     }
+  };
+  const requestFiscalDecode = (code: string, passive = false) => {
+    const request = ++decodeRequest.current;
+    setDecoding(true);
+    const hint = protectedBirth.current.has("date") ? getValues("date_of_birth") : "";
+    const pending = api.post<{ data: unknown }>("/customers/identity/health-card", { barcode: code, ...(hint ? { date_of_birth: hint } : {}) })
+      .then(({ data }) => {
+        if (decodeRequest.current !== request || getValues("fiscal_code").toUpperCase() !== code) return;
+        if (!isFiscalCodeDecode(data) || data.fiscal_code !== code) {
+          const message = t("customers.fiscalDecoderUnavailable");
+          if (!passive) decodeFailure.current = message;
+          setTaxCodeError(message);
+          return;
+        }
+        setDistinct(false);
+        applyDecoded(data);
+      }).catch(error => {
+        if (decodeRequest.current !== request) return;
+        const message = error instanceof ApiError && error.status === 422 ? t("customers.fiscalInvalid") : error instanceof Error ? translateError(error.message) : t("customers.fiscalInvalid");
+        if (!passive) decodeFailure.current = message;
+        setTaxCodeError(message);
+      }).finally(() => {
+        if (decodeRequest.current === request) { decodePending.current = null; setDecoding(false); }
+      });
+    decodePending.current = pending;
   };
   const enterFiscalCode = (raw: string, scanned?: FiscalCodeDecode) => {
     enterMode();
@@ -489,25 +523,36 @@ export default function CustomerForm({
     setTaxCodeError("");
     decodeFailure.current = "";
     setDecodedFiscal(null);
-    const request = ++decodeRequest.current;
+    ++decodeRequest.current;
     decodePending.current = null;
     setDecoding(false);
-    if (scanned) { applyDecoded(scanned); return; }
+    if (scanned && isFiscalCodeDecode(scanned) && scanned.fiscal_code === code) { applyDecoded(scanned); return; }
     if (code.length !== 16) return;
-    setDecoding(true);
-    const pending = api.post<{ data: FiscalCodeDecode }>("/customers/identity/health-card", { barcode: code })
-      .then(({ data }) => {
-        if (decodeRequest.current === request && getValues("fiscal_code") === code) applyDecoded(data);
-      }).catch(error => {
-        if (decodeRequest.current !== request) return;
-        decodeFailure.current = error instanceof ApiError && error.status === 422 ? t("customers.fiscalInvalid") : error instanceof Error ? translateError(error.message) : t("customers.fiscalInvalid");
-        setTaxCodeError(decodeFailure.current);
-      }).finally(() => {
-        if (decodeRequest.current === request) { decodePending.current = null; setDecoding(false); }
-      });
-    decodePending.current = pending;
+    requestFiscalDecode(code);
   };
-  useEffect(() => () => { ++decodeRequest.current; ++taxCodeRequest.current; }, []);
+  useEffect(() => () => { ++decodeRequest.current; ++taxCodeRequest.current; decodePending.current = null; }, []);
+  // An earlier release could store a code without its decoded birth fields.
+  // Repair missing fields when the record is opened for edit, without
+  // changing the stored record or replacing values already supplied by staff.
+  useEffect(() => {
+    const code = (customer?.fiscal_code ?? "").trim().toUpperCase();
+    if (readOnly || code.length !== 16 || getValues("fiscal_code").toUpperCase() !== code) return;
+    const existing = getValues();
+    if (!existing.date_of_birth || !existing.sex || (existing.birth_country_code === "IT" && !existing.birth_municipality_id)) {
+      requestFiscalDecode(code, true);
+    }
+  // Run for each opened record, not for every keystroke or decoded field.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [readOnly, customer?.id, customer?.fiscal_code]);
+  const useDecodedDetails = () => {
+    if (!decodedFiscal) return;
+    protectedBirth.current.delete("sex");
+    if (decodedFiscal.date_of_birth) protectedBirth.current.delete("date");
+    if (decodedFiscal.birth_municipality || decodedFiscal.birth_country) protectedBirth.current.delete("place");
+    setDistinct(false);
+    // Never discard a staff-supplied date just because the century is unknown.
+    applyDecoded(decodedFiscal);
+  };
   // Italy is the default country in the form, not a fiscal place by itself.
   // A valid Italian Codice Fiscale can only be calculated once a mapped birth
   // municipality has been selected. Foreign fiscal-place mappings are not
@@ -663,6 +708,7 @@ export default function CustomerForm({
     setMessageKey(null);
     let saved = false;
     try {
+      for (const field of formattedCustomerFields) commitText(field);
       if (decodePending.current) await decodePending.current;
       if (decodeFailure.current) {
         setMessage(decodeFailure.current);
@@ -852,7 +898,7 @@ export default function CustomerForm({
                       aria-invalid={!readOnly && Boolean(taxCodeError || errors.fiscal_code)}
                       aria-describedby={!readOnly ? "customer-fiscal-code-help" : undefined} />
                     <input type="hidden" {...register("fiscal_code")} />
-                    {!readOnly && <HealthCardScanner disabled={isSaving || readOnly} onScanned={(code, decoded) => enterFiscalCode(code, decoded)} />}
+                    {!readOnly && <HealthCardScanner disabled={isSaving || readOnly} dateOfBirthHint={protectedBirth.current.has("date") ? formValues.date_of_birth : undefined} onScanned={(code, decoded) => enterFiscalCode(code, decoded)} />}
                   </div>
                 </div>
 
@@ -870,6 +916,7 @@ export default function CustomerForm({
                 {!readOnly && <p id="customer-fiscal-code-help" className="sr-only">{t("customers.taxCodeAutomaticHint")}</p>}
                 {!readOnly && <div className="px-2 pb-1 text-xs">
                   {decoding && <p role="status">{t("customers.fiscalDecoding")}</p>}
+                  {!decoding && formValues.fiscal_code && formValues.fiscal_code.length < 16 && <p className="text-muted-foreground">{t("customers.fiscalIncomplete")}</p>}
                   {(taxCodeError || errors.fiscal_code) && <p role="alert" className="text-destructive">{taxCodeError || errors.fiscal_code?.message}</p>}
                   {decodedFiscal && decodedFiscal.date_candidates.length > 1 && !decodedFiscal.date_candidates.includes(formValues.date_of_birth ?? "") && <div className="flex flex-wrap items-center gap-2">
                     <Label htmlFor={formId + "-birth-century"}>{t("customers.fiscalCentury")}</Label>
@@ -877,6 +924,9 @@ export default function CustomerForm({
                       if (decodedFiscal.date_candidates.includes(event.target.value)) {
                         markBirthEdit("date_of_birth");
                         setValue("date_of_birth", event.target.value, { shouldDirty: true });
+                        // A confirmed century can disambiguate a historical
+                        // municipality mapping. The server validates the hint.
+                        requestFiscalDecode(decodedFiscal.fiscal_code, true);
                       }
                     }}>
                       <option value="">{t("customers.fiscalChooseDate")}</option>
@@ -884,11 +934,19 @@ export default function CustomerForm({
                     </select>
                   </div>}
                   {decodedFiscal && !decodedFiscal.birth_municipality && <p className="text-muted-foreground">{t("customers.fiscalPlaceUnresolved")}</p>}
-                  {decodedFiscal && ((formValues.date_of_birth && !decodedFiscal.date_candidates.includes(formValues.date_of_birth))
-                    || (formValues.sex && formValues.sex !== decodedFiscal.sex)
-                    || (decodedFiscal.birth_municipality && formValues.birth_municipality_id && String(decodedFiscal.birth_municipality.id) !== String(formValues.birth_municipality_id))
-                    || (decodedFiscal.birth_country && formValues.birth_country_code && decodedFiscal.birth_country.code !== formValues.birth_country_code)) &&
-                    <p role="status" className="text-muted-foreground">{t("customers.fiscalPreserved")}</p>}
+                  {decodedFiscal && ((decodedFiscal.date_of_birth && formValues.date_of_birth !== decodedFiscal.date_of_birth)
+                    || (formValues.date_of_birth && !decodedFiscal.date_candidates.includes(formValues.date_of_birth))
+                    || formValues.sex !== decodedFiscal.sex
+                    || (decodedFiscal.birth_municipality && String(decodedFiscal.birth_municipality.id) !== String(formValues.birth_municipality_id))
+                    || (decodedFiscal.birth_country && decodedFiscal.birth_country.code !== formValues.birth_country_code)) &&
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p role="status" className="text-muted-foreground">{t("customers.fiscalPreserved")}</p>
+                      {((decodedFiscal.date_of_birth && formValues.date_of_birth !== decodedFiscal.date_of_birth)
+                        || formValues.sex !== decodedFiscal.sex
+                        || (decodedFiscal.birth_municipality && String(decodedFiscal.birth_municipality.id) !== String(formValues.birth_municipality_id))
+                        || (decodedFiscal.birth_country && decodedFiscal.birth_country.code !== formValues.birth_country_code)) &&
+                        <Button type="button" variant="outline" size="sm" disabled={isSaving} onClick={useDecodedDetails}>{t("customers.fiscalUseDecoded")}</Button>}
+                    </div>}
                   {!decodedFiscal && identityEdited && fiscalMode === "entered" && formValues.fiscal_code && <p role="status" className="text-muted-foreground">{t("customers.fiscalPreserved")}</p>}
                   {canGenerateFiscalCode && <Button type="button" variant="outline" size="sm" disabled={isSaving || decoding} onClick={() => {
                     ++decodeRequest.current; decodePending.current = null; decodeFailure.current = ""; setDecodedFiscal(null); setTaxCodeError("");
