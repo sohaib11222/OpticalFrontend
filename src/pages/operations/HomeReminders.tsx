@@ -1,3 +1,4 @@
+import { CrmLoading, CrmLoadingRows } from "@/components/ui/crm-loading";
 import { useState, type ReactNode } from "react";
 import { Check, Pencil, Plus, X } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -27,16 +28,17 @@ function Sheet({ current, title, help, filters, rows, columns, selectedId, choos
           {filters && <div className="crm-reminder-filters" role="group" aria-label={title}>{filters}</div>}
           <p className="crm-reminder-help">{help}</p>
           {error && <p role="alert" className="crm-reminder-error">{error}</p>}
-          {busy && <p role="status" className="sr-only">{t("ops.loading")}</p>}
+          <div className="crm-loading-slot">{busy && <CrmLoading label={t("ops.loading")} />}</div>
           <div className="crm-reminder-table">
-            <table aria-label={title}>
+            <table aria-label={title} aria-busy={busy}>
               <thead><tr>{columns.map(column => <th key={column} scope="col">{column}</th>)}</tr></thead>
               <tbody>
+                {busy && !(rows.length) && <CrmLoadingRows columns={columns.length} rows={7} />}
                 {rows.map(row => <tr key={row.id} onClick={() => choose(row.id)} className={row.id === selectedId ? "is-selected" : undefined}>
                   {row.cells.map((cell, index) => <td key={index}>{cell}</td>)}
                 </tr>)}
-                {!busy && !rows.length && <tr><td colSpan={columns.length}>{t("ops.noRecords")}</td></tr>}
-                {Array.from({ length: Math.max(0, 7 - Math.max(rows.length, busy ? 0 : 1)) }, (_, index) =>
+                {!busy && !error && !rows.length && <tr><td colSpan={columns.length}>{t("ops.noRecords")}</td></tr>}
+                {(!busy || rows.length > 0) && Array.from({ length: Math.max(0, 7 - Math.max(rows.length, busy ? 0 : 1)) }, (_, index) =>
                   <tr key={index} aria-hidden="true">{columns.map(column => <td key={column}>&nbsp;</td>)}</tr>)}
               </tbody>
             </table>

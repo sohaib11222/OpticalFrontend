@@ -1,3 +1,4 @@
+import { CrmLoading } from "@/components/ui/crm-loading";
 import { SessionFileLink, SessionImage } from "@/components/SessionMedia";
 import UploadProcessingStatus from "@/components/UploadProcessingStatus";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -372,7 +373,7 @@ export default function DocumentsPanel({
             {translateError(error)}
           </p>
         )}
-        {loading && <p role="status">{t("documents.loading")}</p>}
+        {loading && <CrmLoading label={t("documents.loading")} />}
         {grid ? (
           <div className="grid sm:grid-cols-2 gap-3">
             {data?.data.map((f) => (

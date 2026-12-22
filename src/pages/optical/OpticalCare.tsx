@@ -1,3 +1,4 @@
+import { CrmLoading } from "@/components/ui/crm-loading";
 import OperationsWorkspace from "@/pages/operations/OperationsWorkspace";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -177,7 +178,7 @@ export default function OpticalCare({
           </p>
         )}
         {records.loading && (
-          <p role="status">{t("optical.care.loadingRecords")}</p>
+          <CrmLoading label={t("optical.care.loadingRecords")} />
         )}
         <Table>
           <TableHeader>
@@ -229,7 +230,7 @@ export default function OpticalCare({
             ))}
           </TableBody>
         </Table>
-        {!records.loading && !records.data?.data.length && (
+        {!records.loading && !records.error && !records.data?.data.length && (
           <p className="p-4 text-muted-foreground text-center">
             {t("optical.care.emptyRecords", {
               kind: definition

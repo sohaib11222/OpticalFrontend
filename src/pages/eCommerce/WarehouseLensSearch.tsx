@@ -1,3 +1,4 @@
+import { CrmLoading, CrmLoadingRows } from "@/components/ui/crm-loading";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { FolderOpen, NotebookTabs, RotateCcw, Search } from "lucide-react";
@@ -167,17 +168,17 @@ function LensModeWorkspace({mode,clinical}:{mode:LensMode;clinical:boolean}) {
       </form>
       {clinical&&picker&&<PrescriptionPicker mode={mode} onChoose={useRecord} onInvalidate={clearRecordSearch}/>}
     </section>
-    <section className="warehouse-lens-panel" aria-labelledby="warehouse-lens-results-title" aria-busy={loading}>
+    <section className="warehouse-lens-panel" aria-labelledby="warehouse-lens-results-title">
       <div className="crm-home-band warehouse-lens-results-heading"><h2 id="warehouse-lens-results-title">{l("Results","Risultati")}</h2>
         <small aria-live="polite">{results?results.total+" "+l(results.total===1?"variant":"variants",results.total===1?"variante":"varianti"):""}</small></div>
       <div className="warehouse-lens-result-body">
       {invalid.length>0&&<p role="alert">{l("Check the highlighted numeric fields. Axis must be a whole number from 0° to 180°.","Controlla i valori numerici evidenziati. L’asse deve essere intero da 0° a 180°.")}</p>}
       {error&&<p role="alert">{translateError(error)}</p>}
-      {loading&&<p role="status" className="warehouse-lens-hint">{l("Searching the warehouse…","Ricerca in magazzino…")}</p>}
+      {loading&&<CrmLoading label={l("Searching the warehouse…","Ricerca in magazzino…")} />}
       {results?.data.length===0&&<p className="warehouse-lens-hint">{l("No variants match these filters.","Nessuna variante corrisponde ai parametri inseriti.")}</p>}
-      {!!results?.data.length&&<table className="warehouse-lens-results" role="table" aria-labelledby="warehouse-lens-results-title">
+      {(loading||!!results?.data.length)&&<table className="warehouse-lens-results" role="table" aria-busy={loading} aria-labelledby="warehouse-lens-results-title">
         <thead role="rowgroup"><tr role="row">{labels.map(label=><th key={label} scope="col" role="columnheader">{label}</th>)}</tr></thead>
-        <tbody role="rowgroup">{results.data.map(row=><LensResult key={row.id} row={row} mode={mode} it={it} l={l} labels={labels}/>)}</tbody>
+        <tbody role="rowgroup">{loading && !results?.data.length && <CrmLoadingRows columns={labels.length} rows={6} />}{results?.data.map(row=><LensResult key={row.id} row={row} mode={mode} it={it} l={l} labels={labels}/>)}</tbody>
       </table>}
       {!!results&&results.last_page>1&&<div className="warehouse-lens-actions">
         <button type="button" disabled={results.current_page<2} onClick={()=>void search(applied,results.current_page-1)}>{l("Previous","Indietro")}</button>
@@ -288,7 +289,7 @@ function PrescriptionPicker({mode,onChoose,onInvalidate}:{mode:LensMode;onChoose
       </>}
     </div>
     {selected&&(!right||!left)&&<p className="warehouse-lens-hint">{l("An eye without saved search values cannot be searched from this record.","Un occhio senza valori registrati non può essere cercato da questa scheda.")}</p>}
-    {(customers.loading||records.loading)&&<p role="status">{l("Loading…","Caricamento…")}</p>}
+    {(customers.loading||records.loading)&&<CrmLoading label={l("Loading…","Caricamento…")} />}
     {(customers.error||records.error)&&<p role="alert">{translateError(customers.error||records.error)}</p>}
     {customers.data?.data.length===0&&<p>{l("No matching customers.","Nessun cliente corrispondente.")}</p>}
     {records.data&&currentRecords.length===0&&<p>{l("No finalized records of this type.","Nessuna scheda finalizzata di questo tipo.")}</p>}

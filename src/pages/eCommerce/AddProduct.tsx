@@ -1,3 +1,4 @@
+import { CrmLoading } from "@/components/ui/crm-loading";
 import "./product-editor-desktop.css";
 import { lensOptionSets } from "./warehouse-lens-search";
 import OperationsWorkspace from "@/pages/operations/OperationsWorkspace";
@@ -60,7 +61,7 @@ function EditProduct({ id }: { id: string }) {
     <>
       {r.error && <p role="alert">{translateError(r.error)}</p>}
       {!r.data ? (
-        <p>{t("products.loadingProduct")}</p>
+        <CrmLoading label={t("products.loadingProduct")} variant="page" />
       ) : (
         <ProductEditor product={r.data.data} />
       )}

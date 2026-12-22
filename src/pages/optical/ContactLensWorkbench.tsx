@@ -1,3 +1,4 @@
+import { CrmLoading } from "@/components/ui/crm-loading";
 import { useEffect, useId, useRef, useState, type CSSProperties, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { ArrowRightCircle, Barcode, Binoculars } from "lucide-react";
 import { api, useSession } from "@/auth/session";
@@ -44,7 +45,7 @@ function Catalog({selection, initial, it, open, onClose, onSelect}:{
         <Label htmlFor={searchId}>{selection.barcode ? "Barcode" : it?"Prodotto, SKU o marchio":"Product, SKU or brand"}</Label>
         <Input id={searchId} autoFocus value={search} maxLength={150} onChange={event=>setSearch(event.target.value)} />
         {data.error && <p role="alert">{it?"Catalogo non disponibile.":"Catalog unavailable."}</p>}
-        {data.loading && <p role="status">{it?"Ricerca.":"Searching."}</p>}
+        {data.loading && <CrmLoading label={it?"Ricerca.":"Searching."} />}
         <div className="cl-catalog-results">{!data.loading && items?.map(item=><Button type="button" variant="outline" key={item.id}
           onClick={()=>onSelect(item)}>{[item.name,item.brand,item.barcode||item.sku].filter(Boolean).join(" · ")}</Button>)}</div>
         {!data.loading && !data.error && !items?.length && <p>{it?"Nessun risultato":"No matches"}</p>}

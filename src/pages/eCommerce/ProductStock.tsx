@@ -1,3 +1,4 @@
+import { CrmLoading } from "@/components/ui/crm-loading";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { api, useSession } from "@/auth/session";
@@ -102,7 +103,7 @@ export default function ProductStock({
         </div>
         {r.error && <p role="alert">{translateError(r.error)}</p>}
         {r.loading && (
-          <p role="status">{t("products.loadingStockHistory")}</p>
+          <CrmLoading label={t("products.loadingStockHistory")} />
         )}
         <Table>
           <TableHeader>
@@ -227,7 +228,7 @@ function MovementForm(props: {
             <Button onClick={r.reload}>{t("common.retry")}</Button>
           </>
         ) : (
-          <p role="status">{t("products.loadingCurrentBalance")}</p>
+          <CrmLoading label={t("products.loadingCurrentBalance")} />
         )}
       </DialogContent>
     </Dialog>

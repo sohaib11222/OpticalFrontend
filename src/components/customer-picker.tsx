@@ -1,3 +1,4 @@
+import { CrmLoading } from "@/components/ui/crm-loading";
 import { useState } from "react";
 import { useApiResource } from "@/hooks/use-api-resource";
 import { useTranslation } from "@/i18n";
@@ -45,6 +46,7 @@ export default function CustomerPicker({
         }}
       />
       <select
+        aria-busy={loading}
         id={id}
         className="flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
         value={value ?? ""}
@@ -70,7 +72,8 @@ export default function CustomerPicker({
           </option>
         ))}
       </select>
-      {error && <p role="alert">{translateError(error)}</p>}
+      <div className="crm-loading-slot">{loading && <CrmLoading label={t("common.loading")} />}
+        {error && <p role="alert">{translateError(error)}</p>}</div>
       <div className="flex gap-2">
         <Button
           type="button"

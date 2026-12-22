@@ -1,3 +1,4 @@
+import { CrmLoading } from "@/components/ui/crm-loading";
 import { useRef, useState, type ReactNode } from "react";
 import { useSession } from "@/auth/session";
 import { useApiResource } from "@/hooks/use-api-resource";
@@ -63,13 +64,13 @@ export default function AnalyticsReport() {
         <input type="date" id="analytics-to" value={period.to} onChange={e => setPeriod(p => ({ ...p, to: e.target.value }))} /></div>
     </div>
     {q.error && <p role="alert" className="text-destructive">{t("statistics.loadFailed")}</p>}
-    {q.loading && <p role="status" className="sr-only">{t("reports.loading")}</p>}
+    {q.loading && <CrmLoading label={t("reports.loading")} variant={q.data ? "inline" : "panel"} />}
     {canTurnover && <ReportMetrics values={[
       { label: t("statistics.netTurnover"), value: total ? currency(total.net_minor) : "-" },
       { label: t("statistics.sales"), value: total ? currency(total.sales_minor) : "-" },
       { label: t("statistics.reversals"), value: total ? currency(total.reversals_minor) : "-" },
     ]} />}
-    <div className="crm-report-analysis-grid">
+    <div className="crm-report-analysis-grid" aria-busy={q.loading}>
       <AnalysisTable title={t("statistics.bestSelling")} labels={[t("statistics.product"), t("statistics.brand"), t("statistics.units"), ...(canTurnover ? [t("statistics.revenue")] : []), ...(canMargin ? [t("statistics.grossMargin")] : [])]}
         numeric={[2, 3, 4]} note={canMargin && !canInventory ? t("statistics.marginNote") : undefined} rows={(q.data?.products ?? []).map((product, index) => ({
           key: `${product.product_id}-${index}`,

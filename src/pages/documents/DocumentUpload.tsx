@@ -1,3 +1,4 @@
+import { CrmLoading } from "@/components/ui/crm-loading";
 import { useState, type FormEvent } from "react";
 import { FileUp } from "lucide-react";
 import { api } from "@/auth/session";
@@ -244,7 +245,7 @@ function DocumentUploadForm({
           </div>
         </fieldset>
         {(message || messageKey) && <p role="alert" className="du-error">{message || (messageKey ? t(messageKey) : "")}</p>}
-        {busy && <p role="status" className="du-status">{t("documents.uploadingText")}</p>}
+        {busy && <CrmLoading label={t("documents.uploadingText")} />}
       </DialogBody>
       <DialogFooter>
         <Button type="button" variant="outline" disabled={busy} onClick={onClose}>{t("common.cancel")}</Button>

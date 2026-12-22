@@ -1,3 +1,4 @@
+import { CrmLoading, CrmLoadingRows, CrmLoadingValue } from "@/components/ui/crm-loading";
 import { type ReactNode } from "react";
 import { CalendarDays, FlaskConical, RefreshCw, ShoppingCart } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -44,17 +45,22 @@ function HomeGrid({ title, headers, rows, state }: {
   title: string; headers: string[]; rows: Row[]; state: FetchState;
 }) {
   const { t } = useTranslation();
-  const notice = state.error ? t("home.loadFailed") : state.loading ? t("dashboard.loading") : !rows.length ? t("ops.noRecords") : null;
+  const notice = state.error ? t("home.loadFailed") : !state.loading && !rows.length ? t("ops.noRecords") : null;
+  const initial = state.loading && !rows.length;
   const filled = Math.max(rows.length, notice ? 1 : 0);
   return <section className="crm-home-grid">
-    <h2 className="crm-home-band">{title}</h2>
-    <div className="crm-home-grid-scroll">
+    <div className="crm-home-band crm-home-grid-loading-band"><h2>{title}</h2>
+      {state.loading && !initial && <CrmLoading label={t("common.refreshing")} />}
+    </div>
+    {initial && <CrmLoading label={t("dashboard.loading")} announcementOnly />}
+    <div className="crm-home-grid-scroll" aria-busy={state.loading}>
       <table aria-label={title}>
         <thead><tr>{headers.map(header => <th scope="col" key={header}>{header}</th>)}</tr></thead>
         <tbody>
           {rows.map(row => <tr key={row.key} className={row.highlight ? "crm-home-highlight" : undefined}>{row.cells.map((cell, index) => <td key={index}>{cell}</td>)}</tr>)}
           {notice && <tr><td colSpan={headers.length}><span role={state.error ? "alert" : "status"}>{notice}</span></td></tr>}
-          {Array.from({ length: Math.max(0, 6 - filled) }, (_, i) => <tr key={`blank-${i}`} aria-hidden="true">{headers.map(header => <td key={header}>&nbsp;</td>)}</tr>)}
+          {initial && <CrmLoadingRows columns={headers.length} rows={6} />}
+          {!initial && Array.from({ length: Math.max(0, 6 - filled) }, (_, i) => <tr key={`blank-${i}`} aria-hidden="true">{headers.map(header => <td key={header}>&nbsp;</td>)}</tr>)}
         </tbody>
       </table>
     </div>
@@ -125,10 +131,10 @@ export function HomeOverview({ children, period, setPeriod, refreshReports, repo
             <div><span>{t("home.shop")}</span><strong>{shopName}</strong></div>
           </div>
           <div className="crm-home-metrics">
-            {can("agenda.read") && <Link to="/agenda"><span className="crm-home-band">{t("home.appointments")}</span><strong>{agenda.error ? dash : agenda.data ? appointmentRows.filter(a => a.status === "scheduled" && wallTime(a.starts_at, zone).slice(0, 10) === today).length : dash}</strong></Link>}
-            {can("orders.read") && can("operations.read") && <Link to="/operations?filter=incomplete_order"><span className="crm-home-band">{t("home.openOrders")}</span><strong>{ops.error ? dash : ops.data?.counts.incomplete_order ?? dash}</strong></Link>}
-            {can("laboratory.read") && <Link to="/laboratory?status=ready"><span className="crm-home-band">{t("home.ready")}</span><strong>{jobs.error ? dash : jobs.data?.ready ?? dash}</strong></Link>}
-            {canSeeReceipts && <Link to="/administration?tab=cash"><span className="crm-home-band">{t("home.receipts")}</span><strong>{receipts.error ? dash : todayReceipts}</strong>{receipts.error && <span role="alert">{t("home.loadFailed")}</span>}</Link>}
+            {can("agenda.read") && <Link to="/agenda"><span className="crm-home-band">{t("home.appointments")}</span><strong>{agenda.loading && !agenda.data ? <CrmLoadingValue /> : agenda.error ? dash : agenda.data ? appointmentRows.filter(a => a.status === "scheduled" && wallTime(a.starts_at, zone).slice(0, 10) === today).length : dash}</strong></Link>}
+            {can("orders.read") && can("operations.read") && <Link to="/operations?filter=incomplete_order"><span className="crm-home-band">{t("home.openOrders")}</span><strong>{ops.loading && !ops.data ? <CrmLoadingValue /> : ops.error ? dash : ops.data?.counts.incomplete_order ?? dash}</strong></Link>}
+            {can("laboratory.read") && <Link to="/laboratory?status=ready"><span className="crm-home-band">{t("home.ready")}</span><strong>{jobs.loading && !jobs.data ? <CrmLoadingValue /> : jobs.error ? dash : jobs.data?.ready ?? dash}</strong></Link>}
+            {canSeeReceipts && <Link to="/administration?tab=cash"><span className="crm-home-band">{t("home.receipts")}</span><strong>{receipts.loading && !receipts.data ? <CrmLoadingValue /> : receipts.error ? dash : todayReceipts}</strong>{receipts.loading && <CrmLoading label={t(receipts.data ? "common.refreshing" : "dashboard.loading")} announcementOnly />}{receipts.error && <span role="alert">{t("home.loadFailed")}</span>}</Link>}
           </div>
           <div className="crm-home-pair">
             {can("agenda.read") && <HomeGrid title={t("home.todayAgenda")} headers={[t("home.time"), t("ops.customer"), t("home.reason"), t("common.status")]} state={agenda} rows={appointmentRows.slice(0, 6).map(a => ({

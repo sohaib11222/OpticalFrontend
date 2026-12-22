@@ -1,0 +1,43 @@
+/* Shop CRM loading variants. The markers never communicate values or status alone. */
+.crm-loading {
+  color: var(--crm-accent, #1f4370);
+  font: 12px/1.35 var(--crm-font, Tahoma, "Segoe UI", Arial, sans-serif);
+  overflow-wrap: anywhere;
+}
+.crm-loading-inline {
+  display: flex; align-items: center; gap: 6px;
+  min-height: 25px; padding: 3px 6px; box-sizing: border-box;
+}
+.crm-loading-page,.crm-loading-panel {
+  border: 1px solid var(--crm-line, #a9b2bf); background: var(--crm-paper, #fff);
+  padding: 7px; display: grid; grid-template-columns: auto minmax(0,1fr); gap: 6px;
+  align-items: center; align-content: start; box-sizing: border-box; min-width: 0;
+}
+.crm-loading-page { max-width: 960px; min-height: 180px; margin: 20px auto; width: calc(100% - 24px); }
+.crm-loading-panel { min-height: 108px; }
+.crm-loading-marker, .crm-loading-action {
+  display: inline-block; flex: 0 0 10px; height: 10px; width: 10px; box-sizing: border-box;
+  border: 1px solid currentColor; background: linear-gradient(90deg, currentColor 50%, transparent 50%);
+  animation: crm-loading-marker 1.35s ease-in-out infinite; opacity: .64;
+}
+.crm-loading-action:not([data-pending]) { visibility: hidden; animation: none; }
+.crm-loading-preview { grid-column: 1 / -1; border-top: 1px solid var(--crm-line, #a9b2bf); display: grid; gap: 8px; padding: 12px 4px 0; }
+.crm-loading-preview span, .crm-loading-row td > span {
+  display: block; height: 8px; background: var(--crm-band, #d8e3f6); width: 58%;
+  min-width: 8px; max-width: 100%; pointer-events: none;
+}
+.crm-loading-preview span:nth-child(even),.crm-loading-row td:nth-child(even) > span { width: 35%; }
+.crm-loading-preview span:nth-child(3),.crm-loading-row:nth-child(3n) td > span { width: 48%; }
+.crm-loading-row td { height: 24px; }
+.crm-home-grid .crm-loading-row td { height: 26px; }
+@keyframes crm-loading-marker { 50% { opacity: .33; } }
+@media(prefers-reduced-motion: reduce) {
+  .crm-loading-marker, .crm-loading-action { animation: none; }
+}
+
+.crm-loading-slot { min-height: 25px; }
+.crm-home-grid .crm-loading-marker { margin-inline-start: 6px; }
+
+.crm-home-grid-loading-band { display:flex; justify-content:space-between; align-items:center; gap:5px; }
+.crm-home-grid-loading-band .crm-loading-inline { min-height:0; padding:0; font-size:11px; }
+.crm-loading-value { display:inline-block; width:3.25rem; max-width:100%; height:.6em; background:var(--crm-band,#d8e3f6); vertical-align:baseline; }

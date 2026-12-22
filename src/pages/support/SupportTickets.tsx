@@ -1,3 +1,4 @@
+import { CrmLoading, CrmLoadingRows } from "@/components/ui/crm-loading";
 import { SessionFileLink } from "@/components/SessionMedia";
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -154,7 +155,7 @@ function Detail({ ticketId, onClose, onChanged }: { ticketId: number; onClose: (
   return <Sheet title={ticket ? `${ticket.public_id} · ${ticket.subject}` : label("ticket")}
     description={ticket ? [ticket.category, ticket.priority, ticket.status].map(label).join(" · ") : label("loadingDetail")}
     onClose={onClose} busy={!!busy}>
-    {!ticket && loading && <p role="status">{label("loadingDetail")}</p>}
+    {!ticket && loading && <CrmLoading label={label("loadingDetail")} />}
     {error && <p role="alert">{errorText(new Error(error), "loadingDetail")}</p>}
     {actionError && <p role="alert">{actionError}</p>}
     {ticket && <>
@@ -298,12 +299,13 @@ export default function SupportTickets() {
               </select></Field>
             </div>
             {error && <p role="alert">{errorText(new Error(error), "loading")}</p>}
-            {loading && !data && <p role="status">{label("loading")}</p>}
+            <div className="crm-loading-slot">{loading && <CrmLoading label={label("loading")} />}</div>
             <div className="crm-support-table-scroll">
-              <table aria-label={label("tableLabel")}>
+              <table aria-label={label("tableLabel")} aria-busy={loading}>
                 <colgroup><col style={{ width: "29%" }} /><col style={{ width: "13%" }} /><col style={{ width: "12%" }} /><col style={{ width: "19%" }} /><col style={{ width: "17%" }} /><col style={{ width: "10%" }} /></colgroup>
                 <thead><tr>{["ticket", "category", "priority", "status", "updated"].map((key) => <th scope="col" key={key}>{label(key)}</th>)}<th scope="col">{t("desktop.actions")}</th></tr></thead>
                 <tbody>
+                  {loading && !rows.length && <CrmLoadingRows columns={6} rows={6} />}
                   {rows.map((ticket) => <tr key={ticket.id} className={ticket.id === selected?.id ? "is-selected" : undefined}>
                     <td><button className="crm-support-select" aria-pressed={selected?.id === ticket.id} type="button" onClick={() => setSelection(ticket.id)}>{ticket.public_id} · {ticket.subject}</button></td>
                     <td>{label(ticket.category)}</td><td>{label(ticket.priority)}</td><td>{label(ticket.status)}</td>
@@ -311,7 +313,7 @@ export default function SupportTickets() {
                     <td><button type="button" className="crm-support-button" aria-label={`${label("openAction")} ${ticket.public_id}`} onClick={() => openTicket(ticket.id)}>{label("openAction")}</button></td>
                   </tr>)}
                   {!loading && !error && !rows.length && <tr><td colSpan={6}>{label("noResults")}</td></tr>}
-                  {Array.from({ length: Math.max(0, 6 - rows.length - ((!loading && !error && !rows.length) ? 1 : 0)) }, (_, row) =>
+                  {(!loading || rows.length > 0) && Array.from({ length: Math.max(0, 6 - rows.length - ((!loading && !error && !rows.length) ? 1 : 0)) }, (_, row) =>
                     <tr key={`blank-${row}`} aria-hidden="true">{Array.from({ length: 6 }, (_, cell) => <td key={cell}>&nbsp;</td>)}</tr>)}
                 </tbody>
               </table>

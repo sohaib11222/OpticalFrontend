@@ -1,3 +1,4 @@
+import { CrmLoading, CrmLoadingAction } from "@/components/ui/crm-loading";
 import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
@@ -52,7 +53,7 @@ function OperatorPinPanel() {
           <Input id="set-pin-confirm" name="pin_confirmation" type="password" autoComplete="off" inputMode="numeric" pattern="[0-9]{6,10}" maxLength={10} required /></div>
         {error && <p role="alert" className="text-destructive">{error}</p>}
         {done && <p role="status">{t("operator.pinSaved")}</p>}
-        <div><Button disabled={busy}>{t(busy ? "common.pleaseWait" : "operator.pinSave")}</Button></div>
+        <div><Button disabled={busy} aria-busy={busy}><CrmLoadingAction label={t("operator.pinSave")} busy={busy} /></Button>{busy && <CrmLoading label={t("common.pleaseWait")} announcementOnly />}</div>
       </form>
     </CardContent>
   </Card>;
@@ -132,9 +133,9 @@ export function AccountSecurityPanel({ embedded = false }: { embedded?: boolean 
   const stageLabel = stages.find(([key]) => key === stage)?.[1] ?? "account.sendCode";
   const actions = <>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-        {stage === "start" && <><p className="text-sm text-muted-foreground">{t("account.passwordCodeHelp")}</p><Button disabled={busy} onClick={() => void sendCode()}>{busy ? t("common.pleaseWait") : t("account.sendCode")}</Button></>}
-        {stage === "code" && <form className="grid gap-4" onSubmit={(event) => void verifyCode(event)}><p className="text-sm text-muted-foreground">{t("account.enterCodeHelp")}</p><div className="grid gap-2"><Label htmlFor="password-change-code">{t("account.verificationCode")}</Label><Input id="password-change-code" inputMode="numeric" autoComplete="one-time-code" maxLength={8} pattern="[0-9]{8}" value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 8))} required /></div><div className="flex flex-wrap gap-2"><Button disabled={busy || code.length !== 8}>{busy ? t("common.pleaseWait") : t("account.verifyCode")}</Button><Button type="button" variant="outline" disabled={busy || resendIn > 0} onClick={() => void sendCode()}>{resendIn > 0 ? t("account.resendIn", { seconds: resendIn }) : t("account.resendCode")}</Button></div></form>}
-        {stage === "verified" && <form className="grid gap-4" onSubmit={(event) => void savePassword(event)}><p className="text-sm text-emerald-700">{t("account.codeVerified")}</p><div className="grid gap-2"><Label htmlFor="new-password">{t("account.newPassword")}</Label><Input id="new-password" name="password" type="password" autoComplete="new-password" minLength={12} required /></div><div className="grid gap-2"><Label htmlFor="confirm-password">{t("account.confirmNewPassword")}</Label><Input id="confirm-password" name="password_confirmation" type="password" autoComplete="new-password" minLength={12} required /></div><p className="text-sm text-muted-foreground">{t("account.sessionsNotice")}</p><Button disabled={busy}>{busy ? t("common.pleaseWait") : t("account.saveNewPassword")}</Button></form>}
+        {stage === "start" && <><p className="text-sm text-muted-foreground">{t("account.passwordCodeHelp")}</p><Button disabled={busy} onClick={() => void sendCode()}><CrmLoadingAction label={t("account.sendCode")} busy={busy} /></Button></>}
+        {stage === "code" && <form className="grid gap-4" onSubmit={(event) => void verifyCode(event)}><p className="text-sm text-muted-foreground">{t("account.enterCodeHelp")}</p><div className="grid gap-2"><Label htmlFor="password-change-code">{t("account.verificationCode")}</Label><Input id="password-change-code" inputMode="numeric" autoComplete="one-time-code" maxLength={8} pattern="[0-9]{8}" value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 8))} required /></div><div className="flex flex-wrap gap-2"><Button disabled={busy || code.length !== 8}><CrmLoadingAction label={t("account.verifyCode")} busy={busy} /></Button><Button type="button" variant="outline" disabled={busy || resendIn > 0} onClick={() => void sendCode()}>{resendIn > 0 ? t("account.resendIn", { seconds: resendIn }) : t("account.resendCode")}</Button></div></form>}
+        {stage === "verified" && <form className="grid gap-4" onSubmit={(event) => void savePassword(event)}><p className="text-sm text-emerald-700">{t("account.codeVerified")}</p><div className="grid gap-2"><Label htmlFor="new-password">{t("account.newPassword")}</Label><Input id="new-password" name="password" type="password" autoComplete="new-password" minLength={12} required /></div><div className="grid gap-2"><Label htmlFor="confirm-password">{t("account.confirmNewPassword")}</Label><Input id="confirm-password" name="password_confirmation" type="password" autoComplete="new-password" minLength={12} required /></div><p className="text-sm text-muted-foreground">{t("account.sessionsNotice")}</p><Button disabled={busy}><CrmLoadingAction label={t("account.saveNewPassword")} busy={busy} /></Button></form>}
   </>;
 
   return <section className={"crm-shop-account-security" + (embedded ? "" : " crm-security-standalone")}>
@@ -147,7 +148,7 @@ export function AccountSecurityPanel({ embedded = false }: { embedded?: boolean 
           <dl>
             <dt>{t("account.registeredEmail")}</dt><dd>{user?.email}</dd>
             <dt>{t("account.password.title")}</dt><dd>{t(stageLabel)}</dd>
-            <dt>{t("common.status")}</dt><dd role="status">{busy ? t("common.pleaseWait") : stage === "verified" ? t("account.codeVerified") : t(stageLabel)}</dd>
+            <dt>{t("common.status")}</dt><dd>{busy ? <CrmLoading label={t("common.pleaseWait")} /> : <span role="status">{stage === "verified" ? t("account.codeVerified") : t(stageLabel)}</span>}</dd>
           </dl>
         </div>
         <div className="crm-security-rail">

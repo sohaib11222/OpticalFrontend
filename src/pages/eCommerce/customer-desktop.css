@@ -155,3 +155,15 @@
 @container customer-module (max-width:390px) {
   [data-customer-module] .crm-agenda-filters { grid-template-columns:minmax(0,1fr); }
 }
+
+/* Keep CAP help and the native choices readable beside a narrow CAP field. */
+.crm-customer-identity-row > .crm-profile-cap-feedback {
+  grid-column: 2 / -1; display:flex; flex-wrap:wrap; align-items:center; gap:4px 9px;
+  background:var(--crm-frame); border:0; padding:0 2px; min-width:0;
+}
+.crm-profile-cap-feedback .crm-profile-cap-choices {
+  width:min(100%, 170px); min-height:24px; border-radius:0;
+}
+@media(max-width:760px) {
+  .crm-customer-identity-row > .crm-profile-cap-feedback { grid-column:1 / -1; }
+}

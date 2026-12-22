@@ -1,3 +1,4 @@
+import { CrmLoading, CrmLoadingRows } from "@/components/ui/crm-loading";
 import { useState, type ReactNode } from "react";
 import { KeyRound, LockKeyhole, Pencil, RefreshCw, UserPlus } from "lucide-react";
 import { useTranslation } from "@/i18n";
@@ -6,8 +7,8 @@ import type { EmployeeHistoryProps, ActivityHistoryProps, WorkforceState } from 
 import "./home-workforce.css";
 
 type Row = { id: number; cells: ReactNode[] };
-function Desk({ path, title, refresh, busy, filters, notices, actions, detail, detailTitle, headers, rows, selectedId, page, last, setPage }: {
-  path: "/employees" | "/activity"; title: string; refresh: () => void; busy: boolean; filters: ReactNode;
+function Desk({ path, title, refresh, busy, failed, filters, notices, actions, detail, detailTitle, headers, rows, selectedId, page, last, setPage }: {
+  path: "/employees" | "/activity"; title: string; refresh: () => void; busy: boolean; failed: boolean; filters: ReactNode;
   notices?: ReactNode; actions: ReactNode; detail: ReactNode; detailTitle: string; headers: string[];
   rows: Row[]; selectedId?: number; page: number; last: number; setPage: (page: number) => void;
 }) {
@@ -19,15 +20,16 @@ function Desk({ path, title, refresh, busy, filters, notices, actions, detail, d
         <h1 className="crm-home-band">{t("nav.home")} / {title}</h1>
         <div className="crm-home-content">
           <div className="crm-workforce-filters">{filters}</div>{notices}
-          <div className="crm-workforce-grid">
+          <div className="crm-workforce-grid" aria-busy={busy}>
             <table aria-label={title}>
               <thead><tr>{headers.map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
               <tbody>
                 {rows.map(row => <tr className={selectedId === row.id ? "is-selected" : undefined} key={row.id}>
                   {row.cells.map((cell, i) => <td key={i}>{cell}</td>)}
                 </tr>)}
-                {!rows.length && !busy && <tr><td colSpan={headers.length}>{t("ops.noRecords")}</td></tr>}
-                {Array.from({ length: Math.max(0, 7 - Math.max(rows.length, busy ? 0 : 1)) }, (_, i) =>
+                {!rows.length && !busy && !failed && <tr><td colSpan={headers.length}>{t("ops.noRecords")}</td></tr>}
+                {busy && !rows.length && <CrmLoadingRows columns={headers.length} rows={7} />}
+                {(!busy || rows.length > 0) && Array.from({ length: Math.max(0, 7 - Math.max(rows.length, busy || failed ? 0 : 1)) }, (_, i) =>
                   <tr key={`blank-${i}`} aria-hidden="true">{headers.map(h => <td key={h}>&nbsp;</td>)}</tr>)}
               </tbody>
             </table>
@@ -50,7 +52,7 @@ function Desk({ path, title, refresh, busy, filters, notices, actions, detail, d
 function Feedback<T>({ state }: { state: WorkforceState<T> }) {
   const { t } = useTranslation();
   return <>{state.error && <p className="crm-workforce-notice" role="alert">{state.error}</p>}
-    {state.busy && <p className="sr-only" role="status">{t("ops.loading")}</p>}</>;
+    {state.busy && <CrmLoading label={t("ops.loading")} announcementOnly />}</>;
 }
 
 export function EmployeeHomeHistory({ state, page, setPage, filter, notices, canEdit, canReset, edit, invite, renew, resetPin, resetPassword }: EmployeeHistoryProps) {
@@ -59,7 +61,7 @@ export function EmployeeHomeHistory({ state, page, setPage, filter, notices, can
   const employees = state.data?.data ?? [];
   const selected = employees.find(e => e.id === selectedId) ?? employees[0];
   const selectedCanEdit = !!selected && canEdit(selected);
-  return <Desk path="/employees" title={t("ops.employees")} refresh={() => void state.reload()} busy={state.busy}
+  return <Desk path="/employees" title={t("ops.employees")} refresh={() => void state.reload()} busy={state.busy} failed={Boolean(state.error)}
     filters={filter} notices={<><p className="crm-workforce-notice">{t("ops.employeeHelp")}</p><Feedback state={state} />{notices}</>}
     headers={["ops.name", "ops.operator.username", "ops.role", "ops.status", "ops.operator.pinStatus"].map(k => t(k))}
     rows={employees.map(employee => ({
@@ -103,7 +105,7 @@ export function ActivityHomeHistory({ state, page, setPage, filters, output, tim
     const label = t(key);
     return label !== key ? label : action;
   };
-  return <Desk path="/activity" title={t("ops.audit")} refresh={() => void state.reload()} busy={state.busy}
+  return <Desk path="/activity" title={t("ops.audit")} refresh={() => void state.reload()} busy={state.busy} failed={Boolean(state.error)}
     filters={filters} notices={<Feedback state={state} />} actions={output}
     headers={["ops.date", "ops.actor", "ops.action", "ops.record"].map(k => t(k))}
     rows={rows.map(row => ({

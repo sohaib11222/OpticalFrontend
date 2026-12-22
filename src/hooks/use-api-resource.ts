@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/auth/session";
+import { resourceView, type ResourceResult } from "./resource-view";
 export type ResourceLoader<T> = (path: string, signal: AbortSignal) => Promise<T>;
 
 export function useApiResource<T>(path: string | null, refreshToken?: number, loader?: ResourceLoader<T>) {
-  const [value, setValue] = useState<{ path: string; data: T } | null>(null);
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [result, setResult] = useState<ResourceResult<T> | null>(null);
   const [revision, setRevision] = useState(0);
   const active = useRef<AbortController | null>(null);
   const refreshQueued = useRef(false);
@@ -15,24 +14,27 @@ export function useApiResource<T>(path: string | null, refreshToken?: number, lo
     else setRevision((v) => v + 1);
   }, []);
   useEffect(() => {
-    if (path === null) return;
+    if (path === null) {
+      setResult(null);
+      return;
+    }
     const requestPath = path;
+    const key = { path: requestPath, revision, refreshToken, loader };
     const controller = new AbortController();
     active.current = controller;
     refreshQueued.current = false;
     async function load() {
-      setLoading(true);
-      setError("");
+      setResult(previous => ({ ...key, data: previous?.path === requestPath ? previous.data : null, error: "", settled: false }));
       try {
         const data = loader ? await loader(requestPath, controller.signal) : await api.request<T>(requestPath, { signal: controller.signal });
-        if (!controller.signal.aborted) setValue({ path: requestPath, data });
+        if (!controller.signal.aborted) setResult({ ...key, data, error: "", settled: true });
       } catch (e) {
         if (!controller.signal.aborted)
-          setError(e instanceof Error ? e.message : "Unable to load data.");
+          setResult(previous => ({ ...key, data: previous?.path === requestPath ? previous.data : null,
+            error: e instanceof Error ? e.message : "Unable to load data.", settled: true }));
       } finally {
         if (!controller.signal.aborted && active.current === controller) {
           active.current = null;
-          setLoading(false);
           if (refreshQueued.current) {
             refreshQueued.current = false;
             setRevision((v) => v + 1);
@@ -47,9 +49,7 @@ export function useApiResource<T>(path: string | null, refreshToken?: number, lo
     };
   }, [path, revision, refreshToken, loader]);
   return {
-    data: value?.path === path ? value.data : null,
-    error,
-    loading: path !== null && loading,
+    ...resourceView(path, revision, refreshToken, loader, result),
     reload,
   };
 }

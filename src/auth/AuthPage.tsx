@@ -1,3 +1,4 @@
+import { CrmLoading, CrmLoadingAction } from "@/components/ui/crm-loading";
 import AuthShell from "./AuthShell";
 import { VistaSignIn } from "@/pages/integrations/VistaAuth";
 import { useMemo, useState } from "react";
@@ -181,7 +182,7 @@ export default function AuthPage({ mode }: { mode: Mode }) {
     </div>
   );
   if (mode === "login" && loading)
-    return <AuthShell><p role="status">{t("user.sessionLoading")}</p></AuthShell>;
+    return <AuthShell><CrmLoading label={t("user.sessionLoading")} variant="panel" /></AuthShell>;
   if (mode === "login" && user)
     return <Navigate to={safeReturn(params.get("redirectTo"), defaultDestination(user))} replace />;
   return (
@@ -235,17 +236,10 @@ export default function AuthPage({ mode }: { mode: Mode }) {
                 </p>
               )}
               {message && <p role="status">{message}</p>}
-              <Button disabled={isSubmitting}>
-                {isSubmitting
-                  ? t("common.pleaseWait")
-                  : mode === "login"
-                    ? t("auth.submit.login")
-                    : mode === "register"
-                      ? t("auth.submit.register")
-                      : mode === "forgot"
-                        ? t("auth.submit.forgot")
-                        : t("auth.submit.reset")}
+              <Button disabled={isSubmitting} aria-busy={isSubmitting}>
+                <CrmLoadingAction busy={isSubmitting} label={t(`auth.submit.${mode}`)} />
               </Button>
+              {isSubmitting && <CrmLoading label={t("common.pleaseWait")} announcementOnly />}
               <div className="text-sm flex flex-wrap justify-between gap-3">
                 <Link to="/auth/login">{t("auth.link.login")}</Link>
                 <Link to="/auth/register">{t("auth.link.register")}</Link>

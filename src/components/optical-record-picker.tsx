@@ -1,3 +1,4 @@
+import { CrmLoading } from "@/components/ui/crm-loading";
 import { useState } from "react";
 import { useApiResource } from "@/hooks/use-api-resource";
 import { useTranslation } from "@/i18n";
@@ -22,7 +23,7 @@ export default function OpticalRecordPicker({
 }) {
   const [page, setPage] = useState(1);
   const { t, translateError, formatDate } = useTranslation();
-  const { data, error } = useApiResource<Page<OpticalRecord>>(
+  const { data, error, loading } = useApiResource<Page<OpticalRecord>>(
     "/customers/" +
       customerId +
       "/optical?" +
@@ -43,6 +44,7 @@ export default function OpticalRecordPicker({
         {label ?? t("optical.linkedRecordOptional")}
       </Label>
       <select
+        aria-busy={loading}
         id="linked-care-record"
         className="h-9 w-full rounded-md border bg-background px-3"
         value={value ?? ""}
@@ -74,7 +76,8 @@ export default function OpticalRecordPicker({
           </option>
         ))}
       </select>
-      {error && <p role="alert">{translateError(error)}</p>}
+      <div className="crm-loading-slot">{loading && <CrmLoading label={t("common.loading")} />}
+        {error && <p role="alert">{translateError(error)}</p>}</div>
       <div className="flex gap-2">
         <Button
           type="button"

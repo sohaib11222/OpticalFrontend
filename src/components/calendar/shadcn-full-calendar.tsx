@@ -1,3 +1,4 @@
+import { CrmLoading } from "@/components/ui/crm-loading";
 import { Link, useSearchParams } from "react-router-dom";
 import CustomerPicker from "@/components/customer-picker";
 import FullCalendar from "@fullcalendar/react";
@@ -276,8 +277,8 @@ export default function ShadcnFullCalendar({
               </label>
             </div>
             {(records.error || error) && <p role="alert">{translateError(records.error || error)}</p>}
-            {records.loading && <span className="sr-only" role="status">{t("agenda.calendar.loading")}</span>}
-            <div className="crm-agenda-grid" aria-label={t("agenda.calendar.workspaceTitle")}>{grid}</div>
+            <div className="crm-loading-slot">{records.loading && <CrmLoading label={t("agenda.calendar.loading")} />}</div>
+            <div className="crm-agenda-grid" aria-busy={records.loading} aria-label={t("agenda.calendar.workspaceTitle")}>{grid}</div>
             <div className="crm-agenda-summary" aria-live="polite">
               <strong>{label("Selection", "Selezione")}: </strong>{selectedMeta || t("common.dash")}
               {!customerId && selected?.customer && <Link to={`/customers/${selected.customer.id}`}>{label("Open customer", "Apri cliente")}</Link>}

@@ -1,3 +1,4 @@
+import { CrmLoading, CrmLoadingRows } from "@/components/ui/crm-loading";
 import { useState } from "react";
 import { ArrowLeft, BookOpenText, MailPlus, Pencil, Plus, RefreshCw, Search } from "lucide-react";
 import { useTranslation } from "@/i18n";
@@ -25,11 +26,12 @@ export default function CommunicationsHistory(props: CommunicationHistoryProps) 
         <div className="crm-home-content">
           <div className="crm-communications-filters" role="group" aria-label={t("home.messageFilters")}>{props.filters}</div>
           {props.state.error && <p role="alert">{props.state.error}</p>}
-          {props.state.busy && <p className="sr-only" role="status">{t("ops.loading")}</p>}
+          <div className="crm-loading-slot">{props.state.busy && <CrmLoading label={t("ops.loading")} />}</div>
           <div className="crm-communications-table">
-            <table aria-label={t("ops.history")}>
+            <table aria-label={t("ops.history")} aria-busy={props.state.busy}>
               <thead><tr>{headers.map(key => <th key={key} scope="col">{t(key)}</th>)}</tr></thead>
               <tbody>
+                {props.state.busy && !(rows.length) && <CrmLoadingRows columns={headers.length} rows={8} />}
                 {rows.map(message => <tr key={message.id} className={selected?.id === message.id ? "is-selected" : undefined}
                   onClick={() => setSelectedId(message.id)}>
                   <td>{date(message.scheduled_at)}</td><td>{name(message)}</td><td>{t("ops.email")}</td>
@@ -40,7 +42,7 @@ export default function CommunicationsHistory(props: CommunicationHistoryProps) 
                   <td>{props.statusLabel(message)}{message.error_message && <p>{message.error_message}</p>}</td>
                 </tr>)}
                 {!props.state.busy && !rows.length && <tr><td colSpan={headers.length}>{t("ops.noRecords")}</td></tr>}
-                {Array.from({ length: Math.max(0, 8 - Math.max(rows.length, props.state.busy ? 0 : 1)) }, (_, index) =>
+                {(!props.state.busy || rows.length > 0) && Array.from({ length: Math.max(0, 8 - Math.max(rows.length, props.state.busy ? 0 : 1)) }, (_, index) =>
                   <tr key={index} aria-hidden="true">{headers.map(key => <td key={key}>&nbsp;</td>)}</tr>)}
               </tbody>
             </table>
@@ -89,7 +91,7 @@ function TemplatesWorkspace({ shelf, props }: {
         <h1 className="crm-home-band">{props.customerScoped ? "" : <>{t("nav.home")} / </>}{t("ops.communications")} / {t("ops.templates")}</h1>
         <div className="crm-home-content" aria-busy={shelf.state.busy}>
           {shelf.state.error && <p role="alert">{shelf.state.error}</p>}
-          {shelf.state.busy && <p className="sr-only" role="status">{t("ops.loading")}</p>}
+          {shelf.state.busy && <CrmLoading label={t("ops.loading")} />}
           <div className="crm-communications-table crm-template-list">
             <table aria-label={t("ops.templates")}>
               <thead><tr>{["ops.name","ops.channel","ops.purpose","ops.subject","ops.status"].map(key =>

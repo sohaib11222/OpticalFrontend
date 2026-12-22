@@ -1,0 +1,38 @@
+.crm-desktop:has(.crm-not-found) > main { padding:5px; background:var(--crm-frame); }
+.crm-not-found {
+  font:12px/1.4 var(--crm-font); color:var(--crm-ink); border:1px solid var(--crm-line);
+  background:var(--crm-frame); min-height:min(60svh,470px); min-width:0;
+}
+.crm-not-found-band {
+  display:flex; align-items:center; gap:5px; padding:3px 7px; min-height:24px; margin:0;
+  background:linear-gradient(var(--crm-band),var(--crm-band-strong)); color:var(--crm-accent);
+  border-bottom:1px solid var(--crm-line); font-size:13px; font-weight:700;
+}
+.crm-not-found-band svg,.crm-not-found-actions svg { width:14px; height:14px; flex:none; }
+.crm-not-found-card {
+  max-width:780px; margin:32px auto; width:calc(100% - 28px);
+  border:1px solid var(--crm-line); background:var(--crm-paper);
+}
+.crm-not-found-content { display:grid; grid-template-columns:auto minmax(0,1fr); gap:18px; padding:18px; }
+.crm-not-found-code {
+  padding:10px 13px; align-self:start; border:1px solid var(--crm-grid);
+  font-size:30px; background:var(--crm-band); color:var(--crm-accent);
+}
+.crm-not-found-content h2 { margin:0 0 6px; font-size:17px; font-weight:700; }
+.crm-not-found-content p { margin:0; max-width:58ch; }
+.crm-not-found-actions { display:flex; flex-wrap:wrap; gap:6px; margin-top:18px; }
+.crm-not-found-actions a {
+  display:inline-flex; align-items:center; gap:5px; padding:3px 8px; min-height:28px;
+  color:var(--crm-accent); background:linear-gradient(var(--crm-paper),var(--crm-control));
+  border:1px solid var(--crm-line); overflow-wrap:anywhere;
+}
+.crm-not-found-actions a.crm-not-found-primary { background:var(--crm-selected); font-weight:700; }
+.crm-not-found-actions a:hover { background:var(--crm-hover); }
+.crm-not-found-actions a:focus-visible { outline:2px solid var(--crm-focus); outline-offset:2px; }
+.crm-not-found-band:focus-visible { outline:2px solid var(--crm-focus); outline-offset:-2px; }
+@media(max-width:540px) {
+  .crm-not-found-card { margin:18px auto; }
+  .crm-not-found-content { grid-template-columns:minmax(0,1fr); gap:10px; padding:12px; }
+  .crm-not-found-code { justify-self:start; font-size:23px; padding:3px 8px; }
+  .crm-not-found-actions a { min-height:36px; }
+}

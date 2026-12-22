@@ -1,3 +1,4 @@
+import { CrmLoading, CrmLoadingRows } from "@/components/ui/crm-loading";
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import { CheckCircle2, Pencil, Printer, Search } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -169,11 +170,12 @@ export default function LaboratoryWorkbench({ Details, Catalogue }: {
           </div>
           {jobs.error && <p role="alert" className="text-destructive">{t("lab.loadFailed")}</p>}
           {transitionError && openId !== transitionError.id && <p role="alert" className="text-destructive">{transitionError.message}</p>}
-          {jobs.loading && <p role="status" className="sr-only">{t("lab.loading")}</p>}
-          <div className="crm-laboratory-table">
+          <div className="crm-loading-slot">{jobs.loading && <CrmLoading label={t("lab.loading")} />}</div>
+          <div className="crm-laboratory-table" aria-busy={jobs.loading}>
             <table aria-label={queue}>
               <thead><tr>{headers.map(header => <th key={header} scope="col">{header}</th>)}</tr></thead>
               <tbody>
+                {jobs.loading && !(rows.length) && <CrmLoadingRows columns={headers.length} rows={8} />}
                 {rows.map(job => <tr key={job.id} className={preview?.id === job.id ? "is-selected" : undefined} onClick={() => setSelectedId(job.id)}>
                   <td><button type="button" aria-pressed={preview?.id === job.id} onClick={() => setSelectedId(job.id)}
                     onDoubleClick={() => open(job)}>{job.number}</button></td>
@@ -182,8 +184,8 @@ export default function LaboratoryWorkbench({ Details, Catalogue }: {
                   <td>{job.laboratory?.name ?? t("lab.unassigned")}</td>
                   <td>{displayDate(job.expected_on)}</td><td data-lab-state={job.status}>{t("lab.status." + job.status)}</td>
                 </tr>)}
-                {!jobs.loading && !rows.length && <tr><td colSpan={headers.length}>{t("lab.none")}</td></tr>}
-                {Array.from({ length: Math.max(0, 8 - Math.max(rows.length, jobs.loading ? 0 : 1)) }, (_, index) =>
+                {!jobs.loading && !jobs.error && !rows.length && <tr><td colSpan={headers.length}>{t("lab.none")}</td></tr>}
+                {(!jobs.loading || rows.length > 0) && Array.from({ length: Math.max(0, 8 - Math.max(rows.length, jobs.loading ? 0 : 1)) }, (_, index) =>
                   <tr key={index} aria-hidden="true">{headers.map(header => <td key={header}>&nbsp;</td>)}</tr>)}
               </tbody>
             </table>

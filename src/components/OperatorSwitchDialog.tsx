@@ -1,3 +1,4 @@
+import { CrmLoading, CrmLoadingRows } from "@/components/ui/crm-loading";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { api, useSession } from "@/auth/session";
@@ -65,6 +66,7 @@ function OperatorSwitchForm({ opener, onClose, hasUnsaved, pending }: {
   const trusted = !!choices?.trusted_until && Date.parse(choices.trusted_until) > Date.now();
   const filtered = loadedQuery === query.trim() ? choices?.employees ?? [] : [];
   const target = filtered.find((op) => op.id === selected);
+  const loadingChoices = !error && (busy || loadedQuery !== query.trim());
   const trust = async () => {
     pending.current = true;
     setError(""); setBusy(true);
@@ -134,7 +136,8 @@ function OperatorSwitchForm({ opener, onClose, hasUnsaved, pending }: {
               <thead><tr><th scope="col">{t("operator.name")}</th><th scope="col">{t("operator.role")}</th></tr></thead>
               <tbody>{filtered.map(op => <tr key={op.id} className={selected === op.id ? "operator-row-selected" : undefined}><td><button type="button" aria-pressed={selected === op.id}
                 onClick={() => { setSelected(op.id); setCredential(""); setError(""); }}>{op.name}</button></td><td>{t("ops." + op.role)}</td></tr>)}
-                {!filtered.length && <tr><td colSpan={2}>{t(loadedQuery !== query.trim() || busy ? "common.pleaseWait" : "operator.empty")}</td></tr>}</tbody>
+                {!filtered.length && loadingChoices && <CrmLoadingRows columns={2} rows={3} />}
+                {!filtered.length && !loadingChoices && !error && <tr><td colSpan={2}>{t("operator.empty")}</td></tr>}</tbody>
             </table></div>
             {target && <>
               <div className="crm-operator-field" key={target.id}><Label htmlFor="switch-credential">{t(target.credential === "pin" ? "operator.pin" : "operator.password")}</Label>
@@ -148,7 +151,7 @@ function OperatorSwitchForm({ opener, onClose, hasUnsaved, pending }: {
           </>}
           {user?.store_code && <Link to="/account/security#operator-pin" onClick={onClose}>{t("operator.openSecurity")}</Link>}
         </>}
-        {busy && <p role="status">{t("common.pleaseWait")}</p>}
+        {loadingChoices && <CrmLoading label={t("common.pleaseWait")} announcementOnly={trusted && !filtered.length} />}
         {error && <p role="alert" className="text-destructive">{error}</p>}
       </DialogBody>
       <DialogFooter>

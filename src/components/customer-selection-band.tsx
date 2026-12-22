@@ -1,3 +1,4 @@
+import { CrmLoading } from "@/components/ui/crm-loading";
 import { useEffect, useId, useState, type KeyboardEvent } from "react";
 import { Plus, Search } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
@@ -145,7 +146,7 @@ export function CustomerSelectionBand() {
                 </button>
               ))}
             </div>
-            {!current && <div className="crm-customer-selection-message" role="status">{t("customers.loading")}</div>}
+            {!current && <CrmLoading label={t("customers.loading")} />}
             {current?.error && <div className="crm-customer-selection-message" role="alert">{translateError(current.error)}</div>}
             {current && !current.error && matches.length === 0 && (
               <div className="crm-customer-selection-message" role="status">{t("customers.workspaceNoResults")}</div>

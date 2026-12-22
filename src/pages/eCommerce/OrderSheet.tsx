@@ -1,3 +1,4 @@
+import { CrmLoading } from "@/components/ui/crm-loading";
 import { OrderRecordFrame, OrderField } from "./OrderRecordFrame";
 import { Link, useParams } from "react-router-dom";
 import { useSession } from "@/auth/session";
@@ -20,11 +21,8 @@ export default function OrderSheet() {
   const r = useApiResource<{ data: Order }>("/orders/" + id + "?purpose=print");
   const o = r.data?.data;
   if (!o)
-    return (
-      <p role={r.error ? "alert" : "status"}>
-        {r.error ? translateError(r.error) : t("orders.loadingSheet")}
-      </p>
-    );
+    return r.error ? <p role="alert">{translateError(r.error)}</p>
+      : <CrmLoading label={t("orders.loadingSheet")} variant="page" />;
   return (
     <OrderRecordFrame title={t("orders.printSheet")} actions={<>
         <Button onClick={() => window.print()}>

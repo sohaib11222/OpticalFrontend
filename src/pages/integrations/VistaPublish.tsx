@@ -1,3 +1,4 @@
+import { CrmLoading } from "@/components/ui/crm-loading";
 import { SessionImage } from "@/components/SessionMedia";
 import {
   VistaEditorProvider,
@@ -212,9 +213,9 @@ export default function VistaPublish({
   if (!c.data?.data.enabled)
     return editor ? (
       <VistaPublishDesk productId={product.id} refresh={refreshDesk} busy={c.loading}>
-        <p role={c.error ? "alert" : "status"}>
-          {c.error || (c.loading ? t("common.loading") : t("vista.connectFirst"))}
-        </p>
+        <div role={c.error ? "alert" : undefined}>
+          {c.error || (c.loading ? <CrmLoading label={t("common.loading")} variant="panel" /> : t("vista.connectFirst"))}
+        </div>
       </VistaPublishDesk>
     ) : null;
 

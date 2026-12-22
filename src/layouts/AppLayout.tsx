@@ -2,7 +2,7 @@ import { canAccessVerifiedAccount } from "../../../contracts/session";
 import { useSession } from "@/auth/session";
 import { NotificationDropdown } from "@/components/notification-dropdown";
 import { useEffect, useRef, useState } from "react";
-import { Link, Outlet, useLocation } from "react-router-dom";
+import { Link, Outlet, useLocation, useMatches } from "react-router-dom";
 import { Glasses } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { LanguageToggle } from "@/components/LanguageToggle";
@@ -14,10 +14,24 @@ import { CustomerQuickSearch } from "@/components/customer-quick-search";
 import { CustomerSelectionBand } from "@/components/customer-selection-band";
 import "./desktop-crm.css";
 import { HorizontalNav } from "@/components/horizontal-nav";
+import { safeRecoveryBack, type ShopRecoveryContext } from "@/lib/shop-route-recovery";
 export default function AppLayout() {
   const { user } = useSession();
   const { t, language } = useTranslation();
   const { pathname } = useLocation();
+  const isNotFound = useMatches().some(match => match.id === "shop-not-found");
+  const actorScope = JSON.stringify([user?.id, user?.shop?.id, user?.operator_context]);
+  const activeShop = canAccessVerifiedAccount(user) && user?.shop?.status === "active";
+  const visitedLanding = safeRecoveryBack(pathname, activeShop ? user?.permissions : []);
+  const [lastVisit, setLastVisit] = useState<{ scope: string; path: string | null }>();
+  useEffect(() => {
+    if (isNotFound) return;
+    setLastVisit(visit => visit?.scope === actorScope && visit.path === visitedLanding
+      ? visit : { scope: actorScope, path: visitedLanding });
+  }, [actorScope, isNotFound, visitedLanding]);
+  const recoveryContext: ShopRecoveryContext = {
+    lastRecoveryPath: lastVisit?.scope === actorScope ? lastVisit.path : null,
+  };
   const isCustomerWorkspace = pathname.replace(/\/$/, "") === "/customer-workspace";
   const isCustomerModule = /^\/(?:customer-workspace|customers|customer-imports)(?:\/|$)/.test(pathname);
   const canSearchCustomers = canAccessVerifiedAccount(user) && user.shop?.status === "active" && user.permissions.includes("customers.read");
@@ -96,7 +110,7 @@ export default function AppLayout() {
         <HorizontalNav toolbarEnd={canSearchCustomers && !isCustomerModule ? <CustomerQuickSearch /> : undefined}>{canSearchCustomers && isCustomerWorkspace && <CustomerSelectionBand />}</HorizontalNav>
       </header>
       <main className="flex-1 p-4 sm:p-6">
-        <Outlet />
+        <Outlet context={recoveryContext} />
       </main>
       <Footer />
       <ThemeCustomizer />

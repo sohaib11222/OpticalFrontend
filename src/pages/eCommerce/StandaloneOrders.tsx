@@ -1,3 +1,4 @@
+import { CrmLoading, CrmLoadingRows } from "@/components/ui/crm-loading";
 import { useRef, useState } from "react";
 import { FolderOpen, Plus, Printer, Search } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -104,9 +105,9 @@ export default function StandaloneOrders() {
             {dateFiltered && !invalidDates && <p className="crm-order-key">{local("Dates filter the current page only.", "Le date filtrano solo la pagina corrente.")}</p>}
             {invalidDates && <p role="alert" className="crm-order-error">{local("The end date cannot be before the start date.", "La data finale non può precedere quella iniziale.")}</p>}
             {orders.error && <p role="alert" className="crm-order-error">{translateError(orders.error)}</p>}
-            {orders.loading && <p role="status">{t("orders.loading")}</p>}
+            <div className="crm-loading-slot">{orders.loading && <CrmLoading label={t("orders.loading")} />}</div>
             <div className="crm-order-table" role="region" aria-label={t("orders.listTitle")} tabIndex={0}>
-              <table aria-label={t("orders.listTitle")}>
+              <table aria-label={t("orders.listTitle")} aria-busy={orders.loading}>
                 <thead><tr>
                   {[
                     t("orders.colOrder"), t("orders.colCustomer"), t("common.created"), t("common.status"), t("common.total"),
@@ -114,6 +115,8 @@ export default function StandaloneOrders() {
                   ].map(heading => <th key={heading} scope="col">{heading}</th>)}
                 </tr></thead>
                 <tbody>
+              {orders.loading && !rows.length && <CrmLoadingRows columns={paymentsAllowed ? 7 : 5} rows={6} />}
+
                   {!orders.error && rows.map(order => {
                     const chosen = selected?.id === order.id;
                     return <tr key={order.id} className={chosen ? "is-selected" : ""}>
@@ -150,7 +153,7 @@ export default function StandaloneOrders() {
                   ? paymentsAllowed ? balanceText("balance_minor", selected) : amount(selected.total_minor, selected.currency, selected.price_decimals) : dash}</dd></div>
               </dl>
               {paymentsAllowed && selected && <div className="crm-order-key">
-                {balances.loading ? <p role="status">{local("Loading the selected order balance…", "Caricamento del saldo dell’ordine selezionato…")}</p>
+                {balances.loading ? <CrmLoading label={local("Loading the selected order balance…", "Caricamento del saldo dell’ordine selezionato…")} />
                   : balances.error ? <p className="crm-order-error" role="alert">{translateError(balances.error)}</p>
                   : <p>{balance ? local("Payment amounts shown for the selected order.", "Importi dei pagamenti mostrati per l’ordine selezionato.")
                     : local("No balance has been recorded for the selected order.", "Nessun saldo è stato registrato per l’ordine selezionato.")}</p>}

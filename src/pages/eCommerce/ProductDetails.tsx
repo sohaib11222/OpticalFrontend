@@ -1,3 +1,4 @@
+import { CrmLoading } from "@/components/ui/crm-loading";
 import { SessionImage } from "@/components/SessionMedia";
 import OperationsWorkspace from "@/pages/operations/OperationsWorkspace";
 import VistaPublish from "@/pages/integrations/VistaPublish";
@@ -132,7 +133,7 @@ export default function ProductDetails() {
         {r.error ? (
           <p role="alert">{translateError(r.error)}</p>
         ) : (
-          <p>{t("products.loadingProduct")}</p>
+          <CrmLoading label={t("products.loadingProduct")} variant="page" />
         )}
         <Button variant="outline" onClick={r.reload}>
           {t("common.retry")}

@@ -1,3 +1,4 @@
+import { CrmLoading, CrmLoadingRows } from "@/components/ui/crm-loading";
 import { SessionFileLink } from "@/components/SessionMedia";
 import { useRef, useState, type ReactNode } from "react";
 import { Download, Eye, FilePlus, FolderOpen, Search } from "lucide-react";
@@ -89,24 +90,25 @@ export default function DocumentsWorkbench(p: {
               </select></label>
             </div>
             {p.error && !p.waitingForCustomer && <p role="alert">{translateError(p.error)}</p>}
-            {p.loading && <p className="sr-only" role="status">{t("documents.loading")}</p>}
+            <div className="crm-loading-slot">{p.loading && <CrmLoading label={t("documents.loading")} />}</div>
             {p.grid ? <div className="crm-documents-file-grid">
               {rows.map(f => <button key={f.id} type="button" className="text-left" onClick={() => { setSelectedId(f.id); p.open(f); }}>
                 <FileCard name={f.title || f.filename} size={(f.size / 1024).toFixed(1) + " KB · " + scanText(f)} type={f.mime.startsWith("image/") ? "image" : "pdf"} />
               </button>)}
               {!p.loading && !p.error && !rows.length && <p>{p.waitingForCustomer ? t("customers.pickerChoose") : t("documents.noDocuments")}</p>}
             </div> :
-              <div className="crm-documents-table">
+              <div className="crm-documents-table" aria-busy={p.loading}>
                 <table aria-label={title}>
                   <thead><tr>{headers.map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
-                  <tbody>{rows.map(f => <tr key={f.id} className={selected?.id === f.id ? "is-selected" : undefined} onClick={() => setSelectedId(f.id)}>
+                  <tbody>
+                {p.loading && !(rows.length) && <CrmLoadingRows columns={headers.length} rows={8} />}{rows.map(f => <tr key={f.id} className={selected?.id === f.id ? "is-selected" : undefined} onClick={() => setSelectedId(f.id)}>
                     <td><button type="button" aria-pressed={selected?.id === f.id} onClick={() => setSelectedId(f.id)} onDoubleClick={() => p.open(f)}>{f.title || f.filename}</button>
                       <button className="crm-documents-row-open" type="button" aria-label={t("documents.open")} onClick={() => p.open(f)}><FolderOpen aria-hidden="true" /></button></td>
                     <td>{customerName(f)}</td><td>{categoryName(f.category)}</td><td>{formatDate(f.created_at, undefined)}</td>
                     <td data-scan={f.scan_status}>{scanText(f)}</td>
                   </tr>)}
                   {!p.loading && !p.error && !rows.length && <tr><td colSpan={5}>{p.waitingForCustomer ? t("customers.pickerChoose") : t("documents.noDocuments")}</td></tr>}
-                  {Array.from({ length: Math.max(0, 8 - Math.max(rows.length, p.loading ? 0 : 1)) }, (_, i) =>
+                  {(!p.loading || rows.length > 0) && Array.from({ length: Math.max(0, 8 - Math.max(rows.length, p.loading ? 0 : 1)) }, (_, i) =>
                     <tr key={`filler-${i}`} aria-hidden="true">{headers.map(label => <td key={label}>&nbsp;</td>)}</tr>)}
                   </tbody>
                 </table>

@@ -1,3 +1,4 @@
+import { CrmLoading } from "@/components/ui/crm-loading";
 import { useState } from "react";
 import { api } from "@/auth/session";
 import { useApiResource } from "@/hooks/use-api-resource";
@@ -55,7 +56,7 @@ export default function CustomerFamilyPanel({ customerId, canWrite }: { customer
         <p className="text-sm text-muted-foreground">{t("family.description")}</p>
       </div>
       {family.error && <p role="alert" className="text-sm text-destructive">{t("family.loadFailed")}</p>}
-      {family.loading ? <p role="status">{t("family.loading")}</p> : (
+      {family.loading ? <CrmLoading label={t("family.loading")} /> : (
         <ul className="divide-y rounded-md border">
           {(family.data?.data ?? []).map((member) => (
             <li key={member.id} className="flex flex-wrap items-center justify-between gap-3 p-3">

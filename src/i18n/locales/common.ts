@@ -10,6 +10,7 @@ const en = {
   "app.tagline": "Optical shop management",
 
   "common.loading": "Loading…",
+  "common.refreshing": "Refreshing…",
   "common.loadingEllipsis": "Loading…",
   "common.retry": "Retry",
   "common.retryConnection": "Retry connection",
@@ -155,8 +156,14 @@ const en = {
   "user.signOutFailed": "Sign out failed. Please retry.",
   "user.sessionLoading": "Loading your session…",
 
-  "notFound.message": "Oops! The page you are looking for does not exist.",
-  "notFound.goHome": "Go to Dashboard",
+  "notFound.section": "Page not found",
+  "notFound.title": "This page is no longer available.",
+  "notFound.message": "The link may be outdated, or the page may have moved. Choose an option to continue.",
+  "notFound.actions": "Continue in the CRM",
+  "notFound.returnModule": "Back to {module}",
+  "notFound.goHome": "Go to shop home",
+  "notFound.accountHome": "Go to account home",
+  "notFound.goBack": "Go back",
 };
 
 const it = {
@@ -169,6 +176,7 @@ const it = {
   "app.tagline": "Gestione negozio ottico",
 
   "common.loading": "Caricamento…",
+  "common.refreshing": "Aggiornamento in corso…",
   "common.loadingEllipsis": "Caricamento…",
   "common.retry": "Riprova",
   "common.retryConnection": "Riconnetti",
@@ -314,8 +322,14 @@ const it = {
   "user.signOutFailed": "Disconnessione non riuscita. Riprova.",
   "user.sessionLoading": "Caricamento della sessione…",
 
-  "notFound.message": "Oops! La pagina che cerchi non esiste.",
-  "notFound.goHome": "Vai alla Dashboard",
+  "notFound.section": "Pagina non trovata",
+  "notFound.title": "Questa pagina non è più disponibile.",
+  "notFound.message": "Il collegamento potrebbe non essere aggiornato oppure la pagina potrebbe essere stata spostata. Scegli come continuare.",
+  "notFound.actions": "Continua nel gestionale",
+  "notFound.returnModule": "Torna a {module}",
+  "notFound.goHome": "Vai alla home del negozio",
+  "notFound.accountHome": "Vai alla home dell’account",
+  "notFound.goBack": "Indietro",
 };
 
 export default { en, it } satisfies LocaleModule;

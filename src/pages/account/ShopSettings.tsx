@@ -1,3 +1,4 @@
+import { CrmLoading } from "@/components/ui/crm-loading";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { api, useSession } from "@/auth/session";
@@ -62,11 +63,11 @@ export default function ShopSettings() {
           <AccountSecurityPanel embedded />
         </>
       ) : (
-        <div className="ss-grid" aria-busy={r.loading}>
+        <div className="ss-grid">
           <section className="ss-panel">
             <h2>{t("settings.businessInfo")}</h2>
             {r.loading && <>
-              <p role="status" className="ss-status">{t("settings.loading")}</p>
+              <CrmLoading label={t("settings.loading")} />
               <div className="ss-skeleton" aria-hidden="true">
                 {identityFields.map(([name]) => <span key={name} />)}
               </div>

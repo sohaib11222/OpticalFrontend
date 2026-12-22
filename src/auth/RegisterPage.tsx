@@ -1,3 +1,4 @@
+import { CrmLoading, CrmLoadingAction } from "@/components/ui/crm-loading";
 import AuthShell from "./AuthShell";
 import {
   useMemo,
@@ -412,14 +413,11 @@ export default function RegisterPage() {
                 ) : (
                   <span />
                 )}
-                <Button type="submit" disabled={isSubmitting || loading}>
-                  {isSubmitting
-                    ? t("auth.register.creating")
-                    : step < 3
-                      ? t("common.continue")
-                      : t("auth.submit.register")}
+                <Button type="submit" disabled={isSubmitting || loading} aria-busy={isSubmitting}>
+                  <CrmLoadingAction label={t(step < 3 ? "common.continue" : "auth.submit.register")} busy={isSubmitting} />
                 </Button>
               </div>
+              {isSubmitting && <CrmLoading label={t("auth.register.creating")} announcementOnly />}
               <p className="text-sm text-center text-muted-foreground">
                 {t("auth.register.alreadyRegistered")}{" "}
                 <Link className="underline text-foreground" to="/auth/login">

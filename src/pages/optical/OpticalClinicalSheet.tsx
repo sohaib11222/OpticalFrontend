@@ -1,3 +1,4 @@
+import { CrmLoading } from "@/components/ui/crm-loading";
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
@@ -145,7 +146,7 @@ export function OpticalClinicalSheet({
       {showMetadata && <span className="crm-sheet-status">{t("status." + shown.status)} · {t("optical.care.recordRef", { id: shown.id, revision: shown.revision })}</span>}
     </div>
     {(definitions.error || records.error || error) && <p className="crm-sheet-error" role="alert">{error || translateError(definitions.error || records.error)}</p>}
-    {(definitions.loading || records.loading && !shown || busy && !shown) && <p className="crm-sheet-status" role="status">{t("optical.care.loadingRecords")}</p>}
+    {(definitions.loading || records.loading && !shown || busy && !shown) && <CrmLoading label={t("optical.care.loadingRecords")} />}
     {definition && (!records.loading || shown || editing) && (
       relatedKind ? <section className="crm-sheet-related">
         <h3>{title}</h3>

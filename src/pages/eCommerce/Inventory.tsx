@@ -1,3 +1,4 @@
+import { CrmLoading, CrmLoadingRows } from "@/components/ui/crm-loading";
 import { useRef, useState } from "react";
 import { FolderOpen, RefreshCw, Search } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -116,11 +117,12 @@ export default function Inventory() {
           `Venduto netto = quantità evase meno unità rientrate in stock (${customPeriod ? "periodo selezionato" : "mese corrente"}). La merce in arrivo non è disponibile.`)}</p>}
       {filters.error && <p role="alert">{translateError(filters.error)}</p>}
       {r.error && <p role="alert">{translateError(r.error)}</p>}
-      {r.loading && <p role="status">{t("products.loadingStockBalances")}</p>}
+      <div className="crm-loading-slot">{r.loading && <CrmLoading label={t("products.loadingStockBalances")} />}</div>
       <div className="crm-stock-balance-table crm-warehouse-wide-table" tabIndex={0} role="region" aria-label={t("products.stockBalances")}>
-        <table aria-label={t("products.stockBalances")}>
+        <table aria-label={t("products.stockBalances")} aria-busy={r.loading}>
           <thead><tr>{headers.map(h => <th scope="col" key={h}>{h}</th>)}</tr></thead>
           <tbody>
+                {r.loading && !(rows.length) && <CrmLoadingRows columns={headers.length} rows={8} />}
             {rows.map(row => {
               const p = row.product;
               const variant = Object.values(p?.variation_attributes ?? {}).filter(Boolean).join(" / ") || p?.color || dash;
@@ -134,7 +136,7 @@ export default function Inventory() {
                 <td><Link to={"/warehouse/movements?product_id=" + row.product_id + (row.location_id ? "&location_id=" + row.location_id : "")}>{t("products.stockHistory")}</Link></td>
               </tr>;
             })}
-            {!r.error && !r.loading && Array.from({ length: Math.max(0, 8 - rows.length) }, (_, i) => <tr key={"empty-" + i} aria-hidden="true">
+            {!r.error && (!r.loading || rows.length > 0) && Array.from({ length: Math.max(0, 8 - rows.length) }, (_, i) => <tr key={"empty-" + i} aria-hidden="true">
               {headers.map(h => <td key={h}/>)}
             </tr>)}
           </tbody>
@@ -156,7 +158,7 @@ export default function Inventory() {
         {selected && <>
           <h3 className="crm-home-band">{local("Latest movement for this product (all locations)", "Ultimo movimento del prodotto (tutte le sedi)")}</h3>
           {history.error ? <p role="alert">{translateError(history.error)}</p> :
-            history.loading ? <p role="status">{t("products.loadingStockHistory")}</p> :
+            history.loading ? <CrmLoading label={t("products.loadingStockHistory")} /> :
             last ? <dl>
               <div><dt>{t("products.colMovement")}</dt><dd>{t("movement." + last.kind)}</dd></div>
               <div><dt>{t("products.colQuantityChange")}</dt><dd>{last.quantity_delta}</dd></div>

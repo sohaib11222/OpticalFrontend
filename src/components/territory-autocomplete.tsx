@@ -1,3 +1,5 @@
+import { CrmLoading } from "@/components/ui/crm-loading";
+import { useTranslation } from "@/i18n";
 import { useEffect, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { api } from "@/auth/session";
@@ -56,10 +58,20 @@ export function TerritoryAutocomplete({
   disabled?: boolean;
 }) {
   const [text, setText] = useState(() => initial || "");
-  const [options, setOptions] = useState<Option[]>([]);
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [loadFailed, setLoadFailed] = useState(false);
+  const [response, setResponse] = useState<{ path: string; options: Option[]; error: boolean } | null>(null);
+  const query = loadAllOnOpen && initial && text === initial ? "" : text.trim();
+  const params = new URLSearchParams({ query, limit: "12" });
+  if (countryCode) params.set("country", countryCode);
+  const path = "/territories/" + (kind === "country" ? "countries" : "municipalities") + "?" + params;
+  const current = response?.path === path ? response : null;
+  const loading = open && !current;
+  const loadFailed = current?.error ?? false;
+  const show = () => {
+    if (!open) setResponse(null);
+    setOpen(true);
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -67,36 +79,23 @@ export function TerritoryAutocomplete({
     // matches the source workflow: staff can browse a place list, then narrow
     // it by typing, instead of having to enter two characters before a list
     // appears.
-    const query = loadAllOnOpen && initial && text === initial ? "" : text.trim();
-    const params = new URLSearchParams({ query, limit: "12" });
-    if (countryCode) params.set("country", countryCode);
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
-      setLoading(true);
-      setLoadFailed(false);
-      void api
-        .request<{ data: Option[] }>(
-          "/territories/" + (kind === "country" ? "countries" : "municipalities") + "?" + params,
-          { signal: controller.signal },
-        )
-        .then((response) => setOptions(response.data))
-        .catch(() => {
-          if (!controller.signal.aborted) {
-            setOptions([]);
-            setLoadFailed(true);
-          }
+      void api.request<{ data: Option[] }>(path, { signal: controller.signal })
+        .then(({ data: options }) => {
+          if (!controller.signal.aborted) setResponse({ path, options, error: false });
         })
-        .finally(() => {
-          if (!controller.signal.aborted) setLoading(false);
+        .catch(() => {
+          if (!controller.signal.aborted) setResponse({ path, options: [], error: true });
         });
     }, 180);
     return () => {
       controller.abort();
       window.clearTimeout(timer);
     };
-  }, [kind, text, initial, open, loadAllOnOpen, countryCode]);
+  }, [open, path]);
 
-  const visibleOptions = open ? options : [];
+  const visibleOptions = open ? current?.options ?? [] : [];
 
   const id = "territory-" + kind + "-" + fieldLabel.replace(/\W+/g, "-").toLowerCase();
   return (
@@ -108,9 +107,10 @@ export function TerritoryAutocomplete({
           value={text}
           disabled={disabled}
           autoComplete="off"
-          onFocus={() => setOpen(true)}
+          onFocus={show}
           onBlur={() => window.setTimeout(() => setOpen(false), 150)}
           onChange={(event) => {
+            if (event.target.value.trim() !== query) setResponse(null);
             setText(event.target.value);
             onChange(null);
             onSelected?.(null);
@@ -119,6 +119,7 @@ export function TerritoryAutocomplete({
           placeholder={placeholder ?? (kind === "country" ? "Search country" : "Search municipality or province")}
           className="pr-9"
           role="combobox"
+          aria-busy={loading}
           aria-expanded={open}
           aria-controls={id + "-options"}
           aria-autocomplete="list"
@@ -133,7 +134,7 @@ export function TerritoryAutocomplete({
           // Never toggle here.  A focused input has already opened its list,
           // and toggling could close it immediately when staff click the
           // visible chevron to browse countries/municipalities.
-          onClick={() => setOpen(true)}
+          onClick={show}
         >
           <ChevronDown className="h-4 w-4" aria-hidden="true" />
         </button>
@@ -144,8 +145,8 @@ export function TerritoryAutocomplete({
           role="listbox"
           className="crm-choice-picker absolute z-50 mt-1 max-h-56 w-full overflow-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md"
         >
-          {loading && <li className="px-3 py-2 text-sm text-muted-foreground">Loading…</li>}
-          {!loading && loadFailed && <li className="px-3 py-2 text-sm text-destructive">{loadErrorMessage}</li>}
+          {loading && <li role="presentation"><CrmLoading label={t("common.loading")} /></li>}
+          {!loading && loadFailed && <li role="presentation"><span role="alert" className="px-3 py-2 text-sm text-destructive">{loadErrorMessage}</span></li>}
           {!loading && !loadFailed && visibleOptions.length === 0 && <li className="px-3 py-2 text-sm text-muted-foreground">{emptyMessage}</li>}
           {!loading && !loadFailed && visibleOptions.map((option) => (
             <li key={key(kind, option)} role="presentation">
@@ -159,7 +160,7 @@ export function TerritoryAutocomplete({
                   setText(label(option));
                   onChange(kind === "country" ? (option as Country).code : (option as Municipality).id);
                   onSelected?.(option);
-                  setOptions([]);
+                  setResponse(null);
                   setOpen(false);
                 }}
               >

@@ -1,3 +1,4 @@
+import { CrmLoading } from "@/components/ui/crm-loading";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { api } from "@/auth/session";
@@ -64,7 +65,7 @@ export default function VistaInventoryHealth({ canWrite, canReconcile }: { canWr
     <section className="crm-home-center vista-health" aria-labelledby="vista-health-title">
       <h1 id="vista-health-title" className="crm-home-band">{t("vistaHealth.vista")} / {t("vistaHealth.title")}</h1>
       <div className="crm-home-content vista-health-body" aria-busy={health.loading || busy}>
-        {health.loading && !data && <p role="status">{t("vistaHealth.loading")}</p>}
+        {health.loading && !data && <CrmLoading label={t("vistaHealth.loading")} />}
         {health.error && <p className="vista-health-alert" role="alert">{translateError(health.error)}</p>}
         {error && <p className="vista-health-alert" role="alert">{error}</p>}
         {data && <>

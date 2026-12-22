@@ -1,3 +1,4 @@
+import { CrmLoading } from "@/components/ui/crm-loading";
 import { useCallback, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Plus } from "lucide-react";
@@ -75,7 +76,7 @@ export default function PurchaseOrders() {
       <Field label={l("Page","Pagina")}><output>{page} / {list.data?.last_page ?? 1}</output></Field>
     </div>
     {list.error && <p role="alert">{translateError(list.error)}</p>}
-    {list.loading && <p role="status">{t("common.loading")}</p>}
+    {list.loading && <CrmLoading label={t("common.loading")} />}
     <Grid label={k("purchaseOrders")} headers={[k("order"),k("supplier"),k("location"),k("expected"),k("status"),...(canAccounting ? [k("invoice")] : [])]}>
       {list.data?.data.map(order=><tr key={order.id}><th scope="row"><button type="button" onClick={()=>{setId(order.id);}}>{order.number}</button></th><td>{order.supplier.name}</td><td>{order.location.name}</td><td>{date(order.expected_on) || t("common.dash")}</td><td>{status(t,order.status)}</td>{canAccounting && <td>{status(t,"invoice_"+order.invoice_status)}</td>}</tr>)}
       {!list.loading && !list.data?.data.length && <tr><td colSpan={canAccounting ? 6 : 5}>{l("No matching purchase orders.","Nessun ordine di acquisto corrispondente.")}</td></tr>}
@@ -301,7 +302,7 @@ function PurchaseOrderDetail({ id, canWrite, canStock, canCost, canAccounting, r
       <button type="button" disabled={busy} onClick={onBack}>{l("Back to orders","Torna agli ordini")}</button>
     </Actions>
     {!showReceiptDialog && (error || details.error) && <p role="alert">{error || translateError(details.error)}</p>}
-    {details.loading && <p role="status">{k("loadingPurchaseOrder")}</p>}
+    {details.loading && <CrmLoading label={k("loadingPurchaseOrder")} />}
     {!po ? null : <>
       <div className="po-fields"><Field label={k("order")}><output>{po.number}</output></Field><Field label={k("supplier")}><output>{po.supplier.name}</output></Field><Field label={k("location")}><output>{po.location.name}</output></Field><Field label={k("status")}><output>{status(t,po.status)}</output></Field>{canAccounting && <Field label={k("invoice")}><output>{status(t,"invoice_"+po.invoice_status)}</output></Field>}</div>
       <nav className="po-buttons po-tabs" aria-label={k("purchaseOrders")}>

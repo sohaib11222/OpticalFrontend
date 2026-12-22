@@ -1,3 +1,4 @@
+import { CrmLoading } from "@/components/ui/crm-loading";
 import { useRef, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ArrowRightLeft, Boxes, MapPin } from "lucide-react";
@@ -66,7 +67,7 @@ export default function StockOperations() {
     finally { setTransitionBusy(false); }
   }
   const feedback = (query: { loading: boolean; error: string; reload: () => void }, empty: boolean) => <>
-    {query.loading && <p role="status">{t("common.loading")}</p>}
+    {query.loading && <CrmLoading label={t("common.loading")} />}
     {query.error && <div><p role="alert">{translateError(query.error)}</p><Button variant="outline" onClick={query.reload}>{t("common.retry")}</Button></div>}
     {!query.loading && !query.error && empty && <p>{tr("No records match.", "Nessun risultato.")}</p>}
   </>;
@@ -216,7 +217,7 @@ function BatchReceivingDialog() {
           <label><span>{t("inventoryOps.status")}</span><select aria-label={t("inventoryOps.status")} value={state} onChange={e => {setState(e.target.value);setPage(1);setSelection("");}}>{["ordered", "partially_received"].map(value => <option key={value} value={value}>{status(t, value)}</option>)}</select></label>
           <label><span>{t("inventoryOps.order")}</span><select aria-label={t("inventoryOps.order")} value={selection} disabled={orders.loading || !!orders.error} onChange={e => setSelection(e.target.value)}><option value="">{t("common.dash")}</option>{orders.data?.data.map(order => <option key={order.id} value={order.id}>{order.number} · {order.supplier.name} · {order.location.name}</option>)}</select></label>
         </div>
-        {orders.loading && <p role="status">{t("common.loading")}</p>}
+        {orders.loading && <CrmLoading label={t("common.loading")} />}
         {orders.error && <div role="alert">{translateError(orders.error)} <Button type="button" size="sm" variant="outline" onClick={orders.reload}>{t("common.retry")}</Button></div>}
         {!orders.loading && !orders.error && !orders.data?.data.length && <p role="status">{tr("No purchase orders are awaiting receipt in this status.", "Nessun ordine con questo stato è in attesa di ricezione.")}</p>}
         {(orders.data?.last_page ?? 1) > 1 && <div className="crm-stock-pages">
@@ -275,7 +276,7 @@ function TransferDialog({ locations, onSaved }: { locations: Location[]; onSaved
         <label><span>{t("inventoryOps.toLocation")}</span><select aria-label={t("inventoryOps.toLocation")} value={to} disabled={busy} onChange={e => setTo(e.target.value)}><option value="">—</option>{options(from)}</select></label>
       </div>
       <label className="crm-procurement-search"><span>{tr("Search active products","Cerca prodotti attivi")}</span><Input value={search} onChange={e => {setSearch(e.target.value);setDraft(prev => ({...prev,product_id:0}));}} /></label>
-      {products.loading && <p role="status">{t("common.loading")}</p>}
+      {products.loading && <CrmLoading label={t("common.loading")} />}
       {products.error && <p role="alert">{translateError(products.error)}</p>}
       <div className="crm-procurement-fields crm-procurement-transfer-line">
         <label><span>{t("inventoryOps.product")}</span><select aria-label={t("inventoryOps.product")} value={draft.product_id || ""} disabled={busy} onChange={e => setDraft(prev => ({...prev,product_id:Number(e.target.value)}))}><option value="">—</option>{products.data?.data.map(p => <option key={p.id} value={p.id}>{p.name} · {p.sku}</option>)}</select></label>

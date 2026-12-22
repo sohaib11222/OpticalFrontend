@@ -1,3 +1,4 @@
+import { CrmLoading, CrmLoadingRows } from "@/components/ui/crm-loading";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -89,9 +90,9 @@ export default function CategoryList() {
           </div>
           {r.error && <p role="alert">{translateError(r.error)}</p>}
           {r.loading && (
-            <p role="status">{t("products.loadingCategories")}</p>
+            <CrmLoading label={t("products.loadingCategories")} announcementOnly={!r.data?.data.length} />
           )}
-          <Table>
+          <Table aria-busy={r.loading}>
             <TableHeader>
               <TableRow>
                 <TableHead>{t("common.name")}</TableHead>
@@ -101,6 +102,8 @@ export default function CategoryList() {
               </TableRow>
             </TableHeader>
             <TableBody>
+              {r.loading && !(r.data?.data.length) && <CrmLoadingRows columns={4} rows={6} />}
+
               {r.data?.data.map((c) => (
                 <TableRow key={c.id}>
                   <TableCell>{c.name}</TableCell>

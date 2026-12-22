@@ -1,3 +1,4 @@
+import { CrmLoading, CrmLoadingRows } from "@/components/ui/crm-loading";
 import "./customer-desktop.css";
 import "./customer-list-desktop.css";
 import OperationsWorkspace from "@/pages/operations/OperationsWorkspace";
@@ -199,7 +200,7 @@ export default function CustomerList() {
               {error}
             </p>
           )}
-          {loading && <p role="status">{t("customers.loading")}</p>}
+          <div className="crm-loading-slot">{loading && <CrmLoading label={t("customers.loading")} />}</div>
           {canMessage && <div className="crm-directory-bulk space-y-3 rounded-lg border bg-muted/20 p-3"><div className="flex flex-wrap items-center gap-2">
             <span>{t('ops.selectedCustomers')}: {selectedIds.length}</span>
             <Button variant="outline" disabled={selectionBusy} onClick={() => setSelectedIds([...new Set([...selectedIds, ...(data?.data.map(c => c.id) ?? [])])])}>{t('ops.selectCurrentPage')}</Button>
@@ -207,7 +208,7 @@ export default function CustomerList() {
             <Button variant="outline" disabled={selectionBusy} onClick={() => setSelectedIds([])}>{t('ops.clearSelection')}</Button>
             <Button disabled={!selectedIds.length || selectionBusy} onClick={() => void openBulk('ids', { ids: selectedIds })}>{selectionBusy && <LoaderCircle className="size-4 animate-spin" />}{t('ops.bulkEmail')}</Button>
           </div><div className="flex flex-wrap items-end gap-2 border-t pt-3"><div><Label htmlFor="bulk-range-start">{t('ops.startRow')}</Label><Input id="bulk-range-start" type="number" min="1" value={rangeStart} onChange={(event) => setRangeStart(event.target.value)} className="w-28" /></div><div><Label htmlFor="bulk-range-end">{t('ops.endRow')}</Label><Input id="bulk-range-end" type="number" min="1" value={rangeEnd} onChange={(event) => setRangeEnd(event.target.value)} className="w-28" /></div><Button variant="outline" disabled={selectionBusy || !rangeStart || !rangeEnd || Number(rangeEnd) < Number(rangeStart)} onClick={() => void openBulk('range', { start_row: Number(rangeStart), end_row: Number(rangeEnd) })}>{t('ops.bulkEmailRange')}</Button></div></div>}
-          <Table className="crm-directory-grid">
+          <Table className="crm-directory-grid" aria-busy={loading}>
             <TableHeader>
               <TableRow>
                 {canMessage && <TableHead><input type="checkbox" aria-label={t('ops.selectCurrentPage')} checked={!!data?.data.length && data.data.every((c) => selectedIds.includes(c.id))} onChange={(event) => setSelectedIds(event.target.checked ? [...new Set([...selectedIds, ...(data?.data.map((c) => c.id) ?? [])])] : selectedIds.filter((id) => !data?.data.some((c) => c.id === id)))} /></TableHead>}
@@ -224,6 +225,7 @@ export default function CustomerList() {
               </TableRow>
             </TableHeader>
             <TableBody>
+                {loading && !(data?.data.length) && <CrmLoadingRows columns={canMessage ? 7 : 6} rows={6} />}
               {data?.data.map((c) => (
                 <TableRow key={c.id}>
                   {canMessage && <TableCell><input type="checkbox" aria-label={t('ops.selectCustomer') + ' ' + c.first_name + ' ' + c.last_name} checked={selectedIds.includes(c.id)} onChange={e => setSelectedIds(e.target.checked ? [...new Set([...selectedIds, c.id])] : selectedIds.filter(id => id !== c.id))} /></TableCell>}

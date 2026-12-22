@@ -1,3 +1,4 @@
+import { CrmLoading, CrmLoadingValue } from "@/components/ui/crm-loading";
 import { HomeOverview } from "./HomeOverview";
 import OperationsWorkspace from "@/pages/operations/OperationsWorkspace";
 import { useState } from "react";
@@ -125,7 +126,7 @@ function ShopDashboard() {
           {r.error}
         </p>
       )}
-      {r.loading && <p role="status">{t("dashboard.loading")}</p>}
+      <div className="crm-loading-slot">{r.loading && <CrmLoading label={t(r.data ? "common.refreshing" : "dashboard.loading")} />}</div>
       <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-4">
         {cards.filter(([, , , permission]) => can(permission)).map(([labelKey, key, to, , Icon, gradient]) => (
           <Card key={key}>
@@ -133,7 +134,7 @@ function ShopDashboard() {
               <div>
                 <p className="text-muted-foreground">{t(labelKey)}</p>
                 <p className="text-2xl font-semibold">
-                  {d?.counts[key] ?? t("common.dash")}
+                  {r.loading && !d ? <CrmLoadingValue /> : d?.counts[key] ?? t("common.dash")}
                 </p>
                 <Link className="text-sm underline" to={to}>
                   {t("common.viewDetails")}

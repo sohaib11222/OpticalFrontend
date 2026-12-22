@@ -1,3 +1,4 @@
+import { CrmLoading, CrmLoadingRows } from "@/components/ui/crm-loading";
 import OperationsWorkspace from "@/pages/operations/OperationsWorkspace";
 import SourceLinks from "@/pages/integrations/SourceLinks";
 import { useState } from "react";
@@ -104,8 +105,8 @@ function EmbeddedOrderList({ customerId }: { customerId: number }) {
             </Button>
           </div>
           {r.error && <p role="alert">{r.error}</p>}
-          {r.loading && <p role="status">{t("orders.loading")}</p>}
-          <Table>
+          <div className="crm-loading-slot">{r.loading && <CrmLoading label={t("orders.loading")} />}</div>
+          <Table aria-busy={r.loading}>
             <TableHeader>
               <TableRow>
                 {[
@@ -121,6 +122,7 @@ function EmbeddedOrderList({ customerId }: { customerId: number }) {
               </TableRow>
             </TableHeader>
             <TableBody>
+                {r.loading && !(r.data?.data.length) && <CrmLoadingRows columns={6} rows={6} />}
               {r.data?.data.map((o) => (
                 <TableRow key={o.id}>
                   <TableCell>
@@ -154,7 +156,7 @@ function EmbeddedOrderList({ customerId }: { customerId: number }) {
               ))}
             </TableBody>
           </Table>
-          {!r.loading && !r.data?.data.length && (
+          {!r.loading && !r.error && !r.data?.data.length && (
             <p>{t("orders.noneMatching")}</p>
           )}
           <Paging

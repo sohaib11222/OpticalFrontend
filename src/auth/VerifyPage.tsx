@@ -1,3 +1,4 @@
+import { CrmLoadingAction } from "@/components/ui/crm-loading";
 import AuthShell from "./AuthShell";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -44,10 +45,10 @@ export default function VerifyPage() {
           <CardTitle>{t("auth.verify.title")}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          <p role="status">{t(messageKey)}</p>
+          <p role="status" aria-atomic="true">{t(busy ? "common.pleaseWait" : messageKey)}</p>
           {serverError && <p role="alert">{serverError}</p>}
-          <Button onClick={verify} disabled={busy}>
-            {t("auth.verify.action")}
+          <Button onClick={verify} disabled={busy} aria-busy={busy}>
+            <CrmLoadingAction label={t("auth.verify.action")} busy={busy} />
           </Button>
           <Link className="block underline" to="/">
             {t("auth.verify.continue")}

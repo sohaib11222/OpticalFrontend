@@ -1,3 +1,4 @@
+import { CrmLoading } from "@/components/ui/crm-loading";
 import { useId, useRef, useState, type ReactNode } from "react";
 import { CsvDateRangeDialog } from "@/components/crm-csv-export";
 import { useSearchParams } from "react-router-dom";
@@ -62,7 +63,7 @@ function Summary({ values }: { values: readonly (readonly [string, ReactNode])[]
 function ResourceState({ resource, empty }: { resource: { loading: boolean; error: string; reload: () => void }; empty?: string }) {
   const { t, translateError } = useTranslation();
   return <>
-    {resource.loading && <p className="fa-message" role="status">{t("common.loadingEllipsis")}</p>}
+    {resource.loading && <CrmLoading label={t("common.loadingEllipsis")} />}
     {resource.error && <div className="fa-message" role="alert">{translateError(resource.error)} <button type="button" className="fa-command" onClick={resource.reload}>{t("common.retry")}</button></div>}
     {!resource.loading && !resource.error && empty && <p className="fa-message">{empty}</p>}
   </>;

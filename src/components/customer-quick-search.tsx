@@ -1,3 +1,4 @@
+import { CrmLoading } from "@/components/ui/crm-loading";
 import { api } from "@/auth/session";
 import { Input } from "@/components/ui/input";
 import { useTranslation } from "@/i18n";
@@ -13,28 +14,22 @@ export function CustomerQuickSearch() {
   const navigate = useNavigate();
   const listId = useId();
   const [query, setQuery] = useState("");
-  const [customers, setCustomers] = useState<Customer[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [response, setResponse] = useState<{ term: string; customers: Customer[]; error: string } | null>(null);
+  const term = query.trim();
+  const current = response?.term === term ? response : null;
+  const customers = current?.customers ?? [];
+  const error = current?.error ?? "";
+  const loading = term.length >= MINIMUM_QUERY_LENGTH && !current;
   const [open, setOpen] = useState(false);
   const request = useRef<AbortController | null>(null);
 
   useEffect(() => {
     request.current?.abort();
-    const term = query.trim();
-
-    if (term.length < MINIMUM_QUERY_LENGTH) {
-      setCustomers([]);
-      setLoading(false);
-      setError("");
-      return;
-    }
+    if (term.length < MINIMUM_QUERY_LENGTH) return;
 
     const controller = new AbortController();
     request.current = controller;
     const timeout = window.setTimeout(async () => {
-      setLoading(true);
-      setError("");
       try {
         const params = new URLSearchParams({
           search: term,
@@ -47,15 +42,12 @@ export function CustomerQuickSearch() {
           { signal: controller.signal },
         );
         if (!controller.signal.aborted) {
-          setCustomers(response.data);
+          setResponse({ term, customers: response.data, error: "" });
         }
       } catch (cause) {
         if (!controller.signal.aborted) {
-          setCustomers([]);
-          setError(cause instanceof Error ? cause.message : t("common.requestFailed"));
+          setResponse({ term, customers: [], error: cause instanceof Error ? cause.message : t("common.requestFailed") });
         }
-      } finally {
-        if (!controller.signal.aborted) setLoading(false);
       }
     }, 220);
 
@@ -63,11 +55,11 @@ export function CustomerQuickSearch() {
       window.clearTimeout(timeout);
       controller.abort();
     };
-  }, [query, t]);
+  }, [term, t]);
 
   const select = (customer: Customer) => {
     setQuery("");
-    setCustomers([]);
+    setResponse(null);
     setOpen(false);
     navigate("/customers/" + customer.id);
   };
@@ -91,9 +83,11 @@ export function CustomerQuickSearch() {
         role="combobox"
         aria-autocomplete="list"
         aria-controls={listId}
+        aria-busy={showResults && loading}
         aria-expanded={showResults}
         onFocus={() => setOpen(true)}
         onChange={(event) => {
+          if (event.target.value.trim() !== term) setResponse(null);
           setQuery(event.target.value);
           setOpen(true);
         }}
@@ -111,6 +105,7 @@ export function CustomerQuickSearch() {
           className="absolute right-2 top-1/2 inline-flex size-6 -translate-y-1/2 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
           aria-label={t("common.cancel")}
           onClick={() => {
+            setResponse(null);
             setQuery("");
             setOpen(false);
           }}
@@ -124,7 +119,7 @@ export function CustomerQuickSearch() {
           role="listbox"
           className="crm-choice-picker absolute left-0 right-0 top-[calc(100%+0.35rem)] z-50 overflow-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-md"
         >
-          {loading && <p className="px-3 py-2 text-sm text-muted-foreground">{t("common.loading")}</p>}
+          {loading && <CrmLoading label={t("common.loading")} />}
           {!loading && error && <p role="alert" className="px-3 py-2 text-sm text-destructive">{error}</p>}
           {!loading && !error && customers.length === 0 && (
             <p className="px-3 py-2 text-sm text-muted-foreground">{t("common.noResults")}</p>

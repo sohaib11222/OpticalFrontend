@@ -1,3 +1,4 @@
+import { CrmLoading } from "@/components/ui/crm-loading";
 import { useParams } from "react-router-dom";
 import { useApiResource } from "@/hooks/use-api-resource";
 import { useTranslation } from "@/i18n";
@@ -11,6 +12,6 @@ export default function VistaPublishPage() {
   if (q.data) return <VistaPublish key={id} editor product={q.data.data} refresh={q.reload} resourceError={q.error} resourceBusy={q.loading} />;
   return <VistaPublishDesk productId={id} refresh={q.reload} busy={q.loading}>
     {q.error && <p role="alert">{q.error}</p>}
-    {q.loading && <p role="status">{t("common.loading")}</p>}
+    {q.loading && <CrmLoading label={t("common.loading")} />}
   </VistaPublishDesk>;
 }

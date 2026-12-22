@@ -1,3 +1,4 @@
+import { CrmLoading } from "@/components/ui/crm-loading";
 import "./customer-desktop.css";
 import OperationsWorkspace from "@/pages/operations/OperationsWorkspace";
 import CustomerSales from "./CustomerSales";
@@ -67,9 +68,14 @@ function CustomerWorkbench({ id, embedded }: { id: string; embedded: boolean }) 
   const [exitTab, setExitTab] = useState<string | null>(null);
   const [identityMount, setIdentityMount] = useState<HTMLDivElement | null>(null);
   const [actionMount, setActionMount] = useState<HTMLDivElement | null>(null);
+  const [savedProfile, setSavedProfile] = useState<Customer | null>(null);
   const record = useApiResource<{ data: Customer }>("/customers/" + id);
   const history = useApiResource<Page<CustomerEvent>>("/customers/" + id + "/history?page=" + historyPage);
-  const c = record.data?.data;
+  const fetchedProfile = record.data?.data;
+  // Use the confirmed server response while the same record revalidates, so
+  // opening Edit immediately cannot initialize a draft from an older version.
+  const c = fetchedProfile && savedProfile?.id === fetchedProfile.id && savedProfile.version > fetchedProfile.version
+    ? savedProfile : fetchedProfile;
   const can = (permission: string) => !!user?.permissions.includes(permission);
   const canEdit = c?.status === "active" && can("customers.edit");
   const canReadOptical = can("optical.read");
@@ -130,7 +136,7 @@ function CustomerWorkbench({ id, embedded }: { id: string; embedded: boolean }) 
   if (!c) return (
     <div className="crm-customer-surface space-y-2">
       {!embedded && <Button asChild variant="outline"><Link to="/customers">{t("customers.back")}</Link></Button>}
-      {record.error ? <><p role="alert">{translateError(record.error)}</p><Button onClick={record.reload}>{t("common.retry")}</Button></> : <p role="status">{t("customers.loadingCustomer")}</p>}
+      {record.error ? <><p role="alert">{translateError(record.error)}</p><Button onClick={record.reload}>{t("common.retry")}</Button></> : <CrmLoading label={t("customers.loadingCustomer")} />}
     </div>
   );
 
@@ -219,7 +225,7 @@ function CustomerWorkbench({ id, embedded }: { id: string; embedded: boolean }) 
           <TabsContent value="personal" className="crm-customer-pane">
             <CustomerForm key={editingIdentity ? "edit" : ("read:" + c.version)} inline customer={c} readOnly={!editingIdentity} hideInlineIdentity={!editingIdentity}
               identityMount={identityMount} actionMount={actionMount}
-              onClose={() => setEditingProfile(false)} onSaved={() => { setEditingProfile(false); reloadCustomer(); }} />
+              onClose={() => setEditingProfile(false)} onSaved={(saved) => { setSavedProfile(saved); setEditingProfile(false); reloadCustomer(); }} />
           </TabsContent>
           <TabsContent value="optical" className="crm-customer-pane crm-customer-clinical-pane">
             <Tabs value={activeTab} onValueChange={choose}>
@@ -243,7 +249,7 @@ function CustomerWorkbench({ id, embedded }: { id: string; embedded: boolean }) 
               <CardHeader><CardTitle>{t("customers.historyTitle")}</CardTitle></CardHeader>
               <CardContent>
                 {history.error && <p role="alert">{translateError(history.error)}</p>}
-                {history.loading && <p role="status">{t("customers.loadingHistory")}</p>}
+                {history.loading && <CrmLoading label={t("customers.loadingHistory")} />}
                 <Table>
                   <TableHeader><TableRow>
                     <TableHead>{it ? "Data e ora" : "Date and time"}</TableHead>

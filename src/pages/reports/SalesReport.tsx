@@ -1,3 +1,4 @@
+import { CrmLoading, CrmLoadingRows } from "@/components/ui/crm-loading";
 import { useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, useSession } from "@/auth/session";
@@ -83,16 +84,17 @@ export default function SalesReport() {
       </div>}
     </div>
     {(r.error || exportError) && <p role="alert" className="text-destructive">{r.error ? translateError(r.error) : exportError}</p>}
-    {r.loading && <p role="status" className="sr-only">{t("reports.loading")}</p>}
+    <div className="crm-loading-slot">{r.loading && <CrmLoading label={t("reports.loading")} />}</div>
     {r.data?.summary.length ? r.data.summary.map(summary => <ReportMetrics key={summary.currency} values={metricKeys.map((key, index) => ({
       label: t(key),
       value: amount(Number([summary.sales_minor, summary.reversals_minor, summary.net_minor][index]), summary.currency, summary.price_decimals),
     }))} />) : <ReportMetrics values={metricKeys.map(key => ({ label: t(key), value: dash }))} />}
     <ReportPanel title={t("reports.postedEntries")} ledger>
       <div className="crm-report-ledger-scroll">
-        <table aria-label={t("reports.postedEntries")}>
+        <table aria-label={t("reports.postedEntries")} aria-busy={r.loading}>
           <thead><tr>{headings.map((heading, index) => <th key={heading} scope="col" className={index === 4 ? "crm-report-number" : undefined}>{heading}</th>)}</tr></thead>
           <tbody>
+                {r.loading && !(rows.length) && <CrmLoadingRows columns={headings.length} rows={10} />}
             {rows.map(row => {
               const snapshot = row.order?.customer_snapshot;
               const customerName = [snapshot?.first_name, snapshot?.last_name].filter(Boolean).join(" ") || dash;
@@ -105,8 +107,8 @@ export default function SalesReport() {
                 <td className="whitespace-pre-wrap">{row.reason || t("reports.orderFulfilled")}</td>
               </tr>;
             })}
-            {!r.loading && !rows.length && <tr><td colSpan={headings.length}>{t("reports.noEntries")}</td></tr>}
-            {Array.from({ length: Math.max(0, 10 - Math.max(rows.length, r.loading ? 0 : 1)) }, (_, index) =>
+            {!r.loading && !r.error && !rows.length && <tr><td colSpan={headings.length}>{t("reports.noEntries")}</td></tr>}
+            {(!r.loading || rows.length > 0) && Array.from({ length: Math.max(0, 10 - Math.max(rows.length, r.loading ? 0 : 1)) }, (_, index) =>
               <tr key={index} aria-hidden="true">{headings.map(heading => <td key={heading}>&nbsp;</td>)}</tr>)}
           </tbody>
         </table>

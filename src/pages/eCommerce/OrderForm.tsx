@@ -1,3 +1,4 @@
+import { CrmLoading } from "@/components/ui/crm-loading";
 import "./order-draft-desktop.css";
 import { useState } from "react";
 import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
@@ -400,7 +401,7 @@ function ProductSearch({
         }}
       />
       {r.error && <p role="alert">{r.error}</p>}
-      {r.loading && <p role="status">{t("orders.loadingCatalog")}</p>}
+      {r.loading && <CrmLoading label={t("orders.loadingCatalog")} />}
       <ul className="divide-y">
         {r.data?.data.map((p) => (
           <li key={p.id} className="flex justify-between gap-3 py-3">

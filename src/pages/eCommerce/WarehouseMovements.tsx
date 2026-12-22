@@ -1,3 +1,4 @@
+import { CrmLoading, CrmLoadingRows } from "@/components/ui/crm-loading";
 import { useRef, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, useSession } from "@/auth/session";
@@ -97,12 +98,13 @@ export default function WarehouseMovements({ outgoing = false }: { outgoing?: bo
       {(from || to) && !validDates && <p role="status">{local("Enter a valid pair of dates. Showing all dates in the meantime.", "Inserire un intervallo valido. Nel frattempo sono mostrate tutte le date.")}</p>}
       {filters.error && <p role="alert">{translateError(filters.error)}</p>}
       {r.error && <p role="alert">{translateError(r.error)}</p>}
-      {r.loading && <p role="status">{t("products.loadingStockHistory")}</p>}
+      <div className="crm-loading-slot">{r.loading && <CrmLoading label={t("products.loadingStockHistory")} />}</div>
       <div className="crm-stock-balance-table crm-warehouse-wide-table" role="region" tabIndex={0} aria-label={title}>
-        <table aria-label={title}>
+        <table aria-label={title} aria-busy={r.loading}>
           <thead><tr>{[local("Date / time", "Data / ora"), t("products.colSku"), t("inventoryOps.location"), t("products.colMovement"), t("products.colQuantityChange"),
             t("products.colReservedChange"), t("common.actor"), t("common.reason"), local("Source", "Origine")].map(label => <th scope="col" key={label}>{label}</th>)}</tr></thead>
-          <tbody>{rows.map(row => <tr key={row.id} className={selected?.id === row.id ? "is-selected" : undefined}>
+          <tbody>
+                {r.loading && !(rows.length) && <CrmLoadingRows columns={9} rows={8} />}{rows.map(row => <tr key={row.id} className={selected?.id === row.id ? "is-selected" : undefined}>
             <td><button type="button" aria-pressed={selected?.id === row.id} onClick={() => select(row.id)}>
               {warehouseDate(row.created_at, language, user?.shop?.timezone, true)} · #{row.id}
             </button></td>
@@ -205,7 +207,7 @@ function MovementDialog({ mode, locationId, onDismiss, onSaved }: { mode: "outgo
                 <label>{local("Find product", "Cerca prodotto")}<input className="crm-warehouse-input" autoComplete="off" maxLength={150} value={search}
                   onChange={e => { setSearch(e.target.value); setChoice(null); }}/></label>
                 {results.error && <p role="alert">{translateError(results.error)}</p>}
-                {results.loading && <p role="status">{t("products.loadingStockBalances")}</p>}
+                {results.loading && <CrmLoading label={t("products.loadingStockBalances")} />}
                 <label>{local("Product and location", "Prodotto e sede")}<select className="crm-warehouse-input" required value={choice?.id ?? ""}
                   onChange={e => setChoice(options.find(row => String(row.id) === e.target.value) ?? null)}>
                     <option value="">{local("Select a stocked item", "Selezionare un articolo disponibile")}</option>

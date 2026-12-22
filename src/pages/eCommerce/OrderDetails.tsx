@@ -1,3 +1,4 @@
+import { CrmLoading } from "@/components/ui/crm-loading";
 import { OrderRecordFrame, OrderField } from "./OrderRecordFrame";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
@@ -394,7 +395,7 @@ function TransitionLoader(props: {
             <Button onClick={r.reload}>{t("common.retry")}</Button>
           </>
         ) : (
-          <p>{t("common.loading")}</p>
+          <CrmLoading label={t("common.loading")} variant="panel" />
         )}
       </DialogContent>
     </Dialog>

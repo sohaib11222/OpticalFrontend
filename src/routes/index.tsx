@@ -121,7 +121,7 @@ export const router = createBrowserRouter(
                 },
               ],
             },
-            { path: "*", element: <NotFound /> },
+            { id: "shop-not-found", path: "*", element: <NotFound /> },
           ],
         },
       ],

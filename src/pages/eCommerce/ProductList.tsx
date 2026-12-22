@@ -1,3 +1,4 @@
+import { CrmLoading, CrmLoadingRows } from "@/components/ui/crm-loading";
 import type { VistaStatus } from "../../../../contracts/vista";
 import SourceLinks from "@/pages/integrations/SourceLinks";
 import { useState } from "react";
@@ -197,9 +198,9 @@ export default function ProductList({ grid = false }: { grid?: boolean }) {
               {translateError(r.error)}
             </p>
           )}
-          {r.loading && <p role="status">{t("products.loadingProducts")}</p>}
+          <div className="crm-loading-slot">{r.loading && <CrmLoading label={t("products.loadingProducts")} />}</div>
           {grid ? (
-            <div className="crm-catalogue-grid">
+            <div className="crm-catalogue-grid" aria-busy={r.loading}>
               {r.data?.data.map((p) => (
                 <Card key={p.id}>
                   <CardContent className="crm-catalogue-tile">
@@ -235,7 +236,7 @@ export default function ProductList({ grid = false }: { grid?: boolean }) {
             </div>
           ) : (
             <div className="crm-catalogue-table" role="region" aria-label={t("products.catalogTitle")} tabIndex={0}>
-            <Table aria-label={t("products.catalogTitle")}>
+            <Table aria-label={t("products.catalogTitle")} aria-busy={r.loading}>
               <TableHeader>
                 <TableRow>
                   {[
@@ -258,6 +259,7 @@ export default function ProductList({ grid = false }: { grid?: boolean }) {
                 </TableRow>
               </TableHeader>
               <TableBody>
+                {r.loading && !(r.data?.data.length) && <CrmLoadingRows columns={warehouseCategory ? 13 : 12} rows={6} />}
                 {r.data?.data.map((p) => {
                   const stockTotals = productStock(p);
                   const adjusting = adjustingProduct === p.id;

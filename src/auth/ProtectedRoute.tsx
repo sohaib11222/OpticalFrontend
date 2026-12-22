@@ -1,3 +1,4 @@
+import { CrmLoading } from "@/components/ui/crm-loading";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { useSession } from "./session";
 import { Button } from "@/components/ui/button";
@@ -8,9 +9,7 @@ export default function ProtectedRoute() {
   const location = useLocation();
   if (loading)
     return (
-      <p role="status" className="p-8">
-        {t("user.sessionLoading")}
-      </p>
+      <CrmLoading label={t("user.sessionLoading")} variant="page" />
     );
   if (error && !user)
     return (

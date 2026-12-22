@@ -1,3 +1,4 @@
+import { CrmLoading } from "@/components/ui/crm-loading";
 import { useState } from "react";
 import { useSession } from "@/auth/session";
 import { useTranslation } from "@/i18n";
@@ -41,7 +42,7 @@ export default function CustomerSales({ customerId }: { customerId: number }) {
         </CardHeader>
         <CardContent className="space-y-4">
           {r.error && <p role="alert">{translateError(r.error)}</p>}
-          {r.loading && <p role="status">{t("customers.loadingSales")}</p>}
+          {r.loading && <CrmLoading label={t("customers.loadingSales")} />}
           <div className="grid gap-3">
             {r.data?.summary.map((s) => (
               <div

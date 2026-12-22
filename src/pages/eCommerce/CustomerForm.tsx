@@ -10,6 +10,7 @@ import { api } from "@/auth/session";
 import { useTranslation } from "@/i18n";
 import { ApiError } from "../../../../contracts/session";
 import type { Customer, Municipality } from "../../../../contracts/customers";
+import { cityPostalCodes, postalValueForCity, type PostalOrigin } from "@/lib/customer-postal-code";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
@@ -24,6 +25,9 @@ import {
   SheetTitle,
   SheetDescription,
 } from "@/components/ui/sheet";
+type PostalMunicipality = Municipality & { postal_codes?: string[] };
+type PostalSelection = { municipalityId: string; province: string; codes: string[] };
+
 type Values = {
   first_name: string;
   last_name: string;
@@ -274,6 +278,7 @@ export default function CustomerForm({
     setError,
     setValue,
     reset,
+    getValues,
     control,
     formState: { errors, isSubmitting },
   } = useForm<Values>({
@@ -281,6 +286,68 @@ export default function CustomerForm({
     defaultValues: defaults,
   });
   const formValues = useWatch({ control }) ?? defaults;
+  const postalOrigin = useRef<PostalOrigin>("untouched");
+  const previousAutomaticPostal = useRef<string | null>(null);
+  const [postalSelection, setPostalSelection] = useState<PostalSelection | null>(null);
+  const [postalFilled, setPostalFilled] = useState(false);
+  const [postalChoicesOpen, setPostalChoicesOpen] = useState(false);
+  const postalLookupVersion = useRef(0);
+  const savedMunicipality = customer?.residence_municipality;
+  const savedMunicipalityId = savedMunicipality?.id;
+  const savedIstat = savedMunicipality?.istat_code;
+  const savedProvince = savedMunicipality?.province_code ?? "";
+  useEffect(() => {
+    // Review an existing saved address, without ever auto-filling it on open.
+    if (readOnly || !savedIstat || savedMunicipalityId == null || defaults.residence_country_code !== "IT") return;
+    const version = ++postalLookupVersion.current;
+    const abort = new AbortController();
+    const params = new URLSearchParams({ country: "IT", query: savedIstat, limit: "12" });
+    void api.request<{ data: PostalMunicipality[] }>("/territories/municipalities?" + params, { signal: abort.signal })
+      .then(({ data }) => {
+        if (abort.signal.aborted || postalLookupVersion.current !== version) return;
+        if (getValues("residence_country_code") !== "IT"
+          || String(getValues("residence_municipality_id")) !== String(savedMunicipalityId)
+          || getValues("residence_province_code") !== savedProvince) return;
+        const entry = data.find((option) => option.id === savedMunicipalityId && option.istat_code === savedIstat && option.province_code === savedProvince);
+        if (entry) setPostalSelection({ municipalityId: String(entry.id), province: savedProvince, codes: cityPostalCodes(entry.postal_codes) });
+      })
+      .catch(() => { /* Local CAP suggestions are optional; the postal field remains editable. */ });
+    return () => abort.abort();
+  }, [defaults.residence_country_code, getValues, readOnly, savedIstat, savedMunicipalityId, savedProvince]);
+
+  const reviewPostalCity = (municipality?: PostalMunicipality, editingCity = false) => {
+    ++postalLookupVersion.current;
+    const codes = cityPostalCodes(municipality?.postal_codes);
+    setPostalSelection(municipality
+      ? { municipalityId: String(municipality.id), province: municipality.province_code ?? "", codes }
+      : null);
+    setPostalChoicesOpen(false);
+    const current = getValues("postal_code");
+    if (editingCity && postalOrigin.current === "automatic" && current) {
+      // Do not display a stale CAP while no city is selected. Retain its origin in
+      // this draft so an explicitly selected city with a shared CAP can keep it.
+      previousAutomaticPostal.current = current;
+    }
+    const carried = municipality && current === "" && postalOrigin.current !== "manual"
+      ? previousAutomaticPostal.current : null;
+    if (!editingCity) previousAutomaticPostal.current = null;
+    const change = postalValueForCity(carried ?? current, carried ? "automatic" : postalOrigin.current, codes);
+    postalOrigin.current = change.origin;
+    setPostalFilled(change.origin === "automatic");
+    if (change.value !== current) setValue("postal_code", change.value, { shouldDirty: true, shouldValidate: true });
+  };
+
+  const resetResidencePostal = (values: Values) => {
+    ++postalLookupVersion.current;
+    postalOrigin.current = "untouched";
+    previousAutomaticPostal.current = null;
+    setPostalSelection((selection) =>
+      values.residence_country_code === "IT" && selection?.municipalityId === String(values.residence_municipality_id)
+      && selection?.province === values.residence_province_code ? selection : null,
+    );
+    setPostalFilled(false);
+    setPostalChoicesOpen(false);
+  };
   const labelFor = (key: keyof Values) => labels[key];
   const inputType = (key: keyof Values) =>
     key === "date_of_birth"
@@ -302,9 +369,16 @@ export default function CustomerForm({
         readOnly={key === "fiscal_code"}
         maxLength={key === "birth_province_code" || key === "residence_province_code" || key === "billing_province_code" ? 3 : undefined}
         placeholder={provinceCode ? t("customers.provinceCodePlaceholder") : undefined}
-        {...register(key)}
+        {...register(key, { onChange: () => {
+          if (key === "postal_code") {
+            postalOrigin.current = "manual";
+            previousAutomaticPostal.current = null;
+            setPostalFilled(false);
+          }
+          if (key === "residence_province_code") reviewPostalCity();
+        } })}
         aria-invalid={!!errors[key]}
-        aria-describedby={errors[key] ? key + "-error" : undefined}
+        aria-describedby={errors[key] ? key + "-error" : key === "postal_code" && postalHint ? formId + "-postal-hint" : undefined}
       />
       {errors[key] && (
         <p id={key + "-error"} role="alert" className="text-sm text-destructive">
@@ -460,7 +534,9 @@ export default function CustomerForm({
       );
       // Keep the embedded form in sync after a successful save.  The Sheet
       // variant closes immediately, while the workspace variant stays open.
-      reset(formValuesFor(result.data));
+      const savedValues = formValuesFor(result.data);
+      resetResidencePostal(savedValues);
+      reset(savedValues);
       onSaved(result.data);
     } catch (e) {
       setMessage(e instanceof Error ? e.message : t("customers.saveFailed"));
@@ -475,6 +551,7 @@ export default function CustomerForm({
   const clearChecks = () => { setDistinct(false); setTaxCodeError(""); };
   const cancel = () => {
     if (inline) {
+      resetResidencePostal(defaults);
       reset(defaults);
       setDuplicates([]);
       setMessage("");
@@ -491,6 +568,17 @@ export default function CustomerForm({
       <Button type="button" variant="outline" disabled={isSubmitting} onClick={cancel}>{t("common.cancel")}</Button>
     </div>
   );
+  const suggestedPostalCodes = !readOnly && formValues.residence_country_code === "IT"
+    && postalSelection?.municipalityId === String(formValues.residence_municipality_id)
+    && postalSelection?.province === formValues.residence_province_code
+    ? postalSelection.codes : [];
+  const postalMismatch = Boolean(formValues.postal_code && suggestedPostalCodes.length
+    && !suggestedPostalCodes.includes(formValues.postal_code));
+  const postalHint = postalMismatch ? t("customers.cap.preserved")
+    : postalFilled && suggestedPostalCodes.length === 1 ? t("customers.cap.filled")
+    : postalFilled && suggestedPostalCodes.length > 1 ? t("customers.cap.verifyStreet")
+    : suggestedPostalCodes.length > 1 && !formValues.postal_code ? t("customers.cap.multiple") : "";
+  const showPostalChoices = suggestedPostalCodes.length > 1 || postalMismatch;
   const identity = <fieldset className="crm-profile-identity" disabled={readOnly || isSubmitting} onChange={clearChecks}>
       <div className="crm-customer-identity-row crm-customer-identity-row-0" data-new-profile={!customer}>
       {formSelect("title", [["", "-"], ["Mr.", "Mr."], ["Ms.", "Ms."], ["Dr.", "Dr."], ["Prof.", "Prof."]])}
@@ -518,15 +606,21 @@ export default function CustomerForm({
                     disabled={isSubmitting || readOnly}
                     onChange={(value) => {
                       setValue("residence_municipality_id", value ? String(value) : "", { shouldDirty: true });
-                      if (!value) setValue("city", "", { shouldDirty: true });
+                      if (!value) {
+                        setValue("city", "", { shouldDirty: true });
+                        reviewPostalCity(undefined, true);
+                      }
                     }}
                     onSelected={(option) => {
                       if (!option) return;
-                      const municipality = option as Municipality;
+                      if (getValues("residence_country_code") !== "IT") return;
+                      const municipality = option as PostalMunicipality;
                       setValue("city", municipality.name, { shouldDirty: true });
                       setValue("residence_municipality_id", String(municipality.id), { shouldDirty: true });
                       setValue("residence_province_code", municipality.province_code ?? "", { shouldDirty: true });
                       setValue("residence_country_code", "IT", { shouldDirty: true });
+                      clearChecks();
+                      reviewPostalCity(municipality);
                     }}
                   /> : <div className="space-y-1"><Label htmlFor="customer-form-city">{labelFor("city")}</Label><Input id="customer-form-city" placeholder={t("customers.placeholder.foreignCity")} {...register("city")} /></div>}
                 </div>
@@ -537,6 +631,24 @@ export default function CustomerForm({
       <div><Label htmlFor="customer-form-age">{t("customers.field.age")}</Label>
         <Input id="customer-form-age" readOnly value={age} />
       </div>
+      {(postalHint || showPostalChoices) && <div className="crm-profile-cap-feedback">
+        {postalHint && <p id={formId + "-postal-hint"} role="status" className="text-xs leading-tight text-muted-foreground">{postalHint}</p>}
+        {postalMismatch && <button type="button" aria-expanded={postalChoicesOpen} className="text-xs text-primary underline underline-offset-2" onClick={() => setPostalChoicesOpen(!postalChoicesOpen)}>{t("customers.cap.see")}</button>}
+        {showPostalChoices && (!postalMismatch || postalChoicesOpen) && (
+          <select aria-label={t("customers.cap.choose")} className="crm-profile-cap-choices border border-input bg-background px-1"
+            value={suggestedPostalCodes.includes(formValues.postal_code ?? "") ? formValues.postal_code : ""}
+            onChange={(event) => {
+              if (!suggestedPostalCodes.includes(event.target.value)) return;
+              postalOrigin.current = "manual";
+              setPostalFilled(false);
+              clearChecks();
+              setValue("postal_code", event.target.value, { shouldDirty: true, shouldValidate: true });
+            }}>
+            <option value="" disabled>{t("customers.cap.choose")}</option>
+            {suggestedPostalCodes.map((code) => <option value={code} key={code}>{code}</option>)}
+          </select>
+        )}
+      </div>}
       </div>
     </fieldset>;
   const memoInput = (key: "profile_notes" | "tags_attributes" | "confidential_notes") => <div className="crm-profile-memo">
@@ -669,7 +781,10 @@ export default function CustomerForm({
                     emptyMessage={t("customers.territory.noCountries")}
                     loadErrorMessage={t("customers.territory.loadError")}
                     disabled={isSubmitting || readOnly}
-                    onChange={(value) => setValue("residence_country_code", String(value ?? ""), { shouldDirty: true })}
+                    onChange={(value) => {
+                      if (!value || String(value) !== getValues("residence_country_code")) reviewPostalCity();
+                      setValue("residence_country_code", String(value ?? ""), { shouldDirty: true });
+                    }}
                     onSelected={(option) => {
                       if (!option) return;
                       const country = option as { code: string };
@@ -677,6 +792,8 @@ export default function CustomerForm({
                       setValue("city", "", { shouldDirty: true });
                       setValue("residence_municipality_id", "", { shouldDirty: true });
                       setValue("residence_province_code", "", { shouldDirty: true });
+                      clearChecks();
+                      reviewPostalCity();
                     }}
                   />
                 </div>

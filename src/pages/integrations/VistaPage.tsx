@@ -1,3 +1,4 @@
+import { CrmLoading, CrmLoadingRows } from "@/components/ui/crm-loading";
 import { ActionConfirmation } from "@/components/ui/action-confirmation";
 import { useEffect, useState, type ReactNode } from "react";
 import { LoaderCircle, RefreshCw, Unplug, UsersRound } from "lucide-react";
@@ -206,7 +207,8 @@ export default function VistaPage() {
             </div>
             {rows.error && <p role="alert" className="crm-vista-alert">{translateError(rows.error)}</p>}
             <div className="crm-vista-table" tabIndex={0} aria-label={t("vista.recordsTitle")} role="region">
-              <table aria-label={viewNames[kind]}>
+              {rows.loading && <CrmLoading label={t("vista.loadingRecords")} announcementOnly={!tableRows.length} />}
+                <table aria-label={viewNames[kind]}>
                 <thead><tr>
                   {canImport && <th scope="col"><input type="checkbox" aria-label={t("vista.selectAllCustomers")} disabled={busy || !tableRows.length}
                     checked={!!tableRows.length && tableRows.every((record) => selectedCustomers.includes(record.id))}
@@ -215,7 +217,8 @@ export default function VistaPage() {
                   {columns.map((key) => <th scope="col" key={key}>{t("vista.field." + key)}</th>)}
                   <th scope="col">{t("vista.actions")}</th>
                 </tr></thead>
-                <tbody>
+                <tbody aria-busy={rows.loading}>
+                  {rows.loading && !tableRows.length && <CrmLoadingRows columns={columns.length + (canImport ? 3 : 2)} rows={6} />}
                   {tableRows.map((record) => <tr key={record.id} className={selectedCustomers.includes(record.id) ? "is-selected" : undefined}>
                     {canImport && <td><input type="checkbox" aria-label={String(record.payload.name ?? record.id)} disabled={busy}
                       checked={selectedCustomers.includes(record.id)} onChange={(event) => setSelectedCustomers((current) => event.target.checked ? [...new Set([...current, record.id])] : current.filter((id) => id !== record.id))} /></td>}
@@ -223,8 +226,8 @@ export default function VistaPage() {
                     {columns.map((key) => <td key={key}>{displayVistaValue(record.payload[key])}</td>)}
                     <td><button className="crm-vista-button" type="button" onClick={() => setDetail(record)} disabled={busy}>{t("vista.details")}</button></td>
                   </tr>)}
-                  {!tableRows.length && !rows.error && <tr><td colSpan={columns.length + (canImport ? 3 : 2)}>{rows.loading ? t("vista.loadingRecords") : t("vista.noRecords")}</td></tr>}
-                  {Array.from({ length: Math.max(0, 6 - Math.max(tableRows.length, 1)) }, (_, index) => <tr key={`spacer-${index}`} aria-hidden="true">
+                  {!rows.loading && !tableRows.length && !rows.error && <tr><td colSpan={columns.length + (canImport ? 3 : 2)}>{t("vista.noRecords")}</td></tr>}
+                  {(!rows.loading || tableRows.length > 0) && Array.from({ length: Math.max(0, 6 - Math.max(tableRows.length, 1)) }, (_, index) => <tr key={`spacer-${index}`} aria-hidden="true">
                     {Array.from({ length: columns.length + (canImport ? 3 : 2) }, (__, cell) => <td key={cell}>&nbsp;</td>)}
                   </tr>)}
                 </tbody>

@@ -1,3 +1,4 @@
+import { CrmLoading } from "@/components/ui/crm-loading";
 import { useEffect, useState } from "react";
 import { Bell } from "lucide-react";
 import { useNavigate } from "react-router-dom";
@@ -82,7 +83,7 @@ export function NotificationDropdown() {
         )}
         <div className="h-80 overflow-y-auto">
           <div className="flex flex-col">
-            {r.loading && !r.data && <p className="p-4">{t("common.loading")}</p>}
+            {r.loading && !r.data && <CrmLoading label={t("common.loading")} />}
             {r.data?.notices.data.length === 0 && (
               <p className="p-4 text-muted-foreground">
                 {t("notifications.empty")}
