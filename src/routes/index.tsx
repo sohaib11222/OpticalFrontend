@@ -18,6 +18,7 @@ import CategoryList from "@/pages/eCommerce/CategoryList";
 import Inventory from "@/pages/eCommerce/Inventory";
 import ProcurementHub from "@/pages/eCommerce/ProcurementHub";
 import WarehouseMovements from "@/pages/eCommerce/WarehouseMovements";
+import WarehouseLensSearch from "@/pages/eCommerce/WarehouseLensSearch";
 import { WarehouseImportExport, WarehouseLabelPrinter } from "@/pages/eCommerce/WarehouseTools";
 import LaboratoryPage from "@/pages/eCommerce/LaboratoryPage";
 import ShopSettings from "@/pages/account/ShopSettings";
@@ -97,6 +98,7 @@ export const router = createBrowserRouter(
                 { path: "/inventory/operations", element: <ProcurementHub /> },
                 { path: "/inventory/import-export", element: <WarehouseImportExport /> },
                 { path: "/inventory/labels", element: <WarehouseLabelPrinter /> },
+                { path: "/warehouse/lenses", element: <WarehouseLensSearch /> },
                 { path: "/warehouse/movements", element: <WarehouseMovements /> },
                 { path: "/warehouse/outgoing", element: <WarehouseMovements outgoing /> },
                 { path: "/laboratory", element: <LaboratoryPage /> },

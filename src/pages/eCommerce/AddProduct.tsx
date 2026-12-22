@@ -1,4 +1,5 @@
 import "./product-editor-desktop.css";
+import { lensOptionSets } from "./warehouse-lens-search";
 import OperationsWorkspace from "@/pages/operations/OperationsWorkspace";
 import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
@@ -401,6 +402,8 @@ function ProductEditor({ product }: { product?: WarehouseProduct }) {
                 const label = warehouseFieldLabel(key, language);
                 const inputMode = ["frame_size", "bridge_size", "temple_length", "refractive_index", "sphere", "cylinder", "axis", "addition", "diameter", "base_curve", "lenses_per_box", "volume", "pack_size"].includes(key) ? "decimal" : "text";
                 const error = form.formState.errors.warehouse_attributes?.[key]?.message;
+                const lensOptions = key === "geometry" || key === "replacement_frequency" || key === "addition_grade" ? lensOptionSets[key] : null;
+                const legacyValue = lensOptions ? form.watch(name) : undefined;
                 return <div className={"space-y-2" + (key === "notes" ? " md:col-span-2" : "")} key={key}>
                   <Label htmlFor={id}>{label}</Label>
                   {key === "notes"
@@ -411,7 +414,13 @@ function ProductEditor({ product }: { product?: WarehouseProduct }) {
                           <option value="yes">{local("Yes", "Sì")}</option>
                           <option value="no">{local("No", "No")}</option>
                         </select>
-                      : <Input id={id} inputMode={inputMode} maxLength={150} {...form.register(name)} />}
+                      : lensOptions
+                        ? <select id={id} className="h-9 w-full border border-input bg-background px-3 text-sm" {...form.register(name)}>
+                            <option value="">{local("Not specified", "Non specificata")}</option>
+                            {legacyValue && !lensOptions.some(([id])=>id===legacyValue) && <option value={legacyValue}>{legacyValue}</option>}
+                            {lensOptions.map(([value,en,it])=><option key={value} value={value}>{local(en,it)}</option>)}
+                          </select>
+                        : <Input id={id} inputMode={inputMode} maxLength={150} {...form.register(name)} />}
                   {error && <p role="alert">{error}</p>}
                 </div>;
               })}

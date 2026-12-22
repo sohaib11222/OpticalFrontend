@@ -19,6 +19,7 @@ export function WarehouseLinks() {
   const can = (p: string) => user?.permissions.includes(p);
   const links: [string, string, string][] = [];
   if (can("products.read")) {
+    if (can("stock.read")) links.push(["/warehouse/lenses", "Lens warehouse search", "Ricerca nel magazzino lenti"]);
     links.push(...categories.map(([key, en, it]): [string, string, string] => ["/products?warehouse_category=" + key, en, it]));
     if (can("products.print") || can("stock.print")) links.push(["/inventory/labels", "Barcode label printing", "Stampa etichette a codice a barre"]);
     if (can("products.write") || can("products.export")) links.push(["/inventory/import-export", "Product import and export", "Importazione ed esportazione"]);

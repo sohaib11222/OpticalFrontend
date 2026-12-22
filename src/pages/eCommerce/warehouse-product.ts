@@ -39,6 +39,8 @@ const labels = {
   coatings: ["Coatings", "Trattamenti"], photochromic: ["Photochromic options", "Opzioni fotocromatiche"],
   base_curve: ["Base curve (mm)", "Curva base (mm)"], lenses_per_box: ["Lenses per box", "Lenti per confezione"],
   volume: ["Volume (mL)", "Volume (ml)"], pack_size: ["Pack size", "Formato confezione"],
+  geometry: ["Geometry", "Geometria"], replacement_frequency: ["Replacement frequency", "Ricambio"],
+  addition_grade: ["Multifocal addition grade", "Addizione multifocale"],
   subcategory: ["Subcategory", "Sottocategoria"], notes: ["Warehouse notes", "Note di magazzino"],
 } as const satisfies Record<string, Label>;
 
@@ -49,7 +51,7 @@ const byCategory: Record<WarehouseCategory, readonly WarehouseAttribute[]> = {
   optical_frames: frame,
   sunglasses: [...frame, "lens_colour", "polarisation"],
   ophthalmic_lenses: ["lens_type", "refractive_index", ...power, "coatings", "photochromic"],
-  contact_lenses: [...power, "base_curve", "lenses_per_box"],
+  contact_lenses: [...power, "base_curve", "lenses_per_box", "geometry", "replacement_frequency", "addition_grade"],
   contact_lens_solutions: ["volume", "pack_size"],
   accessories_spare_parts: ["subcategory", "pack_size"],
   other_products: [],

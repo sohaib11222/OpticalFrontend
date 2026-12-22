@@ -299,6 +299,9 @@ export default function ProductList({ grid = false }: { grid?: boolean }) {
         </section>
         <aside className="crm-home-actions" aria-label={t("desktop.actions")}>
           <h2 className="crm-home-band">{t("desktop.actions")}</h2>
+          {(warehouseCategory==="ophthalmic_lenses"||warehouseCategory==="contact_lenses")&&user?.permissions.includes("stock.read")&&
+            <Link to={"/warehouse/lenses?category="+warehouseCategory}>{local("Search by lens parameters","Cerca per gradazione")}</Link>}
+
           {user?.permissions.includes("products.write") && user.permissions.includes("products.create") &&
             <button type="button" disabled={checkingCategories} onClick={() => void beginProduct()}>
               <Plus aria-hidden="true" />{checkingCategories ? t("common.loading") : t("products.addProduct")}
