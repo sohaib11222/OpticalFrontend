@@ -151,7 +151,7 @@ export function CategoryPicker({
       />
       <div
         id="category-picker"
-        className="max-h-48 overflow-y-auto rounded-md border border-input bg-background p-1"
+        className="crm-choice-picker crm-choice-picker-inline max-h-48 overflow-y-auto rounded-md border border-input bg-background p-1"
         role="listbox"
         aria-label={t("products.category")}
       >

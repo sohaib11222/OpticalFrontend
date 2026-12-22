@@ -2,7 +2,7 @@ import type { VistaStatus } from "../../../../contracts/vista";
 import SourceLinks from "@/pages/integrations/SourceLinks";
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { Minus, Plus, Search, Grid2X2, List, FolderTree, RefreshCw } from "lucide-react";
+import { Minus, Plus, Search, Grid2X2, List, RefreshCw } from "lucide-react";
 import { api, useSession } from "@/auth/session";
 import { toast } from "sonner";
 import { useTranslation } from "@/i18n";
@@ -176,7 +176,7 @@ export default function ProductList({ grid = false }: { grid?: boolean }) {
               ["price_asc", t("products.sortPriceAsc")], ["price_desc", t("products.sortPriceDesc")],
             ]} onChange={v => setFilter("sort", v)} />
           </div>
-          <WarehouseLinks />
+          <WarehouseLinks workspace="products" />
         </aside>
         <section className="crm-home-center" aria-labelledby="products-workbench-title">
           <h1 className="crm-home-band" id="products-workbench-title">{warehouseCategory ? warehouseCategoryLabel(warehouseCategory, language) : t("nav.products")}</h1>
@@ -323,7 +323,6 @@ export default function ProductList({ grid = false }: { grid?: boolean }) {
             onOpenChange={(open) => { setExportOpen(open); setExportError(""); }}
             onSubmit={() => void exportProducts()}
           />}
-          <Link to="/product-categories"><FolderTree aria-hidden="true"/>{t("nav.categories")}</Link>
           <button type="button" onClick={r.reload} disabled={r.loading}><RefreshCw aria-hidden="true"/>{t("common.refresh")}</button>
         </aside>
       </div>

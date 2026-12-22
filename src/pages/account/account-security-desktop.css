@@ -142,3 +142,24 @@
 @media (max-width: 700px) {
   .crm-shop-account-security .crm-security-layout { grid-template-columns: minmax(0, 1fr); }
 }
+
+.crm-security-standalone {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+}
+.crm-security-page-title {
+  margin: 0;
+  padding: 6px 10px;
+  border: 1px solid #d0d5dd;
+  background: #bcd0e9;
+  color: #19222d;
+  font-size: 14px;
+  font-weight: 700;
+}
+.crm-security-pin-actions {
+  min-width: 0;
+  border-top-width: 1px;
+}
+.crm-security-pin-actions .crm-operator-field { min-width: 0; }
+.crm-security-pin-actions button { width: auto; }

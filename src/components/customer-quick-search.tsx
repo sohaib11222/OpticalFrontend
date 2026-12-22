@@ -122,7 +122,7 @@ export function CustomerQuickSearch() {
         <div
           id={listId}
           role="listbox"
-          className="absolute left-0 right-0 top-[calc(100%+0.35rem)] z-50 overflow-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-md"
+          className="crm-choice-picker absolute left-0 right-0 top-[calc(100%+0.35rem)] z-50 overflow-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-md"
         >
           {loading && <p className="px-3 py-2 text-sm text-muted-foreground">{t("common.loading")}</p>}
           {!loading && error && <p role="alert" className="px-3 py-2 text-sm text-destructive">{error}</p>}

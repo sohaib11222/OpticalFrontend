@@ -33,10 +33,16 @@ function OperatorPinPanel() {
   };
   return <Card id="operator-pin">
     <CardHeader><CardTitle>{t("operator.pinTitle")}</CardTitle></CardHeader>
-    <CardContent className="grid gap-3 max-w-lg">
-      <p>{t(user.pin_set ? "operator.pinSet" : "operator.pinUnset")}</p>
-      <p>{t("operator.storeCode")}: <strong>{user.store_code}</strong>{user.operator_username && <> · {t("operator.username")}: <strong>{user.operator_username}</strong></>}</p>
-      <form className="grid gap-3" onSubmit={event => void submit(event)}>
+    <CardContent className="crm-security-layout">
+      <div className="crm-security-summary">
+        <h3>{t("operator.pinTitle")}</h3>
+        <dl>
+          <dt>{t("common.status")}</dt><dd>{t(user.pin_set ? "operator.pinSet" : "operator.pinUnset")}</dd>
+          <dt>{t("operator.storeCode")}</dt><dd>{user.store_code}</dd>
+          {user.operator_username && <><dt>{t("operator.username")}</dt><dd>{user.operator_username}</dd></>}
+        </dl>
+      </div>
+      <form className="crm-security-actions crm-security-pin-actions" onSubmit={event => void submit(event)}>
         <p>{t("operator.pinHelp")}</p>
         <div className="crm-operator-field"><Label htmlFor="set-pin-password">{t("operator.currentPassword")}</Label>
           <Input id="set-pin-password" name="password" type="password" autoComplete="current-password" required /></div>
@@ -131,11 +137,11 @@ export function AccountSecurityPanel({ embedded = false }: { embedded?: boolean 
         {stage === "verified" && <form className="grid gap-4" onSubmit={(event) => void savePassword(event)}><p className="text-sm text-emerald-700">{t("account.codeVerified")}</p><div className="grid gap-2"><Label htmlFor="new-password">{t("account.newPassword")}</Label><Input id="new-password" name="password" type="password" autoComplete="new-password" minLength={12} required /></div><div className="grid gap-2"><Label htmlFor="confirm-password">{t("account.confirmNewPassword")}</Label><Input id="confirm-password" name="password_confirmation" type="password" autoComplete="new-password" minLength={12} required /></div><p className="text-sm text-muted-foreground">{t("account.sessionsNotice")}</p><Button disabled={busy}>{busy ? t("common.pleaseWait") : t("account.saveNewPassword")}</Button></form>}
   </>;
 
-  return <div className={embedded ? "crm-shop-account-security" : "space-y-6"}>
-    {!embedded && <h1 className="text-2xl font-semibold">{t("nav.accountSecurity")}</h1>}
+  return <section className={"crm-shop-account-security" + (embedded ? "" : " crm-security-standalone")}>
+    {!embedded && <h1 className="crm-security-page-title">{t("nav.accountSecurity")}</h1>}
     <Card>
       <CardHeader><CardTitle>{t("account.password.title")}</CardTitle></CardHeader>
-      {embedded ? <CardContent className="crm-security-layout">
+      <CardContent className="crm-security-layout">
         <div className="crm-security-summary">
           <h3>1. {t("account.sendCode")}</h3>
           <dl>
@@ -152,13 +158,10 @@ export function AccountSecurityPanel({ embedded = false }: { embedded?: boolean 
           </ol>
           <div className="crm-security-actions">{actions}</div>
         </div>
-      </CardContent> : <CardContent className="grid max-w-lg gap-5">
-        <div><p className="text-sm text-muted-foreground">{t("account.registeredEmail")}</p><p className="font-medium">{user?.email}</p></div>
-        {actions}
-      </CardContent>}
+      </CardContent>
     </Card>
     <OperatorPinPanel />
-  </div>;
+  </section>;
 }
 
 export default function AccountSecurity() {

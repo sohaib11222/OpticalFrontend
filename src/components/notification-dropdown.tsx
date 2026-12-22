@@ -66,7 +66,7 @@ export function NotificationDropdown() {
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="end"
-        className="w-80 p-0 rounded-xl border shadow-xl"
+        className="crm-choice-panel w-80"
       >
         <DropdownMenuLabel className="flex justify-between px-4 py-3">
           <span>{t("notifications.title")}</span>

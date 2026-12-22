@@ -64,7 +64,7 @@
   grid-template-columns: var(--crm-picker-columns);
   align-items: center;
   width: 100%;
-  min-height: 23px;
+  min-height: 26px;
   border-bottom: 1px solid var(--crm-grid);
   text-align: left;
 }
@@ -93,8 +93,19 @@
 .crm-customer-selection-options > button:nth-child(even) {
   background: var(--crm-frame);
 }
-.crm-customer-selection-options > button:is(:hover,[aria-selected="true"],[data-highlighted="true"]) {
+.crm-customer-selection-options > button[aria-selected="true"] {
   background: var(--crm-selected);
+  font-weight: 700;
+}
+.crm-customer-selection-options > button:is(:hover,[data-highlighted="true"]) {
+  background: var(--crm-hover);
+}
+.crm-customer-selection-options > button[data-highlighted="true"] {
+  outline: 1px solid var(--crm-focus);
+  outline-offset: -1px;
+}
+@media (pointer:coarse), (max-width:600px) {
+  .crm-customer-selection-options > button { min-height: 44px; }
 }
 .crm-customer-selection-message {
   padding: 5px 6px;

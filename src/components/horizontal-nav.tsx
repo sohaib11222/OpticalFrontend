@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useTranslation } from "@/i18n";
 import { cn } from "@/lib/utils";
+import { warehouseEntry, warehouseWorkspace } from "@/pages/eCommerce/warehouse-navigation";
 import type { LucideIcon } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
 import {
@@ -38,7 +39,7 @@ import {
   AlarmClock,
   FlaskConical,
 } from "lucide-react";
-import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
+import { Link, NavLink, useLocation } from "react-router-dom";
 
 type NavItem = {
   to: string;
@@ -62,7 +63,6 @@ function isActive(pathname: string, to: string) {
 const DESK_TABS = ["nav.home", "nav.customers", "nav.calendar", "nav.sales", "nav.laboratory", "nav.inventory", "nav.documents", "nav.reports", "nav.vista", "nav.shopSettings"];
 const OWNED_PATHS: Record<string, string[]> = {
   "nav.customers": ["/customers", "/customer-imports"],
-  "nav.inventory": ["/inventory", "/products", "/product-categories", "/warehouse"],
   "nav.administration": ["/administration", "/employees"],
   "nav.reports": ["/reports/sales"],
 };
@@ -71,7 +71,6 @@ export function HorizontalNav({ children, toolbarEnd }: { children?: ReactNode; 
   const { user } = useSession();
   const { t } = useTranslation();
   const { pathname } = useLocation();
-  const navigate = useNavigate();
   const active = canAccessVerifiedAccount(user) && user?.shop?.status === "active";
   const can = (permission: string) => !!active && Boolean(user?.permissions.includes(permission));
   const canOpenAdministration = can("financial.accounting") && (can("accounting.read") || can("fiscal.read") || can("compliance.read"));
@@ -100,10 +99,11 @@ export function HorizontalNav({ children, toolbarEnd }: { children?: ReactNode; 
     { label: "nav.laboratory", to: "/laboratory", Icon: FlaskConical, show: can("laboratory.read") },
     {
       label: "nav.inventory",
-      to: can("products.read") ? "/products" : "/inventory/operations",
+      to: warehouseEntry(user?.permissions),
       Icon: PackageSearch,
       show: can("products.read") || can("stock.read") || can("procurement.read") || can("suppliers.read"),
       items: [
+        { to: "/inventory", label: "products.stockBalances", Icon: PackageSearch, show: can("stock.read") },
         { to: "/products", label: "nav.products", Icon: Box, show: can("products.read") },
         { to: "/inventory/operations", label: "inventoryOps.title", Icon: Truck, show: can("stock.read") || can("procurement.read") || can("suppliers.read") },
       ],
@@ -153,9 +153,14 @@ export function HorizontalNav({ children, toolbarEnd }: { children?: ReactNode; 
   const ordered = [...deskTabs, ...visible.filter(section => !DESK_TABS.includes(section.label))];
   // The standalone publication editor belongs to Vista; ordinary product screens remain under Inventory.
   const isVistaPublication = /^\/products\/[^/]+\/vista\/?$/.test(pathname) && visible.some(section => section.label === "nav.vista");
+  const currentWarehouse = warehouseWorkspace(pathname) ?? (!isVistaPublication && /^\/products\/[^/]+\/vista\/?$/.test(pathname) ? "products" : undefined);
+  const itemIsActive = (section: NavSection, to: string) => section.label === "nav.inventory"
+    ? currentWarehouse === warehouseWorkspace(to) && (to !== "/warehouse" || pathname === to)
+    : isActive(pathname, to);
   const sectionIsActive = (section: NavSection) => isVistaPublication
     ? section.label === "nav.vista"
-    : [section.to, ...(OWNED_PATHS[section.label] ?? []), ...(section.items ?? []).map(item => item.to)]
+    : section.label === "nav.inventory" ? !!currentWarehouse
+      : [section.to, ...(OWNED_PATHS[section.label] ?? []), ...(section.items ?? []).map(item => item.to)]
     .some(to => !!to && isActive(pathname, to));
 
   return (
@@ -177,7 +182,7 @@ export function HorizontalNav({ children, toolbarEnd }: { children?: ReactNode; 
               if (items.length === 0 && section.to) {
                 return (
                   <DropdownMenuItem key={section.label} asChild>
-                    <Link to={section.to} className={cn(isActive(pathname, section.to) && "bg-accent text-accent-foreground")}>
+                    <Link to={section.to} aria-current={section.label === "nav.inventory" && itemIsActive(section, section.to) ? "page" : undefined} className={cn(itemIsActive(section, section.to) && "bg-accent text-accent-foreground")}>
                       {SectionIcon && <SectionIcon />}
                       {t(section.label)}
                     </Link>
@@ -191,9 +196,9 @@ export function HorizontalNav({ children, toolbarEnd }: { children?: ReactNode; 
                     {SectionIcon && <SectionIcon className="size-3.5" />}
                     {t(section.label)}
                   </DropdownMenuLabel>
-                  {section.to && (
+                  {section.to && (section.label !== "nav.inventory" || !items.some(item => item.to === section.to)) && (
                     <DropdownMenuItem asChild>
-                      <Link to={section.to} className={cn(isActive(pathname, section.to) && "bg-accent text-accent-foreground")}>
+                      <Link to={section.to} aria-current={section.label === "nav.inventory" && itemIsActive(section, section.to) ? "page" : undefined} className={cn(itemIsActive(section, section.to) && "bg-accent text-accent-foreground")}>
                         {SectionIcon && <SectionIcon />}
                         {t(section.label)}
                       </Link>
@@ -201,7 +206,7 @@ export function HorizontalNav({ children, toolbarEnd }: { children?: ReactNode; 
                   )}
                   {items.map(({ to, label, Icon }) => (
                     <DropdownMenuItem key={to} asChild>
-                      <Link to={to} className={cn(isActive(pathname, to) && "bg-accent text-accent-foreground")}>
+                      <Link to={to} aria-current={itemIsActive(section, to) ? "page" : undefined} className={cn(itemIsActive(section, to) && "bg-accent text-accent-foreground")}>
                         <Icon />
                         {t(label)}
                       </Link>
@@ -239,14 +244,14 @@ export function HorizontalNav({ children, toolbarEnd }: { children?: ReactNode; 
                   {sectionItems.length > 0 && (
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="sm" aria-label={t(section.label)} onClick={section.label === "nav.customers" ? undefined : () => navigate(section.to!)} className={cn("crm-module-chevron", sectionActive && "border-primary bg-accent/60 text-foreground")}>
+                        <Button variant="ghost" size="sm" aria-label={t(section.label)} className={cn("crm-module-chevron", sectionActive && "border-primary bg-accent/60 text-foreground")}>
                           <ChevronDown className="size-3.5" />
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="start" className="crm-nav-menu min-w-52">
                         {sectionItems.map(({ to, label, Icon: ItemIcon }) => (
                           <DropdownMenuItem key={to} asChild>
-                            <Link to={to} className={cn(isActive(pathname, to) && "bg-accent text-accent-foreground")}><ItemIcon />{t(label)}</Link>
+                            <Link to={to} aria-current={itemIsActive(section, to) ? "page" : undefined} className={cn(itemIsActive(section, to) && "bg-accent text-accent-foreground")}><ItemIcon />{t(label)}</Link>
                           </DropdownMenuItem>
                         ))}
                       </DropdownMenuContent>
@@ -278,7 +283,7 @@ export function HorizontalNav({ children, toolbarEnd }: { children?: ReactNode; 
                 <DropdownMenuContent align="start" className="crm-nav-menu min-w-52">
                   {items.map(({ to, label, Icon }) => (
                     <DropdownMenuItem key={to} asChild>
-                      <Link to={to} className={cn(isActive(pathname, to) && "bg-accent text-accent-foreground")}>
+                      <Link to={to} aria-current={itemIsActive(section, to) ? "page" : undefined} className={cn(itemIsActive(section, to) && "bg-accent text-accent-foreground")}>
                         <Icon />
                         {t(label)}
                       </Link>
@@ -303,7 +308,7 @@ export function HorizontalNav({ children, toolbarEnd }: { children?: ReactNode; 
           <DropdownMenuTrigger aria-label={t("desktop.moduleTab", { name: label })} className={className}>{label}<ChevronDown aria-hidden="true" /></DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="crm-nav-menu min-w-52">
             {section.items?.map(({ to, label: itemLabel, Icon }) => <DropdownMenuItem key={to} asChild>
-              <Link to={to} aria-current={isActive(pathname, to) ? "page" : undefined}><Icon />{t(itemLabel)}</Link>
+              <Link to={to} aria-current={itemIsActive(section, to) ? "page" : undefined}><Icon />{t(itemLabel)}</Link>
             </DropdownMenuItem>)}
           </DropdownMenuContent>
         </DropdownMenu>;

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { api, useSession } from "@/auth/session";
 import { useTranslation } from "@/i18n";
@@ -26,6 +26,7 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { Choice, Paging } from "./catalog-shared";
+import { WarehouseLinks } from "./WarehouseLinks";
 import type { Category } from "../../../../contracts/commerce";
 import type { Page } from "../../../../contracts/customers";
 import { ApiError } from "../../../../contracts/session";
@@ -50,11 +51,7 @@ export default function CategoryList() {
     <div className="crm-categories">
       <aside aria-label={t("nav.products")}>
         <h2 className="crm-categories-band">{t("nav.products")}</h2>
-        <nav className="crm-categories-rail">
-          <span aria-current="page">{t("nav.categories")}</span>
-          <Link to="/products">{t("nav.products")}</Link>
-          {user?.permissions.includes("stock.read") && <Link to="/inventory">{t("nav.inventory")}</Link>}
-        </nav>
+        <WarehouseLinks workspace="products" className="crm-categories-rail" />
       </aside>
       <section aria-labelledby="categories-title">
         <h1 id="categories-title" className="crm-categories-band">{t("products.productCategories")}</h1>

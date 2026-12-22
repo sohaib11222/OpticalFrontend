@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import { FolderOpen, NotebookTabs, RotateCcw, Search } from "lucide-react";
 import { api, useSession } from "@/auth/session";
 import { useApiResource } from "@/hooks/use-api-resource";
 import { useTranslation } from "@/i18n";
@@ -9,6 +10,7 @@ import {
   formatWarehouseLensValue, isDecimalLensField, lensFields, lensFiltersFromRecord, prepareLensSearch,
   type LensFilterKey, type LensFilters, type LensMode, type LensUse,
 } from "./warehouse-lens-search";
+import { InventoryActions, InventoryOperationsFrame } from "./InventoryOperationsFrame";
 import "./warehouse-lens-search.css";
 
 type LensRow = {
@@ -36,17 +38,17 @@ export default function WarehouseLensSearch() {
   const permitted=user?.permissions.includes("products.read")&&user.permissions.includes("stock.read");
   const clinical=!!(user?.permissions.includes("customers.read")&&user.permissions.includes("optical.read"));
   if (!permitted) return <p role="alert">{local("Product and stock access are required to search lens availability.","Per cercare le disponibilità servono i permessi di lettura prodotti e giacenze.")}</p>;
-  return <section className="warehouse-lens">
-    <header className="warehouse-lens-header">
-      <div><h1>{local("Lens warehouse","Magazzino lenti")}</h1><p>{local("Search by prescription parameters and check availability in this store.","Cerca per gradazione e verifica cosa è disponibile in negozio.")}</p></div>
-      <Link to={"/products?warehouse_category="+mode}>{local("Open product catalog","Apri catalogo prodotti")}</Link>
-    </header>
-    <nav aria-label={local("Lens warehouse type","Tipo di magazzino")}>
-      {(Object.keys(modeTitle) as LensMode[]).map(category=>
-        <button type="button" key={category} aria-pressed={mode===category} onClick={()=>setParams({category})}>{modeTitle[category][it?1:0]}</button>)}
-    </nav>
-    <LensModeWorkspace key={mode+":"+(user?.operator_context??user?.id)+":"+clinical} mode={mode} clinical={clinical} />
-  </section>;
+  return <InventoryOperationsFrame current="balances"
+    title={local("Lens warehouse search","Ricerca nel magazzino lenti")}
+    subtitle={local("Search by prescription parameters and check availability in this store.","Cerca per gradazione e verifica cosa è disponibile in negozio.")}>
+    <div className="warehouse-lens">
+      <nav className="warehouse-lens-modes" aria-label={local("Lens warehouse type","Tipo di magazzino")}>
+        {(Object.keys(modeTitle) as LensMode[]).map(category=>
+          <button type="button" key={category} aria-pressed={mode===category} onClick={()=>setParams({category})}>{modeTitle[category][it?1:0]}</button>)}
+      </nav>
+      <LensModeWorkspace key={mode+":"+(user?.operator_context??user?.id)+":"+clinical} mode={mode} clinical={clinical} />
+    </div>
+  </InventoryOperationsFrame>;
 }
 
 function LensModeWorkspace({mode,clinical}:{mode:LensMode;clinical:boolean}) {
@@ -111,15 +113,28 @@ function LensModeWorkspace({mode,clinical}:{mode:LensMode;clinical:boolean}) {
     setEyeNote(eye==="od"?l("Right eye (OD) values loaded.","Valori OD caricati."):l("Left eye (OS) values loaded.","Valori OS caricati."));
     void search(values);
   }
+  const togglePicker=()=>{if(!picker)clearRecordSearch();setPicker(!picker);};
+  const pickerButton=(withIcon=false)=>clinical&&<button type="button" aria-expanded={picker}
+    aria-controls={picker?"warehouse-lens-prescription":undefined} onClick={togglePicker}>
+    {withIcon&&<NotebookTabs aria-hidden="true"/>}{l("Select from prescription","Scegli da ricetta")}
+  </button>;
+  const catalogHref="/products?warehouse_category="+mode;
+  const labels = lensResultLabels(mode,l);
+  const fields = mode==="ophthalmic_lenses" ? [...lensFields[mode].slice(0,4), ...lensFields[mode].slice(-1), ...lensFields[mode].slice(4,-1)] : lensFields[mode];
   return <>
-    <section className="warehouse-lens-card" aria-labelledby="warehouse-lens-filters-title">
-      <div className="warehouse-lens-top"><h2 id="warehouse-lens-filters-title">{l("Search lenses","Cerca lenti")}</h2>
-        {clinical&&<button type="button" aria-expanded={picker} aria-controls="warehouse-lens-prescription" onClick={()=>{if(!picker)clearRecordSearch();setPicker(!picker);}}>{l("Select from prescription","Scegli da ricetta")}</button>}
+    <InventoryActions>
+      <div className="warehouse-lens-rail">
+        <button type="submit" form="warehouse-lens-search-form" className="warehouse-lens-primary"><Search aria-hidden="true"/>{l("Search warehouse","Cerca in magazzino")}</button>
+        <button type="reset" form="warehouse-lens-search-form"><RotateCcw aria-hidden="true"/>{l("Reset filters","Azzera filtri")}</button>
+        {pickerButton(true)}
+        <Link to={catalogHref}><FolderOpen aria-hidden="true"/>{l("Open product catalog","Apri catalogo prodotti")}</Link>
       </div>
-      {clinical&&picker&&<PrescriptionPicker mode={mode} onChoose={useRecord} onInvalidate={clearRecordSearch}/>}
-      <form onSubmit={submit} onReset={clear}>
+    </InventoryActions>
+    <section className="warehouse-lens-panel" aria-labelledby="warehouse-lens-filters-title">
+      <h2 className="crm-home-band" id="warehouse-lens-filters-title">{l("Search lenses","Cerca lenti")}</h2>
+      <form id="warehouse-lens-search-form" className="warehouse-lens-form" onSubmit={submit} onReset={clear}>
         <div className="warehouse-lens-fields">
-          {lensFields[mode].map(field=>{
+          {fields.map(field=>{
             const current=inputs[field.key]??"";
             const options=field.options;
             const currentOption=options?.find(([key,en,italian])=>[key,en.toLowerCase(),italian.toLowerCase()].includes(current.toLowerCase()));
@@ -127,7 +142,7 @@ function LensModeWorkspace({mode,clinical}:{mode:LensMode;clinical:boolean}) {
               setEyeNote("");
               setInputs(old=>({...old,name:undefined,model:undefined,brand:undefined,[field.key]:value}));
             };
-            return <label key={field.key}>{field.label[it?1:0]}
+            return <label key={field.key}><span>{field.label[it?1:0]}</span>
               {options?<select value={currentOption?.[0]??current} onChange={e=>update(e.target.value)}>
                 <option value="">{l("Any","Tutti")}</option>
                 {current&&!currentOption&&<option value={current}>{current}</option>}
@@ -142,29 +157,37 @@ function LensModeWorkspace({mode,clinical}:{mode:LensMode;clinical:boolean}) {
         <p className="warehouse-lens-hint">{mode==="ophthalmic_lenses"
           ? l("Stock lenses cut to shape may have no fixed axis. An axis recorded on a stock variant must match the search.", "Nelle lenti da sagomare l’asse non è fisso. Se la variante ha un asse registrato, deve coincidere con la ricerca.")
           : l("For toric lenses, search by sphere, cylinder and axis. Replacement frequency combines with lens geometry.", "Per le toriche cerca sfera, cilindro e asse. Il ricambio si combina con la geometria.")}</p>
-        <div className="warehouse-lens-actions"><button className="primary" type="submit">{l("Search warehouse","Cerca in magazzino")}</button>
-          <button type="reset">{l("Reset filters","Azzera filtri")}</button></div>
+        <div className="warehouse-lens-mobile-actions">
+          {pickerButton()}
+          <button className="warehouse-lens-primary" type="submit">{l("Search warehouse","Cerca in magazzino")}</button>
+          <button type="reset">{l("Reset filters","Azzera filtri")}</button>
+          <Link to={catalogHref}>{l("Open product catalog","Apri catalogo prodotti")}</Link>
+        </div>
         {eyeNote&&<p role="status" className="warehouse-lens-hint">{eyeNote}</p>}
       </form>
+      {clinical&&picker&&<PrescriptionPicker mode={mode} onChoose={useRecord} onInvalidate={clearRecordSearch}/>}
     </section>
-    <section className="warehouse-lens-card" aria-labelledby="warehouse-lens-results-title" aria-busy={loading}>
-      <div className="warehouse-lens-top"><h2 id="warehouse-lens-results-title">{l("Results","Risultati")}</h2>
+    <section className="warehouse-lens-panel" aria-labelledby="warehouse-lens-results-title" aria-busy={loading}>
+      <div className="crm-home-band warehouse-lens-results-heading"><h2 id="warehouse-lens-results-title">{l("Results","Risultati")}</h2>
         <small aria-live="polite">{results?results.total+" "+l(results.total===1?"variant":"variants",results.total===1?"variante":"varianti"):""}</small></div>
+      <div className="warehouse-lens-result-body">
       {invalid.length>0&&<p role="alert">{l("Check the highlighted numeric fields. Axis must be a whole number from 0° to 180°.","Controlla i valori numerici evidenziati. L’asse deve essere intero da 0° a 180°.")}</p>}
       {error&&<p role="alert">{translateError(error)}</p>}
       {loading&&<p role="status" className="warehouse-lens-hint">{l("Searching the warehouse…","Ricerca in magazzino…")}</p>}
       {results?.data.length===0&&<p className="warehouse-lens-hint">{l("No variants match these filters.","Nessuna variante corrisponde ai parametri inseriti.")}</p>}
-      {!!results?.data.length&&<div className="warehouse-lens-results">
-        {results.data.map(row=><LensResult key={row.id} row={row} mode={mode} it={it} l={l}/>)}
-      </div>}
+      {!!results?.data.length&&<table className="warehouse-lens-results" role="table" aria-labelledby="warehouse-lens-results-title">
+        <thead role="rowgroup"><tr role="row">{labels.map(label=><th key={label} scope="col" role="columnheader">{label}</th>)}</tr></thead>
+        <tbody role="rowgroup">{results.data.map(row=><LensResult key={row.id} row={row} mode={mode} it={it} l={l} labels={labels}/>)}</tbody>
+      </table>}
       {!!results&&results.last_page>1&&<div className="warehouse-lens-actions">
         <button type="button" disabled={results.current_page<2} onClick={()=>void search(applied,results.current_page-1)}>{l("Previous","Indietro")}</button>
         <span>{results.current_page} / {results.last_page}</span>
         <button type="button" disabled={results.current_page>=results.last_page} onClick={()=>void search(applied,results.current_page+1)}>{l("Next","Avanti")}</button>
       </div>}
+      </div>
     </section>
-    <details className="warehouse-lens-card">
-      <summary>{l("How prescriptions and warehouse stock are connected","Collegamenti con schede e magazzino")}</summary>
+    <details className="warehouse-lens-panel">
+      <summary className="crm-home-band">{l("How prescriptions and warehouse stock are connected","Collegamenti con schede e magazzino")}</summary>
       <ul>
         <li>{l("The picker copies recorded values only. Search results do not recommend a lens or change a clinical record.","La selezione copia solo i valori registrati. I risultati non suggeriscono una lente e non modificano la scheda clinica.")}</li>
         <li>{l("Available stock excludes reserved quantities. Open a product for stock movements and applicable batch details.","La disponibilità esclude le quantità riservate. Apri un prodotto per movimenti e lotti, se applicabili.")}</li>
@@ -174,7 +197,17 @@ function LensModeWorkspace({mode,clinical}:{mode:LensMode;clinical:boolean}) {
   </>;
 }
 
-function LensResult({row,mode,it,l}:{row:LensRow;mode:LensMode;it:boolean;l:Local}) {
+function lensResultLabels(mode:LensMode,l:Local) {
+  return [
+    l("Product / code","Prodotto / codice"),
+    mode==="ophthalmic_lenses"?l("Lens / treatment","Lente / trattamento"):l("Geometry / replacement","Geometria / ricambio"),
+    l("Power / axis","Gradazione / asse"),
+    ...(mode==="contact_lenses"?[l("BC / DIA","BC / DIA")]:[]),
+    l("Availability","Disponibilità"),
+  ];
+}
+
+function LensResult({row,mode,it,l,labels}:{row:LensRow;mode:LensMode;it:boolean;l:Local;labels:string[]}) {
   const d=row.specifications;
   const describe=(key:LensFilterKey,label?:string)=>{
     const v=d[key];
@@ -187,11 +220,16 @@ function LensResult({row,mode,it,l}:{row:LensRow;mode:LensMode;it:boolean;l:Loca
     :[describe("replacement_frequency"),describe("geometry"),describe("lenses_per_box",l("Pack","Confezione")),describe("addition_grade","ADD")];
   const stock=row.availability==="in_stock"?row.available+" "+(opt?l("lenses in stock","lenti in stock"):l("packs in stock","confezioni in stock"))
     :row.availability==="orderable"?l("Orderable","Ordinabile"):l("Out of stock","Esaurito");
-  return <article className="warehouse-lens-result">
-    <div><Link to={"/products/"+row.id}>{row.name}</Link><small>{[row.sku,row.code,...specs].filter(Boolean).join(" · ")}</small></div>
-    <div>{power||"—"}{!opt&&<small>{[describe("base_curve","BC"),describe("diameter","DIA")].filter(Boolean).join(" · ")}</small>}</div>
-    <span className={"warehouse-lens-badge "+row.availability}>{stock}</span>
-  </article>;
+  const cells = [
+    <><Link to={"/products/"+row.id}>{row.name}</Link><small>{[row.sku,row.code].filter(Boolean).join(" · ")}</small></>,
+    specs.filter(Boolean).join(" · ")||"-",
+    power||"-",
+    ...(!opt?[[describe("base_curve","BC"),describe("diameter","DIA")].filter(Boolean).join(" · ")||"-"]:[]),
+    <span className={"warehouse-lens-badge "+row.availability}>{stock}</span>,
+  ];
+  return <tr role="row">{cells.map((cell,i)=><td key={labels[i]} role="cell" data-label={labels[i]}>
+    <span className="warehouse-lens-cell-label" aria-hidden="true">{labels[i]}</span><div>{cell}</div>
+  </td>)}</tr>;
 }
 
 function PrescriptionPicker({mode,onChoose,onInvalidate}:{mode:LensMode;onChoose:(filters:LensFilters,eye:"od"|"os")=>void;onInvalidate:()=>void}) {
@@ -206,6 +244,8 @@ function PrescriptionPicker({mode,onChoose,onInvalidate}:{mode:LensMode;onChoose
   const [recordId,setRecordId]=useState("");
   const [recordPage,setRecordPage]=useState(1);
   const [use,setUse]=useState<LensUse>(isOpt?"distance":"fitted");
+  const customerInput=useRef<HTMLInputElement|null>(null);
+  useEffect(()=>{customerInput.current?.focus();},[]);
   const customers=useApiResource<ResourcePage<CustomerChoice>>(term?"/customers?"+new URLSearchParams({search:term,per_page:"20",page:String(customerPage)}):null);
   const records=useApiResource<Page<OpticalRecord>>(customer?"/customers/"+customer+"/optical?"+new URLSearchParams({kind,status:"finalized",page:String(recordPage)}):null);
   const currentRecords=records.data?.data.filter(record=>record.amendment?.status!=="finalized")??[];
@@ -218,38 +258,44 @@ function PrescriptionPicker({mode,onChoose,onInvalidate}:{mode:LensMode;onChoose
     onInvalidate();
     setCustomer("");setCustomerPage(1);setRecordId("");setRecordPage(1);setTerm(typed.trim());
   }
-  return <div className="warehouse-lens-prescription" id="warehouse-lens-prescription">
+  return <section className="warehouse-lens-prescription" id="warehouse-lens-prescription" aria-labelledby="warehouse-lens-prescription-title">
+    <h3 className="crm-home-band" id="warehouse-lens-prescription-title">{l("Prescription selection","Selezione ricetta")}</h3>
+    <div className="warehouse-lens-prescription-body">
     <p>{l("Choose a customer and a finalized record. Only the selected eye’s recorded lens values are used.","Scegli un cliente e una scheda finalizzata. Si usano solo i valori registrati per l’occhio selezionato.")}</p>
     <div className="warehouse-lens-fields">
-      <label>{l("Find customer","Cerca cliente")}<input maxLength={150} value={typed} onChange={e=>setTyped(e.target.value)}
+      <label><span>{l("Find customer","Cerca cliente")}</span><input ref={customerInput} maxLength={150} value={typed} onChange={e=>setTyped(e.target.value)}
         onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();findCustomer();}}}/></label>
-      <button type="button" disabled={!typed.trim()} onClick={findCustomer}>{l("Search customers","Cerca clienti")}</button>
-      {!!customers.data?.data.length&&<label>{l("Customer","Cliente")}<select value={customer} onChange={e=>{onInvalidate();setCustomer(e.target.value);setRecordId("");setRecordPage(1);}}>
+      {!!customers.data?.data.length&&<label><span>{l("Customer","Cliente")}</span><select value={customer} onChange={e=>{onInvalidate();setCustomer(e.target.value);setRecordId("");setRecordPage(1);}}>
         <option value="">{l("Select customer","Seleziona un cliente")}</option>
         {customers.data.data.map(c=><option value={c.id} key={c.id}>{c.first_name+" "+c.last_name+" (#"+c.id+")"}</option>)}
       </select></label>}
-      {customer&&isOpt&&<label>{l("Record type","Tipo scheda")}<select value={kind} onChange={e=>{onInvalidate();setKind(e.target.value as RecordKind);setRecordId("");setRecordPage(1);}}>
+      {customer&&isOpt&&<label><span>{l("Record type","Tipo scheda")}</span><select value={kind} onChange={e=>{onInvalidate();setKind(e.target.value as RecordKind);setRecordId("");setRecordPage(1);}}>
         <option value="prescription">{l(...kinds.prescription)}</option><option value="optometry">{l(...kinds.optometry)}</option>
       </select></label>}
-      {!!currentRecords.length&&<label>{l("Finalized record","Scheda finalizzata")}<select value={recordId} onChange={e=>{onInvalidate();setRecordId(e.target.value);setUse(isOpt?"distance":"fitted");}}>
+      {!!currentRecords.length&&<label><span>{l("Finalized record","Scheda finalizzata")}</span><select value={recordId} onChange={e=>{onInvalidate();setRecordId(e.target.value);setUse(isOpt?"distance":"fitted");}}>
         <option value="">{l("Select record","Seleziona scheda")}</option>
         {currentRecords.map(record=><option value={record.id} key={record.id}>{record.recorded_on+" · #"+record.id}</option>)}
       </select></label>}
-      {selected&&<label>{l("Values to use","Valori da usare")}<select value={activeUse} onChange={e=>{onInvalidate();setUse(e.target.value as LensUse);}}>
+      {selected&&<label><span>{l("Values to use","Valori da usare")}</span><select value={activeUse} onChange={e=>{onInvalidate();setUse(e.target.value as LensUse);}}>
         {choices.map(choice=><option value={choice} key={choice}>{l(...usageLabels[choice])}</option>)}
       </select></label>}
     </div>
+    <div className="warehouse-lens-actions">
+      <button type="button" disabled={!typed.trim()} onClick={findCustomer}>{l("Search customers","Cerca clienti")}</button>
+      {selected&&<>
+      <button type="button" disabled={!right} onClick={()=>right&&onChoose(right,"od")}>{l("Search OD · Right","Cerca OD · Destro")}</button>
+      <button type="button" disabled={!left} onClick={()=>left&&onChoose(left,"os")}>{l("Search OS · Left","Cerca OS · Sinistro")}</button>
+      </>}
+    </div>
+    {selected&&(!right||!left)&&<p className="warehouse-lens-hint">{l("An eye without saved search values cannot be searched from this record.","Un occhio senza valori registrati non può essere cercato da questa scheda.")}</p>}
     {(customers.loading||records.loading)&&<p role="status">{l("Loading…","Caricamento…")}</p>}
     {(customers.error||records.error)&&<p role="alert">{translateError(customers.error||records.error)}</p>}
     {customers.data?.data.length===0&&<p>{l("No matching customers.","Nessun cliente corrispondente.")}</p>}
     {records.data&&currentRecords.length===0&&<p>{l("No finalized records of this type.","Nessuna scheda finalizzata di questo tipo.")}</p>}
     <PickerPages data={customers.data?.meta??null} label={l("Customer pages","Pagine clienti")} move={page=>{onInvalidate();setCustomer("");setRecordId("");setRecordPage(1);setCustomerPage(page);}} l={l}/>
     <PickerPages data={records.data} label={l("Record pages","Pagine schede")} move={page=>{onInvalidate();setRecordId("");setRecordPage(page);}} l={l}/>
-    {selected&&<><div className="warehouse-lens-actions">
-      <button type="button" disabled={!right} onClick={()=>right&&onChoose(right,"od")}>{l("Search OD · Right","Cerca OD · Destro")}</button>
-      <button type="button" disabled={!left} onClick={()=>left&&onChoose(left,"os")}>{l("Search OS · Left","Cerca OS · Sinistro")}</button>
-    </div>{(!right||!left)&&<p className="warehouse-lens-hint">{l("An eye without saved search values cannot be searched from this record.","Un occhio senza valori registrati non può essere cercato da questa scheda.")}</p>}</>}
-  </div>;
+    </div>
+  </section>;
 }
 
 function PickerPages({data,label,move,l}:{data:{current_page:number;last_page:number}|null;label:string;move:(page:number)=>void;l:Local}) {

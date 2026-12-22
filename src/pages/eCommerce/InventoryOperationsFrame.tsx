@@ -1,6 +1,5 @@
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Link, useLocation } from "react-router-dom";
 import { useSession } from "@/auth/session";
 import { useTranslation } from "@/i18n";
 import "@/pages/dashboard/eCommerce/home-overview.css";
@@ -15,7 +14,7 @@ export function InventoryActions({ children }: { children: ReactNode }) {
 }
 
 export function InventoryOperationsFrame({ current, title, subtitle, navigation, children, actions }: {
-  current: "operations" | "balances";
+  current: "operations" | "balances" | "products";
   title: string;
   subtitle?: string;
   navigation?: ReactNode;
@@ -23,25 +22,14 @@ export function InventoryOperationsFrame({ current, title, subtitle, navigation,
   actions?: ReactNode;
 }) {
   const { user } = useSession();
-  const { pathname } = useLocation();
   const { t, language } = useTranslation();
   const [target, setTarget] = useState<HTMLDivElement | null>(null);
-  const stock = user?.permissions.includes("stock.read");
-  const products = user?.permissions.includes("products.read");
-  const operations = user?.permissions.some(key => ["suppliers.read", "procurement.read", "stock.read"].includes(key));
+  const workspaceTitle = t(current === "operations" ? "inventoryOps.title" : current === "products" ? "nav.products" : "nav.inventory");
   return <div className="crm-home crm-procurement">
     <div className="crm-home-workbench">
       <aside className="crm-home-side">
-        <h2 className="crm-home-band">{t("nav.inventory")}</h2>
-        <nav className="crm-procurement-index" aria-label={language === "it" ? "Sezioni magazzino" : "Warehouse sections"}>
-          {products && <>
-            <Link to="/products">{t("nav.products")}</Link>
-            <Link to="/product-categories">{t("nav.categories")}</Link>
-          </>}
-          {stock && <Link to="/inventory" aria-current={pathname === "/inventory" ? "page" : undefined}>{t("products.stockBalances")}</Link>}
-          {current === "balances" && operations && <Link to="/inventory/operations">{t("inventoryOps.title")}</Link>}
-        </nav>
-        <WarehouseLinks />
+        <h2 className="crm-home-band">{workspaceTitle}</h2>
+        {current !== "operations" && <WarehouseLinks workspace={current === "products" ? "products" : "stock"} />}
         {navigation}
         <section className="crm-home-side-box crm-procurement-context">
           <h2 className="crm-home-band">{t("home.context")}</h2>
@@ -50,7 +38,7 @@ export function InventoryOperationsFrame({ current, title, subtitle, navigation,
         </section>
       </aside>
       <section className="crm-home-center" aria-label={title}>
-        <h1 className="crm-home-band"><span aria-hidden="true">{t("nav.inventory")} / </span>{title}</h1>
+        <h1 className="crm-home-band">{current !== "operations" && <span aria-hidden="true">{workspaceTitle} / </span>}{title}</h1>
         <div className="crm-home-content crm-procurement-content">
           {subtitle && <p className="crm-procurement-note">{subtitle}</p>}
           <InventoryActionTarget.Provider value={target}>{children}</InventoryActionTarget.Provider>

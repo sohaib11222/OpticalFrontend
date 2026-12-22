@@ -1,49 +1,38 @@
 import { Link, useLocation } from "react-router-dom";
 import { useSession } from "@/auth/session";
 import { useTranslation } from "@/i18n";
+import { selectedWarehousePage } from "./warehouse-navigation";
+import { warehouseCategories, warehouseCategoryLabel } from "./warehouse-product";
 
-const categories = [
-  ["optical_frames", "Optical frames", "Montature da vista"],
-  ["sunglasses", "Sunglasses", "Occhiali da sole"],
-  ["ophthalmic_lenses", "Ophthalmic lenses", "Lenti oftalmiche"],
-  ["contact_lenses", "Contact lenses", "Lenti a contatto"],
-  ["contact_lens_solutions", "Contact lens solutions", "Soluzioni per lenti a contatto"],
-  ["accessories_spare_parts", "Accessories and spare parts", "Accessori e ricambi"],
-  ["other_products", "Other products", "Altri prodotti"],
-] as const;
-
-export function WarehouseLinks() {
+export function WarehouseLinks({ workspace, className = "crm-procurement-index" }: {
+  workspace: "stock" | "products"; className?: string;
+}) {
   const { user } = useSession();
-  const { language } = useTranslation();
-  const current = useLocation();
-  const can = (p: string) => user?.permissions.includes(p);
-  const links: [string, string, string][] = [];
-  if (can("products.read")) {
-    if (can("stock.read")) links.push(["/warehouse/lenses", "Lens warehouse search", "Ricerca nel magazzino lenti"]);
-    links.push(...categories.map(([key, en, it]): [string, string, string] => ["/products?warehouse_category=" + key, en, it]));
-    if (can("products.print") || can("stock.print")) links.push(["/inventory/labels", "Barcode label printing", "Stampa etichette a codice a barre"]);
-    if (can("products.write") || can("products.export")) links.push(["/inventory/import-export", "Product import and export", "Importazione ed esportazione"]);
+  const { language, t } = useTranslation();
+  const { pathname, search } = useLocation();
+  const can = (permission: string) => user?.permissions.includes(permission);
+  const it = language === "it";
+  const choice = (en: string, italian: string) => it ? italian : en;
+  const links: [string, string][] = [];
+  if (workspace === "products" && can("products.read")) {
+    links.push(["/products", t("nav.products")]);
+    links.push(...warehouseCategories.map((key): [string,string] => ["/products?warehouse_category=" + key, warehouseCategoryLabel(key, language)]));
+    links.push(["/product-categories", t("nav.categories")]);
+    if (can("products.print") || can("stock.print")) links.push(["/inventory/labels", choice("Barcode labels", "Etichette barcode")]);
+    if (can("products.write") || can("products.export")) links.push(["/inventory/import-export", choice("Product import and export", "Importazione ed esportazione prodotti")]);
   }
-  if (can("procurement.read")) links.push(["/inventory/operations?section=orders&warehouseReceive=1", "Stock receiving", "Carico di magazzino"]);
-  if (can("stock.read")) links.push(
-    ["/warehouse/outgoing", "Stock outgoing", "Scarico di magazzino"],
-    ["/warehouse/movements", "Stock movement history", "Storico movimenti"],
-    ["/inventory/operations?section=stock#warehouse-transfers", "Stock transfers", "Trasferimenti di magazzino"],
-  );
-  // The connected channel remains in its established permission/entitlement workflow.
-  if (can("integrations.read")) links.push(["/integrations/vista", "Channels: Vista Express", "Canali: Vista Express"]);
-  const active = (to: string) => {
-    const [url, hash] = to.split("#");
-    const [path, search] = url.split("?");
-    const currentParams = new URLSearchParams(current.search);
-    return path === current.pathname &&
-      (!hash || current.hash === "#" + hash) &&
-      Array.from(new URLSearchParams(search)).every(([key,value]) => currentParams.get(key) === value);
-  };
+  if (workspace === "stock" && can("stock.read")) {
+    links.push(["/inventory", t("products.stockBalances")]);
+    if (can("products.read")) links.push(["/warehouse/lenses", choice("Lens warehouse search", "Ricerca nel magazzino lenti")]);
+    links.push(["/warehouse/outgoing", choice("Stock outgoing", "Scarico di magazzino")],
+      ["/warehouse/movements", choice("Stock movement history", "Storico movimenti")]);
+  }
   if (!links.length) return null;
-  return <nav className="crm-procurement-index" aria-label={language === "it" ? "Strumenti del magazzino" : "Warehouse tools"}>
-    {links.map(([to,en,it]) => <Link key={to} to={to} aria-current={active(to) ? "page" : undefined}>{language === "it" ? it : en}</Link>)}
+  const candidate = selectedWarehousePage(pathname, search);
+  const current = links.some(([to]) => to === candidate) ? candidate
+    : workspace === "products" && candidate.startsWith("/products?") ? "/products" : "";
+  return <nav className={className} aria-label={workspace === "stock"
+    ? choice("Warehouse sections", "Sezioni magazzino") : choice("Products workspace navigation", "Navigazione area prodotti")}>
+    {links.map(([to, label]) => <Link key={to} to={to} aria-current={current === to ? "page" : undefined}>{label}</Link>)}
   </nav>;
 }
-
-

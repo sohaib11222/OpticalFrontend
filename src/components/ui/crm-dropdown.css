@@ -1,0 +1,120 @@
+/* Shop CRM only. Share presentation across command menus, value selects and
+   searchable option lists without changing their interaction patterns. */
+:where(.crm-choice-menu, .crm-choice-select, .crm-choice-picker) {
+  --choice-background: var(--crm-paper, #fff);
+  --choice-ink: var(--crm-ink, #19222d);
+  --choice-border: var(--crm-line, #a9b2bf);
+  --choice-hover: var(--crm-hover, #e7effa);
+  --choice-selected: var(--crm-selected, #c9ddf3);
+  --choice-focus: var(--crm-focus, #2864a2);
+}
+/* Keep the portal surface stable even when utility sheets are injected after it. */
+.crm-choice-menu[data-radix-menu-content], .crm-choice-select[role="listbox"], .crm-choice-picker[role="listbox"] {
+  color: var(--choice-ink);
+  background: var(--choice-background);
+  border: 1px solid var(--choice-border);
+  border-radius: 0;
+  box-shadow: 0 2px 6px rgb(9 25 43 / .22);
+  padding: 2px;
+  font: 12px/1.35 var(--crm-font, Tahoma, "Segoe UI", Arial, sans-serif);
+}
+.crm-choice-menu, .crm-choice-select {
+  max-width: calc(100vw - 16px);
+  max-width: calc(100dvw - 16px);
+}
+.crm-choice-menu {
+  max-height: min(var(--radix-dropdown-menu-content-available-height, 80dvh), 80dvh);
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+.crm-choice-menu.crm-choice-panel[data-radix-menu-content] { padding: 0; }
+.crm-choice-menu.crm-choice-panel .crm-choice-label { padding-block: .75rem; }
+.crm-choice-select {
+  max-height: min(var(--radix-select-content-available-height, 65dvh), 65dvh);
+}
+.crm-choice-picker {
+  max-height: min(16rem, 42dvh);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.crm-choice-menu :is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]),
+.crm-choice-select [role="option"], .crm-choice-picker [role="option"] {
+  min-height: 26px;
+  border-radius: 0;
+  font: inherit;
+  padding-block: 4px;
+  overflow-wrap: anywhere;
+}
+.crm-choice-select [role="option"], .crm-choice-picker [role="option"] {
+  white-space: normal;
+}
+.crm-choice-menu .crm-choice-label, .crm-choice-select .crm-choice-label {
+  background: var(--crm-band, #d8e3f6);
+  color: var(--crm-accent, #1f4370);
+  font: 700 12px/1.35 var(--crm-font, Tahoma, "Segoe UI", Arial, sans-serif);
+  padding-block: 4px;
+}
+.crm-choice-menu [role="separator"], .crm-choice-select [role="separator"] {
+  background: var(--crm-grid, #d0d5dd);
+  margin-inline: 0;
+}
+.crm-choice-menu :is([aria-current="page"], [aria-checked="true"]),
+.crm-choice-select [role="option"][data-state="checked"], .crm-choice-picker [aria-selected="true"] {
+  background: var(--choice-selected);
+  color: var(--choice-ink);
+  font-weight: 700;
+}
+.crm-choice-menu [data-highlighted], .crm-choice-select [data-highlighted],
+.crm-choice-picker [role="option"]:is(:hover,:focus-visible) {
+  background: var(--choice-hover);
+  color: var(--choice-ink);
+}
+.crm-choice-menu [data-highlighted], .crm-choice-select [data-highlighted],
+.crm-choice-picker [role="option"]:focus-visible {
+  outline: 1px solid var(--choice-focus);
+  outline-offset: -1px;
+}
+.crm-choice-menu [data-disabled], .crm-choice-select [data-disabled],
+.crm-choice-picker [aria-disabled="true"] {
+  opacity: .55;
+  cursor: not-allowed;
+}
+button.crm-choice-select-trigger[role="combobox"],
+.crm-desktop select:not([multiple]):not([size]), .crm-dialog select:not([multiple]):not([size]),
+.crm-sheet select:not([multiple]):not([size]) {
+  border-radius: 0;
+  background-color: var(--crm-paper, #fff);
+  color: var(--crm-ink, #19222d);
+  border: 1px solid var(--crm-line, #a9b2bf);
+  box-shadow: none;
+  font-family: var(--crm-font, Tahoma, "Segoe UI", Arial, sans-serif);
+  max-width: 100%;
+}
+button.crm-choice-select-trigger[role="combobox"][data-state="open"] {
+  background: var(--crm-hover, #e7effa);
+}
+.crm-choice-select-trigger:is(:focus-visible,[data-state="open"]),
+.crm-desktop select:focus-visible, .crm-dialog select:focus-visible, .crm-sheet select:focus-visible {
+  outline: 2px solid var(--crm-focus, #2864a2);
+  outline-offset: -2px;
+}
+.crm-choice-select-trigger[aria-invalid="true"],
+.crm-desktop select[aria-invalid="true"], .crm-dialog select[aria-invalid="true"],
+.crm-sheet select[aria-invalid="true"] {
+  border-color: var(--destructive, #b72f3d);
+}
+.crm-choice-select-trigger:disabled,
+.crm-desktop select:disabled, .crm-dialog select:disabled, .crm-sheet select:disabled {
+  opacity: .65;
+  cursor: not-allowed;
+}
+@media (pointer:coarse), (max-width:600px) {
+  .crm-choice-menu :is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]),
+  .crm-choice-menu.crm-nav-menu [role="menuitem"], .crm-choice-select [role="option"], .crm-choice-picker [role="option"] { min-height: 44px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .crm-choice-menu, .crm-choice-select { animation: none !important; }
+  .crm-choice-menu [role^="menuitem"], .crm-choice-picker [role="option"] { transition: none; }
+}
+
+.crm-choice-picker.crm-choice-picker-inline { max-height: min(12rem, 42dvh); }

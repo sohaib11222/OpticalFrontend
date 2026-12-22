@@ -287,11 +287,10 @@ function ProductEditor({ product }: { product?: WarehouseProduct }) {
         </p>
       )}
       <aside className="crm-product-edit-rail">
-        <h2 className="crm-product-edit-band">{t("nav.inventory")}</h2>
-        <nav aria-label={t("nav.inventory")}>
+        <h2 className="crm-product-edit-band">{t("nav.products")}</h2>
+        <nav aria-label={t("nav.products")}>
           <Link to={backToCatalog}>{t("nav.products")}</Link>
           {user.permissions.includes("products.read") && <Link to="/product-categories">{t("products.productCategories")}</Link>}
-          {user.permissions.includes("stock.read") && <Link to={stockLocationLink}>{t("products.stockBalances")}</Link>}
         </nav>
         <h2 className="crm-product-edit-band">{t("home.context")}</h2>
         <p className="px-2 py-1 text-sm">{user.shop?.name}</p>
@@ -499,6 +498,8 @@ function ProductEditor({ product }: { product?: WarehouseProduct }) {
             {t("products.saveProduct")}
           </Button>
         </div>
+        {user.permissions.includes("stock.read") &&
+          <Link className="mx-2 my-1 inline-block underline" to={stockLocationLink}>{t("products.stockBalances")}</Link>}
         </section>
           <Card>
             <CardHeader>

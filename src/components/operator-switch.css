@@ -9,8 +9,11 @@
 .crm-operator-results :is(th,td){ text-align:start; border:1px solid var(--crm-grid,#d0d5dd); padding:3px 6px; overflow-wrap:anywhere; }
 .crm-operator-results th { background:var(--crm-band-strong,#bcd0e9); color:var(--crm-accent,#203c5b); position:sticky; top:0; }
 .crm-operator-results tbody tr.operator-row-selected { background:var(--crm-selected,#c9ddf3); color:var(--crm-accent,#203c5b); font-weight:700; }
-.crm-operator-results td > button { width:100%; text-align:start; min-height:22px; }
-.crm-operator-results td > button:hover { text-decoration:underline; }
+.crm-operator-results td > button { width:100%; text-align:start; min-height:26px; font:inherit; }
+.crm-operator-results td > button:hover { background:var(--crm-hover,#e7effa); }
+.crm-operator-results td > button:focus-visible { outline:2px solid var(--crm-focus,#2864a2); outline-offset:-2px; }
+.crm-operator-results td > button[aria-pressed="true"] { font-weight:700; }
+@media (pointer:coarse) { .crm-operator-results td > button { min-height:44px; } }
 .crm-operator-dialog a { text-decoration:underline; justify-self:start; }
 .crm-operator-active { display:inline-block; max-width:min(24vw,190px); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 @media(max-width:600px){ .crm-operator-active { max-width:90px; } }

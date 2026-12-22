@@ -49,7 +49,7 @@ export function WarehouseImportExport() {
     } catch (e) {setError(e instanceof Error ? translateError(e.message) : tr("The Warehouse request failed.","Operazione di magazzino non riuscita."));}
     finally {setBusy(false);}
   }
-  return <InventoryOperationsFrame current="operations" title={tr("Product import and export","Importazione ed esportazione prodotti")}
+  return <InventoryOperationsFrame current="products" title={tr("Product import and export","Importazione ed esportazione prodotti")}
     actions={read && <div className="warehouse-tool-actions">
       {write && <Button type="button" size="sm" variant="outline" disabled={busy} onClick={()=>download("warehouse-product-template.csv","sku,name,category,brand,model,color,price,barcode,description,warehouse_category\r\n")}>{tr("Download template","Scarica modello")}</Button>}
       {exp && <Button type="button" size="sm" variant="outline" disabled={busy} onClick={()=>void run("export")}>{tr("Export catalog CSV","Esporta catalogo CSV")}</Button>}
@@ -95,7 +95,7 @@ export function WarehouseLabelPrinter() {
   const direct=useApiResource<{data:LabelProduct}>(allowed&&initial&&/^\d+$/.test(initial)?"/products/"+initial:null);
   const products=direct.data?.data?[direct.data.data,...(list.data?.data??[]).filter(p=>p.id!==direct.data?.data.id)]:(list.data?.data??[]);
   const labels=selected.flatMap(p=>{const value=p.barcode||p.internal_barcode||"";const bars=code39(value); return bars?Array.from({length:copies},(_,i)=>({key:p.id+"-"+i,name:p.name,value,bars})):[];});
-  return <InventoryOperationsFrame current="operations" title={tr("Barcode label printing","Stampa etichette a codice a barre")}
+  return <InventoryOperationsFrame current="products" title={tr("Barcode label printing","Stampa etichette a codice a barre")}
     actions={allowed&&<Button size="sm" type="button" disabled={!labels.length} onClick={()=>window.print()}>{tr("Print labels","Stampa etichette")}</Button>}>
     {!allowed ? <p role="alert">{tr("Barcode label printing is not included in your permissions.","Stampa etichette non consentita.")}</p> : <>
       <p>{tr("Labels use Code 39 and preserve the exact saved code. Use actual-size printing, then scan a test label before printing in bulk.","Le etichette usano Code 39 e mantengono il codice salvato. Stampa in dimensioni reali e verifica un'etichetta prima di stamparne altre.")}</p>

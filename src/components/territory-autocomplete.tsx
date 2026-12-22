@@ -142,7 +142,7 @@ export function TerritoryAutocomplete({
         <ul
           id={id + "-options"}
           role="listbox"
-          className="absolute z-50 mt-1 max-h-56 w-full overflow-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md"
+          className="crm-choice-picker absolute z-50 mt-1 max-h-56 w-full overflow-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md"
         >
           {loading && <li className="px-3 py-2 text-sm text-muted-foreground">Loading…</li>}
           {!loading && loadFailed && <li className="px-3 py-2 text-sm text-destructive">{loadErrorMessage}</li>}
