@@ -8,7 +8,10 @@ export function minor(value:string, decimals:number):number {
   return Number.isSafeInteger(n)?n:NaN;
 }
 export const decimal=(value:number, decimals:number)=>(value/10**decimals).toFixed(decimals);
-export function vat(net:number, rate:number){return Math.round(net*rate/10000);}
+export function vat(net:number, rate:number){
+ if(!Number.isSafeInteger(net)||net<0||!Number.isSafeInteger(rate)||rate<0||rate>10000)return NaN;
+ return Number((BigInt(net)*BigInt(rate)+5000n)/10000n);
+}
 export function parseDays(text:string) {
  const list=text.trim().split(/[\/,;\s]+/);
  if(!list.length||list.length>36||list.some(s=>!/^\d+$/.test(s))) return null;

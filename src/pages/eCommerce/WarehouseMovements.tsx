@@ -48,7 +48,7 @@ export default function WarehouseMovements({ outgoing = false }: { outgoing?: bo
   const filters = useApiResource<StockFilters>(readable ? "/warehouse/stock-filters" : null);
   const rows = r.error ? [] : r.data?.data ?? [];
   const selected = rows.find(row => row.id === selection) ?? rows[0];
-  const canReverse = writable && !!user?.permissions.includes("stock.edit") && !!selected && !!selected.location?.active && !!selected.balance_version && !selected.reversal && ["adjustment", "receipt"].includes(selected.kind);
+  const canReverse = writable && !!user?.permissions.includes("stock.edit") && !!selected && !!selected.location?.active && !!selected.balance_version && !selected.reversal && selected.subject_type !== "stock_entry" && ["adjustment", "receipt"].includes(selected.kind);
   const canOutgoing = writable && !!user?.permissions.includes("stock.create");
   const title = outgoing ? local("Stock outgoing", "Scarico merce") : local("Stock movement history", "Storico movimenti di magazzino");
   const reset = (next = 1) => { setPage(next); select(null); };
@@ -62,10 +62,11 @@ export default function WarehouseMovements({ outgoing = false }: { outgoing?: bo
   };
   const refer = (row: WarehouseMovement) => {
     if (!row.subject_type || !row.subject_id) return t("common.dash");
-    const name = { order: local("Order", "Ordine"), purchase_order: local("Purchase order", "Ordine di acquisto"), stock_transfer: local("Transfer", "Trasferimento"), stock_movement: local("Movement", "Movimento"), vista_outbox: "Vista Express" }[row.subject_type] ?? row.subject_type;
+    const name = { order: local("Order", "Ordine"), purchase_order: local("Purchase order", "Ordine di acquisto"), stock_transfer: local("Transfer", "Trasferimento"), stock_movement: local("Movement", "Movimento"), stock_entry: local("Stock entry", "Carico magazzino"), vista_outbox: "Vista Express" }[row.subject_type] ?? row.subject_type;
     const label = name + " #" + row.subject_id;
     if (row.subject_type === "order" && user?.permissions.includes("orders.read")) return <Link to={"/orders/" + row.subject_id}>{label}</Link>;
     if (row.subject_type === "purchase_order" && user?.permissions.includes("procurement.read")) return <Link to={"/inventory/operations?section=orders&receiptOrder=" + row.subject_id}>{label}</Link>;
+    if (row.subject_type === "stock_entry") return <Link to={"/warehouse/entries?entry=" + row.subject_id}>{label}</Link>;
     if (row.subject_type === "stock_transfer") return <Link to="/inventory/operations?section=stock">{label}</Link>;
     return label;
   };

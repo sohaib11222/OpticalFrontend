@@ -45,3 +45,13 @@
 @media(max-width:540px) {
  .crm-finance-desk .bd-template-editor .bd-template-field,.crm-finance-desk .bd-template-editor fieldset,.crm-finance-desk .bd-form-fields,.crm-finance-desk .bd-register .bd-filters { grid-template-columns:minmax(0,1fr); }
 }
+.crm-finance-desk .bd-lines { display:grid; gap:6px; min-width:0; margin-top:3px; }
+.crm-finance-desk .bd-lines .fa-table-scroll { overflow:auto; max-width:100%; }
+.crm-finance-desk .bd-lines table { min-width:660px; }
+.crm-finance-desk .bd-lines table input { width:100%; min-width:45px; padding:4px; border:1px solid var(--fa-line); font:inherit; background:var(--fa-input,#fff); }
+.crm-finance-desk .bd-lines td:nth-child(2) { min-width:160px; }
+.crm-finance-desk .bd-lines > button { justify-self:start; }
+.crm-finance-desk .bd-total-strip { display:flex; flex-wrap:wrap; gap:10px; }
+.crm-finance-desk .bd-total-strip > strong { flex:1; padding:7px; background:var(--fa-field); border:1px solid var(--fa-line); }
+
+@media print { .bd-print .fa-table-scroll { max-height:none; overflow:visible; } }

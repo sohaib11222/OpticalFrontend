@@ -22,7 +22,7 @@ export function WarehouseLinks({ workspace, className = "crm-procurement-index" 
     if (can("products.write") || can("products.export")) links.push(["/inventory/import-export", choice("Product import and export", "Importazione ed esportazione prodotti")]);
   }
   if (workspace === "stock" && can("stock.read")) {
-    links.push(["/inventory", t("products.stockBalances")]);
+    links.push(["/inventory", t("products.stockBalances")], ["/warehouse/entries", choice("Stock entries", "Carichi di magazzino")]);
     if (can("products.read")) links.push(["/warehouse/lenses", choice("Lens warehouse search", "Ricerca nel magazzino lenti")]);
     if (can("procurement.read")) links.push(["/warehouse/deliveries", choice("Incoming supplier DDT", "DDT fornitore in entrata")]);
     links.push(["/warehouse/outgoing", choice("Stock outgoing", "Scarico di magazzino")],

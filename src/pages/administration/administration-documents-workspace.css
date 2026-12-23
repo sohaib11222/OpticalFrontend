@@ -19,3 +19,12 @@
 .adm-landing-heading { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; }
 @media (max-width: 780px) { .adm-window-with-types { grid-template-columns:minmax(0,1fr); } .adm-doc-types { grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; } .adm-doc-types .fa-panel { border-bottom:1px solid var(--fa-line); } }
 @media (max-width: 460px) { .adm-doc-types { grid-template-columns:minmax(0,1fr); } }
+
+.adm-archive-switch {display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;}
+.adm-archive-switch .fa-command {display:inline-flex;text-decoration:none;}
+.adm-fiscal-modes {margin:0 0 8px;}
+.adm-new-document-dialog {width:min(960px,94vw);max-width:960px;max-height:92vh;}
+.adm-document-chooser {display:grid;gap:7px;padding:0;border:0;}
+.adm-choice-list {display:flex;flex-wrap:wrap;gap:5px;padding:7px;}
+.adm-choice-list .fa-command {white-space:normal;text-align:left;}
+@media(max-width:600px){.adm-choice-list{display:grid;grid-template-columns:minmax(0,1fr);}}

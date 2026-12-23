@@ -23,7 +23,7 @@ const endpoints: ReadonlyArray<Recovery & { prefixes?: readonly string[] }> = [
   { to:"/payments", label:"ops.payments", canAccess:has("payments.read") },
   { to:"/agenda", label:"nav.calendar", canAccess:has("agenda.read") },
   { to:"/laboratory", label:"nav.laboratory", canAccess:has("laboratory.read") },
-  { to:"/documents", label:"nav.documents", canAccess:has("files.read") },
+  { to:"/documents", label:"nav.documents", canAccess:p=>has("files.read")(p)||has("procurement.read")(p)||has("financial.accounting")(p)&&any("accounting.read","fiscal.read")(p) },
   { to:"/reports/sales", label:"nav.reports", canAccess:has("reports.read","financial.turnover") },
   { to:"/reports/analytics", label:"nav.statistics", canAccess:has("reports.advanced") },
   { to:"/integrations/vista", label:"nav.vista", canAccess:has("integrations.read") },
@@ -61,6 +61,7 @@ const exactBackLandings: ReadonlyArray<{ to:string; canAccess:PermissionCheck }>
   { to:"/warehouse/movements", canAccess:has("stock.read") },
   { to:"/warehouse/outgoing", canAccess:has("stock.read") },
   { to:"/warehouse/deliveries", canAccess:has("stock.read","procurement.read") },
+  { to:"/warehouse/entries",canAccess:has("stock.read") },
   { to:"/administration/documents",canAccess:has("financial.accounting","accounting.read") },
   { to:"/administration/supplier-schedule",canAccess:has("financial.accounting","financial.cost","accounting.read") },
 ];

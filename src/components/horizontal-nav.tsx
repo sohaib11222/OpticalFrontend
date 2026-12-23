@@ -1,3 +1,4 @@
+import { canOpenDocuments } from "@/lib/documents-workspace-access";
 import { canAccessVerifiedAccount } from "../../../contracts/session";
 import { useSession } from "@/auth/session";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -108,7 +109,7 @@ export function HorizontalNav({ children, toolbarEnd }: { children?: ReactNode; 
         { to: "/inventory/operations", label: "inventoryOps.title", Icon: Truck, show: can("stock.read") || can("procurement.read") || can("suppliers.read") },
       ],
     },
-    { label: "nav.documents", to: "/documents", Icon: Files, show: can("files.read") },
+    { label: "nav.documents", to: "/documents", Icon: Files, show: can("files.read") || ((can("procurement.read")||can("financial.accounting")) && canOpenDocuments(user?.permissions)) },
     { label: "nav.calendar", to: "/agenda", Icon: CalendarDays, show: can("agenda.read") },
     {
       label: "nav.administration",

@@ -53,6 +53,10 @@ export default function Inventory() {
   const canOpenProduct = Boolean(user?.permissions.includes("products.read"));
   const canExport = canStockRead && Boolean(user?.permissions.includes("stock.export"));
   const canProcure = Boolean(user?.permissions.includes("procurement.read"));
+  const mayCreateEntry = !!(user?.permissions.includes("stock.write") &&
+    ((user.permissions.includes("stock.create") && user.permissions.includes("products.read")) ||
+    (canProcure && user.permissions.includes("procurement.write") &&
+      (!user.role?.startsWith("operator_") || user.permissions.includes("procurement.receive")))));
   const customPeriod = !!(from && to && from <= to);
   const invalidPeriod = !!(from || to) && !customPeriod;
   const query = new URLSearchParams({ search, page: String(page), low: low ? "1" : "0" });
@@ -85,6 +89,8 @@ export default function Inventory() {
 
   return <InventoryOperationsFrame current="balances" title={t("products.stockBalances")} subtitle={t("products.availableEquals")}
     actions={<>
+      {mayCreateEntry && <Link to="/warehouse/entries?new=1" className="warehouse-entry-primary">{local("New Stock Entry", "Nuovo carico di magazzino")}</Link>}
+      <Link to="/warehouse/entries">{local("Stock entries", "Carichi di magazzino")}</Link>
       <button type="button" onClick={() => searchInput.current?.focus()}><Search aria-hidden="true"/>{t("common.search")}</button>
       {open ? <Link to={open}><FolderOpen aria-hidden="true"/>{local("Open product", "Apri prodotto")}</Link>
         : <button type="button" disabled><FolderOpen aria-hidden="true"/>{local("Open product", "Apri prodotto")}</button>}

@@ -1,6 +1,7 @@
+import { shopCalendarToday } from "@/lib/shop-calendar-date";
 import { CrmLoading } from "@/components/ui/crm-loading";
-import { useCallback, useRef, useState, type ReactNode } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -18,7 +19,7 @@ import "./procurement-purchase-orders.css";
 import "./procurement-dialog.css";
 
 const states = ["draft", "ordered", "partially_received", "received", "cancelled"];
-const emptyLine: Line = { product_id: 0, quantity: 1, unit_cost: "" };
+const emptyLine: Line = { product_id: 0, quantity: 1, unit_cost: "", description: "", vat_basis_points: null };
 type Receipt = { quantity: number; lot_number: string; expires_on: string };
 type OrderDetail = PurchaseOrder & { invoice_due_on?: string | null };
 const remaining = (line: PurchaseItem) => Math.max(0, line.ordered_quantity - line.received_quantity);
@@ -35,7 +36,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 }
 
 
-export default function PurchaseOrders() {
+export default function PurchaseOrders({ documentMode = false }: { documentMode?: boolean } = {}) {
   const { t, language, translateError } = useTranslation();
   const { user } = useSession();
   const l = (en: string, it: string) => language === "it" ? it : en;
@@ -52,6 +53,10 @@ export default function PurchaseOrders() {
   const [statusFilter, setStatusFilter] = useState("");
   const [params, setParams] = useSearchParams();
   const linkedId = params.get("receiptOrder");
+  const orderLink = params.get("order");
+  const newDocument = params.get("newDocument") === "1";
+  const editDocument = params.get("editDocument") === "1";
+  const docMode=documentMode || newDocument || editDocument || params.get("documentMode")==="1";
   const warehouseReceive = params.get("warehouseReceive") === "1" && canStock && hasAction("procurement.receive");
   const [id, setId] = useState<number | null>(null);
   const allowedStates = warehouseReceive ? ["ordered", "partially_received"] : states;
@@ -59,16 +64,18 @@ export default function PurchaseOrders() {
   const query = new URLSearchParams({ page: String(page), ...(supplierFilter && { supplier_id: supplierFilter }), ...(effectiveStatus && { status: effectiveStatus }), ...(warehouseReceive && { receivable: "1" }) });
   const list = useApiResource<Page<PurchaseOrder>>("/purchase-orders?" + query);
   const suppliers = useApiResource<Page<Supplier>>(has("suppliers.read") ? pageUrl("/suppliers", { active: "1" }) : null);
-  const selectedId = id ?? (canStock && hasAction("procurement.receive") && linkedId && /^\d+$/.test(linkedId) ? Number(linkedId) : null);
-  const clearReceiptLink = () => setParams(current => {
+  const selectedId = newDocument ? null : (orderLink && /^\d+$/.test(orderLink) && Number.isSafeInteger(Number(orderLink)) && Number(orderLink)>0 ? Number(orderLink) : id ?? (canStock && hasAction("procurement.receive") && linkedId && /^\d+$/.test(linkedId) ? Number(linkedId) : null));
+  const clearDocumentLink = (all=false) => setParams(current => {
     const next = new URLSearchParams(current);
-    next.delete("receiptOrder");
+    next.delete("newDocument"); next.delete("editDocument");
+    if(all){next.delete("receiptOrder");next.delete("order");}
     return next;
   }, { replace: true });
-  const indexActions = <>{canCreate && !warehouseReceive && <PurchaseOrderDraft suppliers={suppliers.data?.data ?? []} supplierError={suppliers.error} onSaved={newId=>{setId(newId);list.reload();}} />}<button type="button" disabled={list.loading} onClick={list.reload}>{t("common.refresh")}</button></>;
-  if (selectedId !== null) return <PurchaseOrderDetail key={selectedId} id={selectedId} canWrite={canWrite} canStock={canStock} canCost={canCost} canAccounting={canAccounting} reviewedMode={warehouseReceive} receiveInDialog={warehouseReceive || (id === null && linkedId !== null)} onBack={() => {setId(null);if(linkedId) clearReceiptLink();list.reload();}} onChange={list.reload} />;
+  const indexActions = <>{canCreate && !warehouseReceive && <PurchaseOrderDraft suppliers={suppliers.data?.data ?? []} supplierError={suppliers.error} initialOpen={newDocument} documentMode={docMode} onClosed={()=>{if(newDocument)clearDocumentLink();}} onSaved={newId=>{setId(newId);clearDocumentLink(true);list.reload();}} />}<button type="button" disabled={list.loading} onClick={list.reload}>{t("common.refresh")}</button></>;
+  if (selectedId !== null) return <PurchaseOrderDetail key={selectedId} id={selectedId} canWrite={canWrite} canStock={canStock} canCost={canCost} canAccounting={canAccounting} reviewedMode={warehouseReceive} receiveInDialog={warehouseReceive || (id === null && linkedId !== null)} documentMode={docMode} editDocument={editDocument} onCloseEditor={()=>clearDocumentLink()} suppliers={suppliers.data?.data ?? []} supplierError={suppliers.error} onBack={() => {setId(null);clearDocumentLink(true);list.reload();}} onChange={list.reload} />;
   const supplierOptions = [...new Map([...(suppliers.data?.data ?? []), ...(list.data?.data ?? []).map(po => po.supplier)].map(s => [s.id, s])).values()];
   return <div className="purchase-order-desk">
+    {docMode && !documentMode && <Link className="crm-inventory-command" to="/documents?view=business&type=purchase_order">{l("Back to Documents","Torna ai documenti")}</Link>}
     {warehouseReceive && <p role="status">{l("Select an outstanding purchase order to review and receive stock.", "Seleziona un ordine di acquisto in sospeso per verificare e ricevere le scorte.")}</p>}
     <div className="po-fields">
       <Field label={k("supplier")}><select value={supplierFilter} onChange={e=>{setSupplierFilter(e.target.value);setPage(1);}}><option value="">{l("All suppliers","Tutti i fornitori")}</option>{supplierOptions.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
@@ -93,75 +100,146 @@ function Actions({ children }: { children: ReactNode }) {
   return <InventoryActions>{body}</InventoryActions>;
 }
 
-function PurchaseOrderDraft({ suppliers, supplierError, onSaved }: {
-  suppliers: Supplier[]; supplierError: string; onSaved: (id: number) => void;
+type DraftLine = Line & { name?: string; currency?: string; decimals?: number };
+
+const decimalAmount = (minor:number, digits:number) => (minor/10**digits).toFixed(digits);
+const paymentMethods = [["","—"],["bank_transfer","Bank transfer"],["cash","Cash"],["card","Card"],["cheque","Cheque"],["direct_debit","Direct debit"],["rid_sdd","RID / SDD"],["riba","Ri.Ba. / Bank collection"],["cash_on_delivery","Cash on delivery"],["other","Other"]] as const;
+function PurchaseOrderDraft({ suppliers, supplierError, onSaved, initialOpen=false, documentMode=false, order, onClosed, disabled=false }: {
+  suppliers: Supplier[]; supplierError: string; onSaved: (id: number, version: number) => void;
+  initialOpen?: boolean; documentMode?: boolean; order?: OrderDetail; onClosed?:()=>void; disabled?:boolean;
 }) {
   const { t, translateError, language } = useTranslation();
+  const { user }=useSession();
   const k = (key: string) => t("inventoryOps." + key);
   const l = (en: string, it: string) => language === "it" ? it : en;
-  const [open, setOpen] = useState(false);
+  const canAccounting=!!user?.permissions.includes("financial.accounting");
+  const [open, setOpen] = useState(initialOpen);
+  useEffect(()=>{if(initialOpen&&!disabled)setOpen(true);},[initialOpen,disabled]);
   const locations = useApiResource<{data:Location[]}>(open ? "/stock-locations" : null);
-  const products = useApiResource<Page<Product>>(open ? pageUrl("/products",{status:"active",per_page:"100"}) : null);
-  const [draft, setDraft] = useState(emptyLine);
-  const [lines, setLines] = useState<Line[]>([]);
-  const [supplier, setSupplier] = useState("");
-  const [location, setLocation] = useState("");
-  const [expected, setExpected] = useState("");
+  const [productSearch,setProductSearch]=useState("");
+  const products = useApiResource<Page<Product>>(open ? pageUrl("/products",{per_page:"100",...(productSearch.trim()?{search:productSearch.trim()}: {})}) : null);
+  const selectableProducts=products.data?.data.filter(p=>p.status==="draft"||p.status==="active")??[];
+  const existingLines=():DraftLine[]=>order?.items.map(x=>({product_id:x.product_id,quantity:x.ordered_quantity,unit_cost:decimalAmount(x.unit_cost_minor??0,x.price_decimals),description:x.description??x.product_name,vat_basis_points:x.vat_basis_points??null,name:x.product_name,currency:x.currency??x.product?.currency,decimals:x.price_decimals}))??[];
+  const [draft, setDraft] = useState<DraftLine>(emptyLine);
+  const [editLine,setEditLine]=useState<number|null>(null);
+  const [lines, setLines] = useState<DraftLine[]>(existingLines);
+  const [supplier, setSupplier] = useState(order?String(order.supplier_id):"");
+  const [location, setLocation] = useState(order?String(order.location_id):"");
+  const [expected, setExpected] = useState(date(order?.expected_on));
+  const [documentOn,setDocumentOn]=useState(date(order?.document_on)||shopCalendarToday(user?.shop?.timezone));
+  const [notes,setNotes]=useState(order?.notes??"");
+  const [companyVat,setCompanyVat]=useState(order?.company_snapshot?.vat_number??"");
+  const [companyTax,setCompanyTax]=useState(order?.company_snapshot?.tax_code??"");
+  const [method,setMethod]=useState(order?.payment_method??"");
+  const [terms,setTerms]=useState(order?.payment_terms??"");
+  const [due,setDue]=useState(date(order?.payment_due_on));
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
   const request = useRef<{ fingerprint:string; key:string } | null>(null);
   const [error, setError] = useState("");
-  const canAdd = !busy && !!draft.product_id && !!draft.unit_cost.trim() && draft.unit_cost.length<=24 && Number.isInteger(draft.quantity) && draft.quantity>=1 && draft.quantity<=1000000 && lines.length<100 && !lines.some(line=>line.product_id===draft.product_id);
-  const canSave = !busy && !!supplier && !!location && lines.length>0;
+  const currency=user?.shop?.currency??"EUR";
+  const decimals=new Intl.NumberFormat(language,{style:"currency",currency}).resolvedOptions().maximumFractionDigits??2;
+  const quantityValid=Number.isInteger(draft.quantity) && draft.quantity>=1 && draft.quantity<=1000000;
+  const moneyPattern=new RegExp("^\\d{1,10}"+(decimals?"(?:\\.\\d{1,"+decimals+"})?":"")+"$");
+  const maxAmount=9000000000000n;
+  function lineAmounts(line:DraftLine) {
+    if(!moneyPattern.test(line.unit_cost)||!Number.isInteger(line.quantity)||line.quantity<1||line.quantity>1000000)return null;
+    const [whole,fraction=""]=line.unit_cost.split(".");
+    const unit=BigInt(whole)*10n**BigInt(decimals)+BigInt(fraction.padEnd(decimals,"0")||"0");
+    const net=unit*BigInt(line.quantity);
+    if(line.vat_basis_points!=null&&(!Number.isInteger(line.vat_basis_points)||line.vat_basis_points<0||line.vat_basis_points>10000))return null;
+    const vat=line.vat_basis_points==null?null:(net*BigInt(line.vat_basis_points)+5000n)/10000n;
+    if(net+(vat??0n)>maxAmount)return null;
+    return {net,vat};
+  }
+  const amounts=lines.map(lineAmounts);
+  const totalNetBig=amounts.reduce((sum,x)=>sum+(x?.net??0n),0n);
+  const totalVatBig=amounts.reduce((sum,x)=>sum+(x?.vat??0n),0n);
+  const canAdd = !busy && !!draft.product_id && !!lineAmounts(draft) && quantityValid && (editLine!==null || lines.length<100) && !lines.some((line,i)=>i!==editLine&&line.product_id===draft.product_id);
+  const canSave = !busy && !!supplier && !!location && !!documentOn && lines.length>0 && amounts.every(Boolean) && totalNetBig+totalVatBig<=maxAmount && editLine===null && !draft.product_id && (!due||due>=documentOn);
   function changeOpen(next: boolean) {
     if (!next && lock.current) return;
     if (next) {
-      setDraft(emptyLine); setLines([]); setSupplier(""); setLocation(""); setExpected(""); setError("");
+      setDraft(emptyLine);setEditLine(null);setProductSearch("");setLines(existingLines());setSupplier(order?String(order.supplier_id):"");setLocation(order?String(order.location_id):"");setExpected(date(order?.expected_on));setDocumentOn(date(order?.document_on)||shopCalendarToday(user?.shop?.timezone));setNotes(order?.notes??"");setCompanyVat(order?.company_snapshot?.vat_number??"");setCompanyTax(order?.company_snapshot?.tax_code??"");setMethod(order?.payment_method??"");setTerms(order?.payment_terms??"");setDue(date(order?.payment_due_on));setError("");
       request.current = null;
-    }
+    } else onClosed?.();
     setOpen(next);
   }
   async function save() {
     if (!canSave || lock.current) return;
-    const body={supplier_id:Number(supplier),location_id:Number(location),expected_on:expected||null,items:lines};
+    const body={supplier_id:Number(supplier),location_id:Number(location),expected_on:expected||null,document_on:documentOn,notes:notes||null,company_identity:{vat_number:companyVat||null,tax_code:companyTax||null},...(canAccounting?{payment_method:method||null,payment_terms:terms||null,payment_due_on:due||null}:{}),items:lines.map(({product_id,quantity,unit_cost,description,vat_basis_points})=>({product_id,quantity,unit_cost,description:description||null,vat_basis_points:vat_basis_points??null}))};
     const fingerprint=JSON.stringify(body);
     if(request.current?.fingerprint!==fingerprint) request.current={fingerprint,key:crypto.randomUUID()};
     lock.current=true; setBusy(true); setError("");
     try {
-      const result=await api.post<{data:PurchaseOrder}>("/purchase-orders",{...body,creation_key:request.current.key});
-      toast.success(k("purchaseOrderCreated")); setOpen(false); onSaved(result.data.id);
+      const result=order
+        ? await api.request<{data:PurchaseOrder}>("/purchase-orders/"+order.id,{method:"PATCH",body:JSON.stringify({...body,version:order.version})})
+        : await api.post<{data:PurchaseOrder}>("/purchase-orders",{...body,creation_key:request.current.key});
+      toast.success(order?k("purchaseOrderUpdated"):k("purchaseOrderCreated")); setOpen(false); onSaved(result.data.id,result.data.version);
     } catch(e) { setError(e instanceof Error ? translateError(e.message) : k("purchaseOrderCreateFailed")); }
     finally { lock.current=false; setBusy(false); }
   }
+  const company=order?.company_snapshot??user?.shop;
+  const supplierOptions=[...new Map([...suppliers,...(order?[order.supplier]:[])].map(x=>[x.id,x])).values()];
+  const selectedSupplier=supplierOptions.find(x=>x.id===Number(supplier));
+  const supplierIdentity=order?.supplier_id===Number(supplier)&&order?.supplier_snapshot?order.supplier_snapshot:selectedSupplier;
+  const totalNet=Number(totalNetBig);
+  const ratesKnown=lines.length>0&&amounts.every(x=>x?.vat!=null);
+  const totalVat=Number(totalVatBig);
+  const title=order?(documentMode?l("Edit Document","Modifica documento"):l("Edit purchase order","Modifica ordine di acquisto")):documentMode?l("New Document","Nuovo documento"):k("newPurchaseOrder");
   return <Dialog open={open} onOpenChange={changeOpen}>
-    <DialogTrigger asChild><button type="button" className="crm-inventory-command"><Plus aria-hidden="true" />{k("newPurchaseOrder")}</button></DialogTrigger>
-    <DialogContent className="crm-procurement-dialog crm-procurement-dialog-wide purchase-order-desk">
-      <DialogHeader><DialogTitle>{k("newPurchaseOrder")}</DialogTitle><DialogDescription>{k("newPurchaseOrderDescription")}</DialogDescription></DialogHeader>
+    <DialogTrigger asChild><button type="button" disabled={disabled} className="crm-inventory-command">{!order&&<Plus aria-hidden="true" />}{title}</button></DialogTrigger>
+    <DialogContent className="crm-procurement-dialog crm-procurement-dialog-wide purchase-order-desk po-document-dialog">
+      <DialogHeader><DialogTitle>{title}{documentMode?" / "+k("purchaseOrders"):""}</DialogTitle><DialogDescription>{l("Save a purchase-order draft without updating stock or creating a payable.","Salva una bozza senza aggiornare le scorte o creare un debito.")}</DialogDescription></DialogHeader>
       <div className="crm-procurement-dialog-body">
     {(error || supplierError || locations.error || products.error) && <p role="alert">{error || translateError(supplierError || locations.error || products.error)}</p>}
     <fieldset disabled={busy}>
+      <Section title={l("Document identification","Identificazione documento")}>
       <div className="po-fields">
-        <Field label={k("supplier")}><select value={supplier} onChange={e=>setSupplier(e.target.value)}><option value="">{t("common.dash")}</option>{suppliers.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
-        <Field label={k("receiveIntoLocation")}><select value={location} onChange={e=>setLocation(e.target.value)}><option value="">{t("common.dash")}</option>{locations.data?.data.filter(loc=>loc.active).map(loc=><option key={loc.id} value={loc.id}>{loc.name} ({loc.code})</option>)}</select></Field>
+        <Field label={l("Document number","Numero documento")}><output>{order?.number??l("Assigned when saved","Assegnato al salvataggio")}</output></Field>
+        <Field label={l("Document date","Data documento")}><input type="date" value={documentOn} onChange={e=>setDocumentOn(e.target.value)}/></Field>
+        <Field label={k("supplier")}><select aria-label={k("supplier")} value={supplier} onChange={e=>setSupplier(e.target.value)}><option value="">{t("common.dash")}</option>{supplierOptions.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
+        <Field label={k("receiveIntoLocation")}><select aria-label={k("receiveIntoLocation")} value={location} onChange={e=>setLocation(e.target.value)}><option value="">{t("common.dash")}</option>{locations.data?.data.filter(loc=>loc.active).map(loc=><option key={loc.id} value={loc.id}>{loc.name} ({loc.code})</option>)}</select></Field>
         <Field label={k("expected")}><input type="date" value={expected} onChange={e=>setExpected(e.target.value)}/></Field>
-        <Field label={k("product")}><select value={draft.product_id || ""} onChange={e=>setDraft({...draft,product_id:Number(e.target.value)})}><option value="">{t("common.dash")}</option>{products.data?.data.map(p=><option key={p.id} value={p.id}>{p.name} · {p.sku}</option>)}</select></Field>
+      </div></Section>
+      <Section title={l("Company and supplier details","Dati azienda e fornitore")}><div className="po-fields">
+        <Field label={l("Company name","Ragione sociale")}><output>{company?.name??"—"}</output></Field>
+        <Field label={l("Company address","Indirizzo azienda")}><output>{[company?.address_line1,company?.address_line2,company?.postal_code,company?.city,company?.country].filter(Boolean).join(", ")||"—"}</output></Field>
+        <Field label={l("Company VAT number (if known)","Partita IVA azienda (se nota)")}><input maxLength={32} value={companyVat} onChange={e=>setCompanyVat(e.target.value)}/></Field>
+        <Field label={l("Company tax code (if known)","Codice fiscale azienda (se noto)")}><input maxLength={32} value={companyTax} onChange={e=>setCompanyTax(e.target.value)}/></Field>
+        <Field label={l("Supplier address","Indirizzo fornitore")}><output>{supplierIdentity?.address??"—"}</output></Field>
+        <Field label={l("Supplier VAT / tax code","Partita IVA / codice fiscale fornitore")}><output>{[supplierIdentity?.vat_number,supplierIdentity?.tax_code].filter(Boolean).join(" / ")||"—"}</output></Field>
+      </div></Section>
+      <Section title={l("Product items","Righe prodotto")}><div className="po-fields">
+        <Field label={l("Search products by name or SKU","Cerca prodotti per nome o SKU")}><input type="search" maxLength={150} value={productSearch} onChange={e=>setProductSearch(e.target.value)}/></Field>
+        <Field label={k("product")}><select aria-label={k("product")} value={draft.product_id || ""} onChange={e=>{const next=selectableProducts.find(x=>x.id===Number(e.target.value));setDraft({...draft,product_id:Number(e.target.value),name:next?.name,description:next?.name??"",currency:next?.currency,decimals:next?.price_decimals});}}><option value="">{t("common.dash")}</option>{draft.product_id&&!selectableProducts.some(p=>p.id===draft.product_id)&&<option value={draft.product_id}>{draft.name??draft.product_id}</option>}{selectableProducts.map(p=><option key={p.id} value={p.id}>{p.name} · {p.sku}{p.status==="draft"?" ("+l("Draft","Bozza")+")":""}</option>)}</select></Field>
+        <Field label={l("Description","Descrizione")}><input maxLength={1000} value={draft.description??""} onChange={e=>setDraft({...draft,description:e.target.value})}/></Field>
         <Field label={k("quantity")}><input type="number" min={1} max={1000000} value={draft.quantity || ""} onChange={e=>setDraft({...draft,quantity:Number(e.target.value)})}/></Field>
         <Field label={k("unitNetCost")}><input value={draft.unit_cost} inputMode="decimal" maxLength={24} onChange={e=>setDraft({...draft,unit_cost:e.target.value})}/></Field>
+        <Field label={l("VAT %","IVA %")}><input type="number" min={0} max={100} step=".01" placeholder={l("Not specified","Non specificata")} value={draft.vat_basis_points==null?"":draft.vat_basis_points/100} onChange={e=>setDraft({...draft,vat_basis_points:e.target.value===""?null:Math.round(Number(e.target.value)*100)})}/></Field>
       </div>
-      <div className="crm-procurement-inline-actions"><Button type="button" variant="outline" size="sm" disabled={!canAdd} onClick={()=>{setLines(all=>[...all,draft]);setDraft(emptyLine);}}>{k("addLine")}</Button></div>
-      <Grid label={l("Draft items","Righe della bozza")} headers={[k("product"),k("quantity"),k("cost"),t("desktop.actions")]}>
-        {lines.map(line=><tr key={line.product_id}><td>{products.data?.data.find(p=>p.id===line.product_id)?.name ?? line.product_id}</td><td>{line.quantity}</td><td>{line.unit_cost}</td><td><button type="button" onClick={()=>setLines(all=>all.filter(item=>item.product_id!==line.product_id))}>{k("remove")}</button></td></tr>)}
+      <div className="crm-procurement-inline-actions"><Button type="button" variant="outline" size="sm" disabled={!canAdd || (draft.vat_basis_points!=null&&(draft.vat_basis_points<0||draft.vat_basis_points>10000))} onClick={()=>{setLines(all=>editLine===null?[...all,draft]:all.map((x,i)=>i===editLine?draft:x));setDraft(emptyLine);setEditLine(null);}}>{editLine===null?k("addLine"):l("Save line","Salva riga")}</Button>{draft.product_id!==0&&<Button type="button" size="sm" variant="outline" onClick={()=>{setDraft(emptyLine);setEditLine(null);}}>{l("Clear line","Annulla riga")}</Button>}</div>
+      <Grid label={l("Draft items","Righe della bozza")} headers={[k("product"),l("Description","Descrizione"),k("quantity"),k("cost"),l("VAT %","IVA %"),l("Net","Netto"),l("Gross","Lordo"),t("desktop.actions")]}>
+        {lines.map((line,i)=>{const a=amounts[i];const net=Number(a?.net??0n),vat=a?.vat==null?null:Number(a.vat);return <tr key={line.product_id}><td>{line.name??products.data?.data.find(p=>p.id===line.product_id)?.name??line.product_id}</td><td>{line.description}</td><td>{line.quantity}</td><td>{line.unit_cost}</td><td>{line.vat_basis_points==null?"—":line.vat_basis_points/100}</td><td>{money(net,decimals,language,currency)}</td><td>{vat===null?"—":money(net+vat,decimals,language,currency)}</td><td><button type="button" disabled={editLine!==null} onClick={()=>{setDraft(line);setEditLine(i);}}>{l("Edit line","Modifica riga")}</button>{" "}<button type="button" disabled={editLine!==null} onClick={()=>setLines(all=>all.filter((_,index)=>i!==index))}>{k("remove")}</button></td></tr>})}
       </Grid>
+      <div className="po-fields"><Field label={l("Net total","Totale netto")}><output>{money(totalNet,decimals,language,currency)}</output></Field><Field label={l("VAT total","Totale IVA")}><output>{ratesKnown?money(totalVat,decimals,language,currency):"—"}</output></Field><Field label={l("Gross total","Totale lordo")}><output>{ratesKnown?money(totalNet+totalVat,decimals,language,currency):"—"}</output></Field></div>
+      </Section>
+      {canAccounting&&<Section title={l("Planned payment terms (not a payable)","Termini di pagamento previsti (non debito)")}><div className="po-fields">
+        <Field label={l("Payment method","Metodo di pagamento")}><select aria-label={l("Payment method","Metodo di pagamento")} value={method} onChange={e=>setMethod(e.target.value)}>{paymentMethods.map(([key,label],i)=><option key={key} value={key}>{language==="it"?["—","Bonifico","Contanti","Carta","Assegno","Addebito diretto","RID / SDD","Ri.Ba.","Contrassegno","Altro"][i]:label}</option>)}</select></Field>
+        <Field label={l("Payment terms","Termini di pagamento")}><input maxLength={120} value={terms} onChange={e=>setTerms(e.target.value)}/></Field>
+        <Field label={l("Planned due date","Scadenza prevista")}><input type="date" min={documentOn} value={due} onChange={e=>setDue(e.target.value)}/></Field>
+      </div><p>{l("Actual due dates come from the supplier invoice after receipt.","Le scadenze effettive derivano dalla fattura fornitore dopo la ricezione.")}</p></Section>}
+      <Field label={l("Notes","Note")}><textarea maxLength={4000} rows={2} value={notes} onChange={e=>setNotes(e.target.value)}/></Field>
     </fieldset>
     </div>
     <DialogFooter>
       <Button type="button" size="sm" variant="outline" disabled={busy} onClick={()=>changeOpen(false)}>{k("cancel")}</Button>
-      <Button type="button" size="sm" disabled={!canSave} onClick={()=>void save()}>{k("createDraft")}</Button>
+      <Button type="button" size="sm" disabled={!canSave} onClick={()=>void save()}>{documentMode?l("Save Document","Salva documento"):order?l("Save purchase order","Salva ordine di acquisto"):k("createDraft")}</Button>
     </DialogFooter>
   </DialogContent></Dialog>;
 }
-function PurchaseOrderDetail({ id, canWrite, canStock, canCost, canAccounting, reviewedMode, receiveInDialog, onBack, onChange }: {
-  id:number; canWrite:boolean; canStock:boolean; canCost:boolean; canAccounting:boolean; reviewedMode:boolean; receiveInDialog:boolean; onBack:()=>void; onChange:()=>void;
+function PurchaseOrderDetail({ id, canWrite, canStock, canCost, canAccounting, reviewedMode, receiveInDialog, documentMode, editDocument, suppliers, supplierError, onCloseEditor, onBack, onChange }: {
+  id:number; canWrite:boolean; canStock:boolean; canCost:boolean; canAccounting:boolean; reviewedMode:boolean; receiveInDialog:boolean; documentMode:boolean; editDocument:boolean; suppliers:Supplier[]; supplierError:string; onCloseEditor:()=>void; onBack:()=>void; onChange:()=>void;
 }) {
   const { t, translateError, language }=useTranslation();
   const k=(key:string)=>t("inventoryOps."+key);
@@ -169,6 +247,7 @@ function PurchaseOrderDetail({ id, canWrite, canStock, canCost, canAccounting, r
   const { user } = useSession();
   const hasAction = (action: string) => !user?.role?.startsWith("operator_") || user.permissions.includes(action);
   const canReceive = canStock && hasAction("procurement.receive");
+  const canEdit = canWrite && canCost && hasAction("procurement.edit") && ["suppliers.read","stock.read","products.read"].every(x=>user?.permissions.includes(x));
   const canReturn = canStock && hasAction("procurement.return");
   const details=useApiResource<{data:OrderDetail}>("/purchase-orders/"+id);
   const po=details.data?.data;
@@ -180,7 +259,7 @@ function PurchaseOrderDetail({ id, canWrite, canStock, canCost, canAccounting, r
   const [scan, setScan] = useState("");
   const [scanFeedback, setScanFeedback] = useState<{ text: string; error: boolean }>();
   const [checked, setChecked] = useState(false);
-  const receiptToday = new Date().toLocaleDateString("sv-SE");
+  const receiptToday = shopCalendarToday(user?.shop?.timezone);
   const [ddtEnabled,setDdtEnabled]=useState(false);
   const [ddt,setDdt]=useState({number:"",document_date:receiptToday,received_on:receiptToday,notes:""});
   const validDdt=!ddtEnabled || Boolean(ddt.number.trim() && ddt.document_date && ddt.received_on && ddt.document_date<=ddt.received_on && ddt.received_on<=receiptToday);
@@ -302,7 +381,9 @@ function PurchaseOrderDetail({ id, canWrite, canStock, canCost, canAccounting, r
     <Field label={k("receiveIntoLocation")}><output>{po.location.name}</output></Field>
   </fieldset>);
   return <div className="purchase-order-desk">
+    {documentMode && <Link className="crm-inventory-command" to="/documents?view=business&type=purchase_order">{l("Back to Documents","Torna ai documenti")}</Link>}
     <Actions>
+      {canEdit && po?.status==="draft" && <PurchaseOrderDraft key={po.version} order={po} disabled={blocked} suppliers={suppliers} supplierError={supplierError} initialOpen={editDocument} documentMode={documentMode} onClosed={onCloseEditor} onSaved={(_,version)=>{setRequiredVersion(version);onCloseEditor();details.reload();onChange();}}/>}
       {canWrite && hasAction("procurement.edit") && po?.status==="draft" && <button type="button" disabled={blocked} onClick={()=>void mutate("transition",{action:"order"},k("purchaseOrderUpdated"))}>{l("Mark ordered","Segna come ordinato")}</button>}
       {canWrite && hasAction("procurement.archive") && po && ["draft","ordered"].includes(po.status) && <button type="button" disabled={blocked} onClick={()=>void mutate("transition",{action:"cancel"},k("purchaseOrderUpdated"))}>{k("cancel")}</button>}
       {receivable && mode==="receive" && !showReceiptDialog && <button type="button" disabled={blocked} onClick={()=>{setReceipt({});setReceiptSource(null);setReceivingMethod("scan");setAssisted(true);setReceiptDialogOpen(true);}}>{l("Scan or match a receipt","Scansiona o abbina una ricezione")}</button>}
@@ -316,6 +397,12 @@ function PurchaseOrderDetail({ id, canWrite, canStock, canCost, canAccounting, r
     {details.loading && <CrmLoading label={k("loadingPurchaseOrder")} />}
     {!po ? null : <>
       <div className="po-fields"><Field label={k("order")}><output>{po.number}</output></Field><Field label={k("supplier")}><output>{po.supplier.name}</output></Field><Field label={k("location")}><output>{po.location.name}</output></Field><Field label={k("status")}><output>{status(t,po.status)}</output></Field>{canAccounting && <Field label={k("invoice")}><output>{status(t,"invoice_"+po.invoice_status)}</output></Field>}</div>
+      {po.document_on&&<Section title={l("Purchase-order document details","Dettagli documento ordine")}>
+        <div className="po-fields"><Field label={l("Document date","Data documento")}><output>{date(po.document_on)}</output></Field><Field label={l("Company","Azienda")}><output>{po.company_snapshot?.name??"—"}</output></Field><Field label={l("Company address","Indirizzo azienda")}><output>{[po.company_snapshot?.address_line1,po.company_snapshot?.address_line2,po.company_snapshot?.postal_code,po.company_snapshot?.city,po.company_snapshot?.country].filter(Boolean).join(", ")||"—"}</output></Field><Field label={l("Company VAT / tax code","Partita IVA / codice fiscale azienda")}><output>{[po.company_snapshot?.vat_number,po.company_snapshot?.tax_code].filter(Boolean).join(" / ")||"—"}</output></Field><Field label={l("Supplier details","Dati fornitore")}><output>{[po.supplier_snapshot?.name,po.supplier_snapshot?.address,po.supplier_snapshot?.vat_number,po.supplier_snapshot?.tax_code].filter(Boolean).join(" · ")||"—"}</output></Field>
+        {canAccounting&&<><Field label={l("Planned payment method","Metodo previsto")}><output>{po.payment_method??"—"}</output></Field><Field label={l("Planned payment terms","Termini previsti")}><output>{po.payment_terms??"—"}</output></Field><Field label={l("Planned due date","Scadenza prevista")}><output>{date(po.payment_due_on)||"—"}</output></Field></>}
+        {canCost&&[["Net total","Totale netto",po.net_minor],["VAT total","Totale IVA",po.vat_minor],["Gross total","Totale lordo",po.gross_minor]].map(([en,it,value])=><Field key={String(en)} label={l(String(en),String(it))}><output>{typeof value==="number"?money(value,po.document_price_decimals??2,language,po.document_currency??"EUR"):"—"}</output></Field>)}
+        <Field label={l("Notes","Note")}><output>{po.notes??"—"}</output></Field></div>
+      </Section>}
       <nav className="po-buttons po-tabs" aria-label={k("purchaseOrders")}>
         <button type="button" disabled={busy} aria-pressed={mode==="receive"} onClick={()=>setMode("receive")}>{l("Receipt and traceability","Ricezione e tracciabilità")}</button>
         <button type="button" disabled={busy} aria-pressed={mode==="batches"} onClick={()=>setMode("batches")}>{l("Batches and returns","Lotti e resi")}</button>
@@ -323,8 +410,8 @@ function PurchaseOrderDetail({ id, canWrite, canStock, canCost, canAccounting, r
       </nav>
       {mode==="receive" && <Section title={l("Receipt and traceability","Ricezione e tracciabilità")}>
         <p>{k("purchaseOrderReceiptDescription")}</p>
-        <Grid label={l("Purchase order items","Righe ordine di acquisto")} headers={[k("product"),l("Ordered","Ordinato"),l("Received","Ricevuto"),l("Outstanding","Residuo"),...(canCost ? [k("unitNetCost")] : []),l("Batches","Lotti")]}>
-          {po.items.map(line=><tr key={line.id}><th scope="row">{line.product_name} · {line.product_sku}</th><td>{line.ordered_quantity}</td><td>{line.received_quantity}</td><td>{remaining(line)}</td>{canCost && <td>{typeof line.unit_cost_minor === "number" ? money(line.unit_cost_minor,line.price_decimals,language) : t("common.dash")}</td>}<td>{line.batches?.length ? line.batches.map(batch=><div key={batch.id}><button type="button" onClick={()=>{setTarget({batchId:batch.id,lineId:line.id});setQuantity(1);setReason(t("inventoryOps.supplierReturnReason"));setMode("batches");}}>{batch.lot_number}</button> {date(batch.expires_on)}</div>) : t("common.dash")}</td></tr>)}
+        <Grid label={l("Purchase order items","Righe ordine di acquisto")} headers={[k("product"),l("Description","Descrizione"),l("Ordered","Ordinato"),l("Received","Ricevuto"),l("Outstanding","Residuo"),...(canCost ? [k("unitNetCost"),l("VAT %","IVA %"),l("Gross","Lordo")] : []),l("Batches","Lotti")]}>
+          {po.items.map(line=><tr key={line.id}><th scope="row">{line.product_name} · {line.product_sku}</th><td>{line.description??line.product_name}</td><td>{line.ordered_quantity}</td><td>{line.received_quantity}</td><td>{remaining(line)}</td>{canCost && <><td>{typeof line.unit_cost_minor === "number" ? money(line.unit_cost_minor,line.price_decimals,language,line.currency??"EUR") : t("common.dash")}</td><td>{line.vat_basis_points==null?"—":line.vat_basis_points/100}</td><td>{line.gross_minor==null?"—":money(line.gross_minor,line.price_decimals,language,line.currency??"EUR")}</td></>}<td>{line.batches?.length ? line.batches.map(batch=><div key={batch.id}><button type="button" onClick={()=>{setTarget({batchId:batch.id,lineId:line.id});setQuantity(1);setReason(t("inventoryOps.supplierReturnReason"));setMode("batches");}}>{batch.lot_number}</button> {date(batch.expires_on)}</div>) : t("common.dash")}</td></tr>)}
         </Grid>
         {receivable && !showReceiptDialog && !reviewedMode && <div className="po-receipt">
           <h3 className="crm-home-band">{k("receive")}</h3>

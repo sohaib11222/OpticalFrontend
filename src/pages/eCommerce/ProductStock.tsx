@@ -1,5 +1,6 @@
 import { CrmLoading } from "@/components/ui/crm-loading";
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { api, useSession } from "@/auth/session";
 import { useTranslation } from "@/i18n";
@@ -156,7 +157,7 @@ export default function ProductStock({
                   {m.reason}
                 </TableCell>
                 <TableCell>
-                  {m.reversal ? (
+                  {m.subject_type === "stock_entry" && m.subject_id ? <Link to={"/warehouse/entries?entry=" + m.subject_id}>{t("nav.inventory")} #{m.subject_id}</Link> : m.reversal ? (
                     <span>
                       {t("products.reversedBy", { id: m.reversal.id })}
                     </span>

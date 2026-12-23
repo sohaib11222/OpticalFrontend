@@ -68,11 +68,14 @@ function EditProduct({ id }: { id: string }) {
     </>
   );
 }
-function ProductEditor({ product }: { product?: WarehouseProduct }) {
+export function ProductEditor({ product, stockEntry }: { product?: WarehouseProduct; stockEntry?: {
+  category: WarehouseCategory | ""; onCreated: (product: WarehouseProduct) => void; onCancel: () => void;
+} }) {
   const { t, translateError, language } = useTranslation();
   const { user } = useSession();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const embeddedEntry = Boolean(stockEntry);
   const local = (en: string, it: string) => warehouseCopy(language, en, it);
   const formPrice = (value: number | null | undefined) =>
     value == null ? "" : decimal(value, product?.price_decimals ?? 2);
@@ -89,6 +92,11 @@ function ProductEditor({ product }: { product?: WarehouseProduct }) {
       .then((categories) => {
         if (!current) return;
         if (!categories.data.length) {
+          if (embeddedEntry) {
+            setCheckingCategories(false);
+            toast.error(t("products.chooseCategory"));
+            return;
+          }
           navigate("/product-categories?notice=category-required", { replace: true });
           return;
         }
@@ -106,7 +114,7 @@ function ProductEditor({ product }: { product?: WarehouseProduct }) {
     return () => {
       current = false;
     };
-  }, [navigate, product, t, translateError]);
+  }, [navigate, product, t, translateError, embeddedEntry]);
   const form = useForm<Values>({
     defaultValues: {
       name: product?.name ?? "",
@@ -129,7 +137,7 @@ function ProductEditor({ product }: { product?: WarehouseProduct }) {
       category_id: product?.category_id ?? null,
       low_stock_threshold: product?.low_stock_threshold ?? 1,
       initial_quantity: 0,
-      warehouse_category: product ? readWarehouseCategory(product.warehouse_category) : readWarehouseCategory(searchParams.get("warehouse_category")),
+      warehouse_category: product ? readWarehouseCategory(product.warehouse_category) : stockEntry?.category || readWarehouseCategory(searchParams.get("warehouse_category")),
       warehouse_attributes: product?.warehouse_attributes ?? {},
       max_stock_threshold: product?.max_stock_threshold ?? null,
       minimum_selling_price: formPrice(product?.minimum_selling_price_minor),
@@ -248,14 +256,15 @@ function ProductEditor({ product }: { product?: WarehouseProduct }) {
                 tags: tags.split(",").map((tag) => tag.trim()).filter(Boolean),
                 ...(product
                   ? { version: product.version }
-                  : { initial_quantity, creation_key: key }),
+                  : { initial_quantity: stockEntry ? 0 : initial_quantity, creation_key: key }),
               }),
             },
           );
           toast.success(
             product ? t("products.productUpdated") : t("products.productCreated"),
           );
-          navigate("/products/" + r.data.id);
+          if (stockEntry && !product) stockEntry.onCreated(r.data);
+          else navigate("/products/" + r.data.id);
         } catch (e) {
           toast.error(
             e instanceof Error
@@ -290,8 +299,8 @@ function ProductEditor({ product }: { product?: WarehouseProduct }) {
       <aside className="crm-product-edit-rail">
         <h2 className="crm-product-edit-band">{t("nav.products")}</h2>
         <nav aria-label={t("nav.products")}>
-          <Link to={backToCatalog}>{t("nav.products")}</Link>
-          {user.permissions.includes("products.read") && <Link to="/product-categories">{t("products.productCategories")}</Link>}
+          {stockEntry ? <button type="button" onClick={stockEntry.onCancel}>{local("Return to stock entry", "Torna al carico merce")}</button> : <Link to={backToCatalog}>{t("nav.products")}</Link>}
+          {!stockEntry && user.permissions.includes("products.read") && <Link to="/product-categories">{t("products.productCategories")}</Link>}
         </nav>
         <h2 className="crm-product-edit-band">{t("home.context")}</h2>
         <p className="px-2 py-1 text-sm">{user.shop?.name}</p>
@@ -465,7 +474,7 @@ function ProductEditor({ product }: { product?: WarehouseProduct }) {
               <CardTitle>{t("nav.inventory")}</CardTitle>
             </CardHeader>
             <CardContent className="grid gap-4 md:grid-cols-2">
-              {!product &&
+              {!product && !stockEntry &&
                 user.permissions.includes("stock.write") &&
                 field("initial_quantity", t("products.openingQuantity"), {
                   number: true,
@@ -475,7 +484,7 @@ function ProductEditor({ product }: { product?: WarehouseProduct }) {
               })}
               {field("max_stock_threshold", local("Maximum stock level", "Scorta massima"), { number: true, optional: true })}
               <p className="md:col-span-2 text-sm text-muted-foreground">
-                {product
+                {stockEntry ? local("Opening quantity is zero. Stock changes only when the receipt is confirmed.", "Quantità iniziale zero. Le giacenze cambiano solo alla conferma del carico.") : product
                   ? t("products.existingStockNote")
                   : t("products.openingStockNote")}{" "}
                 {t("products.availableStockNote")}
@@ -487,11 +496,10 @@ function ProductEditor({ product }: { product?: WarehouseProduct }) {
         <section className="crm-product-edit-action">
           <h2 className="crm-product-edit-band">{t("desktop.actions")}</h2>
         <div className="flex gap-2">
+          {stockEntry ? <Button type="button" variant="outline" onClick={stockEntry.onCancel} disabled={form.formState.isSubmitting}>{t("common.cancel")}</Button> :
           <Button variant="outline" asChild>
-            <Link to={product ? "/products/" + product.id : backToCatalog}>
-              {t("common.cancel")}
-            </Link>
-          </Button>
+            <Link to={product ? "/products/" + product.id : backToCatalog}>{t("common.cancel")}</Link>
+          </Button>}
           <Button
             type="submit"
             disabled={form.formState.isSubmitting || !currency}
@@ -499,7 +507,7 @@ function ProductEditor({ product }: { product?: WarehouseProduct }) {
             {t("products.saveProduct")}
           </Button>
         </div>
-        {user.permissions.includes("stock.read") &&
+        {!stockEntry && user.permissions.includes("stock.read") &&
           <Link className="mx-2 my-1 inline-block underline" to={stockLocationLink}>{t("products.stockBalances")}</Link>}
         </section>
           <Card>

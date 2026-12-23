@@ -28,7 +28,8 @@ import { AdministrationDocuments, AdministrationSupplierSchedule, WarehouseSuppl
 import CustomerImports, {
   CustomerImportDetails,
 } from "@/pages/imports/CustomerImports";
-import FileManager from "@/pages/apps/FileManager";
+import NavbarDocuments from "@/pages/documents/NavbarDocuments";
+import StockEntries from "@/pages/eCommerce/StockEntries";
 import CalendarPage from "@/pages/apps/CalendarPage";
 import OpticalSheet from "@/pages/optical/OpticalSheet";
 import CustomerList from "@/pages/eCommerce/CustomerList";
@@ -103,6 +104,7 @@ export const router = createBrowserRouter(
                 { path: "/inventory/import-export", element: <WarehouseImportExport /> },
                 { path: "/inventory/labels", element: <WarehouseLabelPrinter /> },
                 { path: "/warehouse", element: <WarehouseEntry /> },
+                { path: "/warehouse/entries", element: <StockEntries /> },
                 { path: "/warehouse/deliveries", element: <WarehouseSupplierDeliveries /> },
                 { path: "/warehouse/lenses", element: <WarehouseLensSearch /> },
                 { path: "/warehouse/movements", element: <WarehouseMovements /> },
@@ -117,7 +119,7 @@ export const router = createBrowserRouter(
                   element: <CustomerImportDetails />,
                 },
                 { path: "/agenda", element: <CalendarPage /> },
-                { path: "/documents", element: <FileManager /> },
+                { path: "/documents", element: <NavbarDocuments /> },
                 { path: "/customers/:id", element: <CustomerDetails /> },
                 {
                   path: "/customers/:id/optical/:recordId/print",

@@ -1,3 +1,4 @@
+import {shopCalendarToday} from "@/lib/shop-calendar-date";
 import { useRef,useState } from "react";
 import { api,useSession } from "@/auth/session";
 import { useApiResource } from "@/hooks/use-api-resource";
@@ -16,7 +17,7 @@ export default function SupplierDeliveryAdvance({id,currency,decimals,canRecord,
  const [amount,setAmount]=useState(""),[paidOn,setPaidOn]=useState(""),[reference,setReference]=useState(""),[channel,setChannel]=useState("cash"),[reason,setReason]=useState(""),[error,setError]=useState(""),[busy,setBusy]=useState(false);
  const lock=useRef(false),key=useRef("");
  const money=(minor:number,c:string,d:number)=>new Intl.NumberFormat(language==="it"?"it-IT":"en-GB",{style:"currency",currency:c}).format(minor/10**d);
- const start=(a?:Advance)=>{setReverse(a??null);setAmount("");setPaidOn(new Date().toLocaleDateString("en-CA"));setReference("");setChannel("cash");setReason("");setError("");key.current=crypto.randomUUID();setOpen(true)};
+ const start=(a?:Advance)=>{setReverse(a??null);setAmount("");setPaidOn(shopCalendarToday(user?.shop?.timezone));setReference("");setChannel("cash");setReason("");setError("");key.current=crypto.randomUUID();setOpen(true)};
  const minor=Math.round(Number(amount)*10**decimals);
  const valid=/^\d+(\.\d+)?$/.test(amount)&&Number.isSafeInteger(minor)&&minor>0&&Math.abs(Number(amount)*10**decimals-minor)<1e-6;
  async function save(){if(lock.current||!write||!paidOn||(!reverse&&!valid)||(reverse&&!reason.trim()))return;lock.current=true;setBusy(true);setError("");try{if(reverse){await api.post(path+"/"+reverse.id+"/reverse",{version:reverse.version,creation_key:key.current,paid_on:paidOn,reason:reason.trim()})}else{await api.post(path,{delivery_id:id,amount_minor:minor,method:"cash_on_delivery",settlement_channel:channel,paid_on:paidOn,reference:reference.trim()||null,creation_key:key.current})}setOpen(false);list.reload();onChange()}catch(e){setError(e instanceof Error?translateError(e.message):l("Payment request failed","Pagamento non riuscito"))}finally{lock.current=false;setBusy(false)}}

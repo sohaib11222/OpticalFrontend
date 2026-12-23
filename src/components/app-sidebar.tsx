@@ -1,3 +1,4 @@
+import { canOpenDocuments } from "@/lib/documents-workspace-access";
 import { canAccessVerifiedAccount } from "../../../contracts/session";
 import { Link } from "react-router-dom";
 import {
@@ -54,7 +55,7 @@ export function AppSidebar({ onHoverChange, ...props }: Props) {
       { to: "/integrations/vista", label: "nav.vista", Icon: PlugZap, show: can("integrations.read") },
     ] },
     { label: "nav.groupRecords", items: [
-      { to: "/documents", label: "nav.documents", Icon: Files, show: can("files.read") },
+      { to: "/documents", label: "nav.documents", Icon: Files, show: can("files.read") || ((can("procurement.read")||can("financial.accounting")) && canOpenDocuments(user?.permissions)) },
       { to: "/customer-imports", label: "nav.customerImports", Icon: FileSpreadsheet, show: can("imports.read") },
       { to: "/support", label: "Support tickets", Icon: LifeBuoy, show: can("support.read") },
       { to: "/activity", label: "ops.audit", Icon: History, show: can("audit.read") },

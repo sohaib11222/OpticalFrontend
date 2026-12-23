@@ -1,3 +1,4 @@
+import { shopCalendarToday } from "@/lib/shop-calendar-date";
 import { cloneElement, useEffect, useRef, useState, type FormEvent, type ReactElement, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
@@ -11,6 +12,7 @@ import DocumentUpload from "@/pages/documents/DocumentUpload";
 import type { Page } from "../../../../contracts/customers";
 import type { PrivateDocument } from "../../../../contracts/documents";
 import "./business-document-register.css";
+import { decimalMinor, totalsFor, type EntryLine } from "./business-document-math";
 
 type Localize = (en: string, it: string) => string;
 type FieldType = "text" | "long_text" | "number" | "date" | "boolean";
@@ -19,14 +21,19 @@ type Template = { id: number; code: string; label: string; label_it: string; act
 type Source = { id: number; type: string; label: string; status: string; href: string; amount?: string | null; quantity?: number | null; currency?: string | null };
 type Value = string | number | boolean;
 type Attachment = { id: number; original_name: string };
+type Identity = { name: string; address?: string | null; vat_number?: string | null; fiscal_code?: string | null };
+type Party = Identity & { type: "none" | "customer" | "supplier" | "external"; id?: number | null };
+type DocumentLine = { reference?: string | null; description: string; quantity?: number | null; unit_price?: string | null; vat_basis_points?: number | null; net?: string | null; vat?: string | null; gross?: string | null; source_amount?: string | null };
+type PaymentDetails = { method?: string | null; terms?: string | null; due_on?: string | null; paid_on?: string | null };
+type DocumentDetails = { company: Identity; party?: Party | null; lines?: DocumentLine[]; payment?: PaymentDetails | null; totals?: {net:string;vat:string;gross:string} | null; source_derived?: boolean; company_from_source?: boolean; party_restricted?: boolean; lines_read_only?: boolean };
 type Record = {
   id: number; type: string; number: string; document_on: string; counterparty?: string | null; notes?: string | null;
-  amount?: string | number | null; currency?: string | null; source?: Source | null; attachment?: Attachment | null;
+  amount?: string | number | null; currency?: string | null; price_decimals?: number; details?: DocumentDetails | null; source?: Source | null; attachment?: Attachment | null;
   template?: Template | null; template_id?: number | null; template_values?: { [key: string]: Value } | null; version: number; status: string;
 };
 const base = "/administration/business-documents";
 const templateBase = "/administration/business-document-types";
-const today = () => new Date().toISOString().slice(0, 10);
+
 const names: { [key: string]: [string, string] } = {
   retail_invoice: ["Retail invoice", "Fattura al dettaglio"], wholesale_invoice: ["Wholesale invoice", "Fattura all’ingrosso"],
   sales_credit_note: ["Sales credit note", "Nota di credito vendite"], quotation: ["Quotation", "Preventivo"],
@@ -86,13 +93,32 @@ function TemplateValueFields({ fields, values, change, l, readOnly }: { fields: 
       : <input type={f.type === "number" ? "number" : f.type === "date" ? "date" : "text"} step={f.type === "number" ? "any" : undefined} required={f.required} disabled={readOnly} value={String(values[f.key] ?? "")} onChange={e => change(f.key, f.type === "number" && e.target.value !== "" ? Number(e.target.value) : e.target.value)} />}
   </Field>)}</>;
 }
-function DocumentEditor({ type, record, onClose, onSaved, l, has }: { type: string; record?: Record; onClose: () => void; onSaved: (id: number) => void; l: Localize; has: (p: string) => boolean }) {
+const emptyLine = (): EntryLine => ({reference:"",description:"",quantity:"1",unit_price:"",vat:""});
+function DocumentEditor({ type, record, onClose, onSaved, l, has, documentMode }: { type: string; record?: Record; onClose: () => void; onSaved: (id: number) => void; l: Localize; has: (p: string) => boolean; documentMode?: boolean }) {
   const { translateError } = useTranslation();
+  const { user } = useSession();
   const [number, setNumber] = useState(record?.number ?? "");
-  const [date, setDate] = useState(record?.document_on?.slice(0, 10) ?? today());
+  const [date, setDate] = useState(record?.document_on?.slice(0, 10) ?? shopCalendarToday(user?.shop?.timezone));
   const [party, setParty] = useState(record?.counterparty ?? "");
   const [notes, setNotes] = useState(record?.notes ?? "");
   const [amount, setAmount] = useState(record?.amount == null ? "" : String(record.amount));
+  const shop=user?.shop;
+  const currency=record?.currency ?? shop?.currency ?? "EUR";
+  const digits=record?.price_decimals ?? new Intl.NumberFormat("en",{style:"currency",currency}).resolvedOptions().maximumFractionDigits ?? 2;
+  const canPrice=salesTypes.includes(type)||has("financial.cost");
+  const [company,setCompany]=useState<Identity>(record?.details?.company ?? {name:shop?.name??"",address:[shop?.address_line1,shop?.address_line2,shop?.postal_code,shop?.city,shop?.country].filter(Boolean).join(", "),vat_number:"",fiscal_code:""});
+  const [partyIdentity,setPartyIdentity]=useState<Party>(record?.details?.party ?? {type:"external",name:record?.counterparty??"",address:"",vat_number:"",fiscal_code:""});
+  const [partySearch,setPartySearch]=useState("");
+  const [partyPage,setPartyPage]=useState(1);
+  const parties=useApiResource<{data: {id:number;name?:string;first_name?:string;last_name?:string;billing_name?:string;address?:string;billing_street_address?:string;billing_city?:string;billing_postal_code?:string;vat_number?:string;tax_code?:string;billing_vat_number?:string;billing_fiscal_code?:string}[];last_page?:number;meta?:{last_page:number}}>(partyIdentity.type==="customer"&&has("customers.read")?"/customers?"+qp({search:partySearch,page:partyPage,per_page:20,status:"active"}):partyIdentity.type==="supplier"&&has("suppliers.read")?"/suppliers?"+qp({search:partySearch,page:partyPage,kind:"supplier"}):null);
+  const [entryLines,setEntryLines]=useState<EntryLine[]>((record?.details?.lines??[]).map(line=>({reference:line.reference??"",description:line.description,quantity:String(line.quantity??1),unit_price:line.unit_price??"",vat:line.vat_basis_points==null?"":String(line.vat_basis_points/100)})));
+  const [payment,setPayment]=useState<PaymentDetails>(record?.details?.payment??{method:"",terms:"",due_on:""});
+  const lineTotals=totalsFor(entryLines,digits);
+  const changeLine=(index:number,key:keyof EntryLine,value:string)=>setEntryLines(old=>old.map((row,i)=>i===index?{...row,[key]:value}:row));
+  const changeIdentity=(key:keyof Identity,value:string)=>setCompany(old=>({...old,[key]:value}));
+  const masterParty=partyIdentity.type==="customer"||partyIdentity.type==="supplier";
+  const hiddenParty=!!record?.details?.party_restricted;
+  const hiddenLines=!!record?.details?.lines_read_only;
   const options = (sourceChoices[type] ?? []).filter(s => has(sourcePermission[s]));
   const [sourceType, setSourceType] = useState(record?.source?.type ?? options[0] ?? "");
   const [source, setSource] = useState<Source | null>(record?.source ?? null);
@@ -118,10 +144,16 @@ function DocumentEditor({ type, record, onClose, onSaved, l, has }: { type: stri
     event.preventDefault();
     if (locked.current) return;
     if (type === "receiving_report" && !source) { setError(l("Select a posted receipt first.", "Selezionare prima un carico confermato.")); return; }
+    if (!source && !hiddenLines && !lineTotals) {setError(l("Check line descriptions, quantities, pricing and VAT.","Controllare descrizioni, quantità, prezzi e IVA."));return;}
+    if (!source && masterParty && !partyIdentity.id) {setError(l("Choose a counterparty.","Selezionare una controparte."));return;}
     setBusy(true); locked.current = true; setError("");
     try {
       const body = { type, number, document_on: date, counterparty: party || null, notes: notes || null,
-        amount: source && ["fiscal_document","order","payment"].includes(source.type) ? null : amount === "" ? null : amount, source_type: source?.type ?? null, source_id: source?.id ?? null,
+        amount: source ? null : lineTotals?.gross ?? (amount === "" ? null : amount), source_type: source?.type ?? null, source_id: source?.id ?? null,
+        details:{ company:{name:company.name,address:company.address||null,vat_number:company.vat_number||null,fiscal_code:company.fiscal_code||null},
+          ...(!source&&!hiddenParty?{party:masterParty?{type:partyIdentity.type,id:partyIdentity.id}:{type:partyIdentity.type==="none"||!party.trim()?"none":"external",name:party||null,address:partyIdentity.address||null,vat_number:partyIdentity.vat_number||null,fiscal_code:partyIdentity.fiscal_code||null}}:{}),
+          ...(!source&&!hiddenLines?{lines:entryLines.map(row=>({reference:row.reference||null,description:row.description,quantity:Number(row.quantity),unit_price:canPrice?row.unit_price||null:null,vat_basis_points:canPrice&&row.vat!==""?Number(decimalMinor(row.vat,2)):null}))}:{}),
+          ...(!source?{payment:{method:payment.method||null,terms:payment.terms||null,due_on:payment.due_on||null}}:{})},
         ...(attachment ? {attachment_id:attachment.id} : {}), template_id: templateId, template_values: Object.fromEntries(Object.entries(values).filter(([, v]) => v !== "")), ...(record ? {version: record.version} : {}) };
       const result = await api.request<{data: Record}>(record ? base + "/" + record.id : base, { method: record ? "PATCH" : "POST", body: JSON.stringify(body) });
       toast.success(l("Document registered.", "Documento registrato."));
@@ -134,8 +166,8 @@ function DocumentEditor({ type, record, onClose, onSaved, l, has }: { type: stri
       <div className="bd-form-fields"><Field label={l("Document type", "Tipo documento")}><input readOnly value={titleFor(type, l)} /></Field><Field label={l("Document number", "Numero documento")}><input value={number} onChange={e => setNumber(e.target.value)} required maxLength={100} /></Field><Field label={l("Document date", "Data documento")}><input type="date" required value={date} onChange={e => setDate(e.target.value)} /></Field>
       
       
-      <Field label={salesTypes.includes(type) ? l("Customer / company", "Cliente / azienda") : l("Destination / counterparty", "Destinazione / controparte")}><input maxLength={200} required={requiresInternalMetadata} value={party} onChange={e => setParty(e.target.value)} /></Field>
-      {salesTypes.includes(type) && <Field label={l("Recorded document amount", "Importo documento registrato")}><input type="number" min="0" step="0.01" value={source?.amount ?? amount} readOnly={source?.amount != null} onChange={e => setAmount(e.target.value)} /></Field>}
+      <Field label={salesTypes.includes(type) ? l("Customer / company", "Cliente / azienda") : l("Destination / counterparty", "Destinazione / controparte")}><input maxLength={200} required={requiresInternalMetadata&&!source&&!hiddenParty} value={party} readOnly={!!source||masterParty||hiddenParty} onChange={e => setParty(e.target.value)} /></Field>
+      {canPrice && <Field label={l("Recorded document amount", "Importo documento registrato")}><input type="number" min="0" step={1/10**digits} value={source?.amount ?? lineTotals?.gross ?? amount} readOnly={!!source||lineTotals?.gross!=null||hiddenLines} onChange={e => setAmount(e.target.value)} /></Field>}
       <Field label={l("Reference / notes", "Riferimento / note")}><textarea rows={3} maxLength={4000} required={requiresInternalMetadata} value={notes} onChange={e => setNotes(e.target.value)} /></Field>
       {type === "internal_document" && <>
         <Field label={l("Document template", "Modello documento")}><select disabled={!!record} value={templateId ?? ""} onChange={e => { setTemplateId(e.target.value ? Number(e.target.value) : null); setValues({}); }}><option value="">{l("Generic internal document", "Documento interno generico")}</option>{record?.template && !templates.data?.data.some(t => t.id === record.template?.id) && <option value={record.template.id}>{textOf(record.template, l)}</option>}{templates.data?.data.filter(t => t.active || t.id === templateId).map(t => <option value={t.id} key={t.id}>{textOf(t, l)}</option>)}</select></Field>
@@ -153,7 +185,47 @@ function DocumentEditor({ type, record, onClose, onSaved, l, has }: { type: stri
       </>}
       {source && <><SourceLink source={source} l={l} />{source.quantity != null && <small>{l("Source quantity", "Quantità origine")}: {source.quantity}</small>}{source.currency && <small>{l("Source currency", "Valuta origine")}: {source.currency}</small>}</>}
       {workflow && <Link className="fa-command bd-link" to={workflow}>{l("Open existing workflow", "Apri procedura esistente")}</Link>}
-      </div>{has("files.read") && <div className="bd-form-fields bd-form-section">
+      </div>
+      <div className="bd-form-fields bd-form-section">
+        <h3>{l("Company and counterparty details", "Dati azienda e controparte")}</h3>
+        {(["name","address","vat_number","fiscal_code"] as const).map(k=><Field key={k} label={k==="name"?l("Our company name","Nostra azienda"):k==="address"?l("Our company address","Indirizzo azienda"):k==="vat_number"?l("Our actual VAT number","Partita IVA azienda effettiva"):l("Our actual fiscal code","Codice fiscale azienda effettivo")}><input required={k==="name"} readOnly={!!record?.details?.company_from_source} value={company[k]??""} maxLength={k==="name"?200:k==="address"?1000:40} onChange={e=>changeIdentity(k,e.target.value)} /></Field>)}
+        {!source&&!hiddenParty&&<>
+          <Field label={l("Counterparty type","Tipo controparte")}><select value={partyIdentity.type} onChange={e=>{setPartyIdentity({type:e.target.value as Party["type"],name:""});setParty("");setPartyPage(1);setPartySearch("");}}><option value="external">{l("External company / person","Azienda / persona esterna")}</option><option value="none">{l("None","Nessuna")}</option>{has("customers.read")&&<option value="customer">{l("Existing customer","Cliente esistente")}</option>}{has("suppliers.read")&&<option value="supplier">{l("Existing supplier","Fornitore esistente")}</option>}</select></Field>
+          {masterParty&&<><Field label={l("Find counterparty","Cerca controparte")}><input value={partySearch} onChange={e=>{setPartySearch(e.target.value);setPartyPage(1);}}/></Field>
+            <Field label={l("Counterparty record","Anagrafica controparte")}><select value={partyIdentity.id??""} onChange={e=>{
+              const row=parties.data?.data.find(x=>x.id===Number(e.target.value));
+              if(!row){setParty("");setPartyIdentity(old=>({...old,id:null,name:""}));return;}
+              const name=row.name||row.billing_name||[row.first_name,row.last_name].filter(Boolean).join(" ");
+              setParty(name);setPartyIdentity(old=>({...old,id:row.id,name,address:row.address??[row.billing_street_address,row.billing_postal_code,row.billing_city].filter(Boolean).join(", "),vat_number:row.vat_number??row.billing_vat_number,fiscal_code:row.tax_code??row.billing_fiscal_code}));
+            }}><option value="">{l("Select a record","Selezionare anagrafica")}</option>{partyIdentity.id&&!parties.data?.data.some(x=>x.id===partyIdentity.id)&&<option value={partyIdentity.id}>{partyIdentity.name}</option>}{parties.data?.data.map(row=><option key={row.id} value={row.id}>{row.name||row.billing_name||[row.first_name,row.last_name].filter(Boolean).join(" ")}</option>)}</select></Field>
+            <Status resource={parties} l={l}/><Pagination page={partyPage} last={parties.data?.meta?.last_page??parties.data?.last_page??1} setPage={setPartyPage} l={l}/>
+          </>}
+          {partyIdentity.type!=="none"&&(["address","vat_number","fiscal_code"] as const).map(k=><Field key={k} label={k==="address"?l("Counterparty address","Indirizzo controparte"):k==="vat_number"?l("Counterparty VAT number","Partita IVA controparte"):l("Counterparty fiscal code","Codice fiscale controparte")}><input value={partyIdentity[k]??""} maxLength={k==="address"?1000:40} readOnly={masterParty} onChange={e=>setPartyIdentity(old=>({...old,[k]:e.target.value}))}/></Field>)}
+        </>}
+        {source&&<p className="bd-note">{l("Counterparty and source details are captured from the selected operation where authorized; the historical snapshot is read-only.","I dati della controparte e dell'origine sono acquisiti dall'operazione selezionata ove autorizzato; lo storico è in sola lettura.")}</p>}
+        {hiddenParty&&<p className="bd-note">{l("Counterparty details are protected by permissions.","I dati della controparte sono protetti dai permessi.")}</p>}
+      </div>
+      <div className="bd-lines">
+      <h3>{l("Document lines","Righe documento")}</h3>
+      {source||hiddenLines?<><p className="bd-note">{source?l("Source quantities and prices are authoritative and cannot be edited here.","Quantità e prezzi di origine non sono modificabili qui."):l("Existing financial rows are protected and retained.","Le righe finanziarie esistenti sono protette e conservate.")}</p>{record?.details?.lines&&<ReadOnlyLines lines={record.details.lines} l={l} currency={currency}/>}</>:<>
+        <div className="fa-table-scroll"><table aria-label={l("Document line items","Righe del documento")}><thead><tr><th>{l("Product / reference","Prodotto / riferimento")}</th><th>{l("Description","Descrizione")}</th><th>{l("Quantity","Quantità")}</th>{canPrice&&<><th>{l("Unit net","Unitario netto")}</th><th>{l("VAT %","IVA %")}</th><th>{l("Gross","Lordo")}</th></>}<th>{l("Actions","Azioni")}</th></tr></thead><tbody>
+        {entryLines.map((row,i)=><tr key={i}>
+          <td><input aria-label={l("Product or reference","Prodotto o riferimento")+" "+(i+1)} value={row.reference} maxLength={100} onChange={e=>changeLine(i,"reference",e.target.value)}/></td>
+          <td><input aria-label={l("Line description","Descrizione riga")+" "+(i+1)} value={row.description} maxLength={1000} required onChange={e=>changeLine(i,"description",e.target.value)}/></td>
+          <td><input aria-label={l("Line quantity","Quantità riga")+" "+(i+1)} value={row.quantity} type="number" min={1} max={1000000} step={1} required onChange={e=>changeLine(i,"quantity",e.target.value)}/></td>
+          {canPrice&&<><td><input aria-label={l("Unit price","Prezzo unitario")+" "+(i+1)} value={row.unit_price} inputMode="decimal" onChange={e=>changeLine(i,"unit_price",e.target.value)}/></td><td><input aria-label={l("VAT rate","Aliquota IVA")+" "+(i+1)} value={row.vat} inputMode="decimal" onChange={e=>changeLine(i,"vat",e.target.value)}/></td><td>{totalsFor([row],digits)?.gross??"-"}</td></>}
+          <td><button type="button" className="fa-command" onClick={()=>setEntryLines(old=>old.filter((_,n)=>n!==i))}>{l("Remove","Rimuovi")}</button></td>
+        </tr>)}
+        </tbody></table></div>
+        <button type="button" className="fa-command" disabled={entryLines.length>=100} onClick={()=>setEntryLines(old=>[...old,emptyLine()])}>{l("Add line","Aggiungi riga")}</button>
+        {canPrice&&<div className="bd-total-strip"><strong>{l("Net","Netto")}: {lineTotals?.net??"-"}</strong><strong>{l("VAT","IVA")}: {lineTotals?.vat??"-"}</strong><strong>{l("Gross","Lordo")}: {lineTotals?.gross??"-"} {lineTotals?.gross?currency:""}</strong></div>}
+      </>}
+      </div>
+      <div className="bd-form-fields bd-form-section">
+        <h3>{l("Payment context (register only)","Contesto pagamento (solo registro)")}</h3>
+        {!source?<><Field label={l("Payment method","Metodo pagamento")}><select value={payment.method??""} onChange={e=>setPayment(old=>({...old,method:e.target.value}))}><option value="">{l("Not applicable / unspecified","Non applicabile / non specificato")}</option><option value="cash">{l("Cash","Contanti")}</option><option value="bank_transfer">{l("Bank transfer","Bonifico")}</option><option value="card">{l("Card","Carta")}</option><option value="cheque">{l("Cheque","Assegno")}</option><option value="direct_debit">{l("Direct debit","Addebito diretto")}</option><option value="cash_on_delivery">{l("Cash on delivery","Contrassegno")}</option><option value="other">{l("Other","Altro")}</option>{payment.method&&!["cash","bank_transfer","card","cheque","direct_debit","cash_on_delivery","other"].includes(payment.method)&&<option value={payment.method}>{payment.method}</option>}</select></Field><Field label={l("Payment terms","Condizioni pagamento")}><input value={payment.terms??""} maxLength={200} onChange={e=>setPayment(old=>({...old,terms:e.target.value}))}/></Field><Field label={l("Due date","Scadenza")}><input type="date" value={payment.due_on??""} onChange={e=>setPayment(old=>({...old,due_on:e.target.value}))}/></Field></>:<p className="bd-note">{l("Payment information comes only from the linked operation where applicable.","I dati di pagamento provengono solo dall'operazione collegata, ove applicabili.")}</p>}
+      </div>
+      {has("files.read") && <div className="bd-form-fields bd-form-section">
         <h3>{l("Private attachment", "Allegato privato")}</h3>
         <Field label={l("Find clean attachment", "Cerca allegato verificato")}><input value={attachSearch} onChange={e => { setAttachSearch(e.target.value); setAttachPage(1); }} /></Field>
         <Field label={l("Attachment", "Allegato")}><select value={attachment?.id ?? ""} onChange={e => { const file = files.data?.data.find(f => f.id === Number(e.target.value)); setAttachment(file ? {id: file.id, original_name:file.filename} : null); }}>{!record?.attachment && <option value="">{l("No attachment", "Nessun allegato")}</option>}{attachment && !files.data?.data.some(f => f.id === attachment.id) && <option value={attachment.id}>{attachment.original_name}</option>}{files.data?.data.filter(f => !f.archived_at && f.scan_status === "clean" && !f.customer_id && !f.optical_record_id).map(f => <option key={f.id} value={f.id}>{f.title || f.filename}</option>)}</select></Field>
@@ -164,7 +236,7 @@ function DocumentEditor({ type, record, onClose, onSaved, l, has }: { type: stri
       </div>}
       <p className="bd-note">{l("Register-only record. No new stock, sales, fiscal submission, or payment is posted.", "Registrazione documentale. Non genera movimenti di magazzino, vendite, invii fiscali o pagamenti.")}</p>
       <div className="bd-actions bd-editor-actions">{error && <p className="fa-error" role="alert">{error}</p>}
-      <button type="submit" className="fa-command fa-primary" disabled={busy || type === "receiving_report" && !source}>{busy ? l("Saving…", "Salvataggio…") : record ? l("Save changes", "Salva modifiche") : l("Register external document", "Registra documento esterno")}</button>
+      <button type="submit" className="fa-command fa-primary" disabled={busy || type === "receiving_report" && !source}>{busy ? l("Saving…", "Salvataggio…") : documentMode ? l("Save Document","Salva documento") : record ? l("Save changes", "Salva modifiche") : l("Register external document", "Registra documento esterno")}</button>
       <button type="button" className="fa-command" onClick={onClose}>{l("Cancel", "Annulla")}</button>
     </div></fieldset></form>
     <DocumentUpload open={upload} onClose={() => setUpload(false)} onSaved={() => { setUpload(false); files.reload(); }} returnFocus={() => uploadOpener.current?.focus()} />
@@ -232,25 +304,37 @@ function TemplatesRegister({ l, write }: { l: Localize; write: boolean }) {
     </Panel>
   </div>{editing ? <TemplateEditor key={editing === "new" ? "new" : editing.id + "-" + editing.version} existing={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); resource.reload(); }} l={l}/> : <Panel title={l("Template management", "Gestione modelli")}><p className="fa-message">{l("Choose a template to configure its labels, fields and availability. Cassa Malati is an optional document template, not an insurance service.", "Selezionare un modello per configurare descrizioni, campi e disponibilità. Cassa Malati è un modello facoltativo, non un servizio assicurativo.")}</p></Panel>}</div>;
 }
-function Details({ record, l, formatDate, write, print, onEdit }: { record: Record; l: Localize; formatDate: (v: string) => string; write: boolean; print: boolean; onEdit: () => void }) {
+function ReadOnlyLines({lines,l,currency}:{lines:DocumentLine[];l:Localize;currency?:string|null}) {
+  if(!lines.length)return null;
+  const prices=lines.some(line=>line.unit_price!=null||line.source_amount!=null||line.gross!=null);
+  return <div className="fa-table-scroll"><table aria-label={l("Recorded document lines","Righe documento registrate")}><thead><tr><th>{l("Reference","Riferimento")}</th><th>{l("Description","Descrizione")}</th><th>{l("Quantity","Quantità")}</th>{prices&&<><th>{l("Recorded unit price","Prezzo unitario registrato")}</th><th>{l("VAT %","IVA %")}</th><th>{l("Recorded amount","Importo registrato")} {currency}</th></>}</tr></thead><tbody>{lines.map((row,i)=><tr key={i}><td>{row.reference||"-"}</td><td>{row.description}</td><td>{row.quantity??"-"}</td>{prices&&<><td>{row.unit_price??"-"}</td><td>{row.vat_basis_points==null?"-":row.vat_basis_points/100}</td><td>{row.gross??row.source_amount??"-"}</td></>}</tr>)}</tbody></table></div>;
+}
+function Details({ record, l, formatDate, write, print, onEdit, documentMode }: { record: Record; l: Localize; formatDate: (v: string) => string; write: boolean; print: boolean; onEdit: () => void; documentMode?: boolean }) {
   const fields: [string, ReactNode][] = [
     [l("Document type", "Tipo documento"), titleFor(record.type,l)], [l("Number", "Numero"), record.number], [l("Date", "Data"), formatDate(record.document_on)],
     [l("Counterparty", "Controparte"), record.counterparty || "—"], [l("State", "Stato"), l("Registered", "Registrato")],
     ...(record.amount != null ? [[l("Recorded amount", "Importo registrato"), [record.amount, record.currency].filter(Boolean).join(" ")] as [string, string]] : []),
     [l("Source", "Origine"), record.source?.label || "—"], ...(record.source?.quantity != null ? [[l("Source quantity", "Quantità origine"), String(record.source.quantity)] as [string, string]] : []), [l("Reference / notes", "Riferimento / note"), record.notes || "—"]
   ];
+  if(record.details){
+    const c=record.details.company, p=record.details.party, pay=record.details.payment;
+    if(c)fields.push([l("Company name","Azienda"),c.name],[l("Company address","Indirizzo azienda"),c.address||"-"],[l("Company VAT / fiscal code","Partita IVA / codice fiscale azienda"),[c.vat_number,c.fiscal_code].filter(Boolean).join(" / ")||"-"]);
+    if(p)fields.push([l("Counterparty identity","Dati controparte"),p.name],[l("Counterparty address","Indirizzo controparte"),p.address||"-"],[l("Counterparty VAT / fiscal code","Partita IVA / codice fiscale controparte"),[p.vat_number,p.fiscal_code].filter(Boolean).join(" / ")||"-"]);
+    if(pay)fields.push([l("Payment method","Metodo pagamento"),pay.method||"-"],[l("Payment terms","Condizioni pagamento"),pay.terms||"-"],[l("Due date","Scadenza"),pay.due_on?formatDate(pay.due_on):"-"],...(pay.paid_on?[[l("Paid on","Pagato il"),formatDate(pay.paid_on)] as [string,string]]:[]));
+    if(record.details.totals) fields.push([l("Net / VAT / gross","Netto / IVA / lordo"),[record.details.totals.net,record.details.totals.vat,record.details.totals.gross].join(" / ")+" "+record.currency]);
+  }
   if (record.template) fields.push([l("Template", "Modello"), textOf(record.template,l) + " · v" + record.template.version]);
   record.template?.fields?.forEach(f => { const value = record.template_values?.[f.key]; fields.push([textOf(f,l), value === undefined || value === "" ? "—" : typeof value === "boolean" ? value ? l("Yes","Sì") : l("No","No") : String(value)]); });
   return <Panel title={l("Selected document", "Documento selezionato")}>
-    <div className="bd-print"><dl className="fa-summary">{fields.map(([n,v]) => <div key={n + String(v)}><dt>{n}</dt><dd>{v}</dd></div>)}</dl></div>
-    <div className="bd-actions bd-detail-actions">{write && <button type="button" className="fa-command" onClick={onEdit}>{l("Edit registration", "Modifica registrazione")}</button>}
+    <div className="bd-print"><dl className="fa-summary">{fields.map(([n,v]) => <div key={n + String(v)}><dt>{n}</dt><dd>{v}</dd></div>)}</dl>{record.details?.lines&&<ReadOnlyLines lines={record.details.lines} l={l} currency={record.currency}/>}</div>
+    <div className="bd-actions bd-detail-actions">{write && <button type="button" className="fa-command" onClick={onEdit}>{documentMode?l("Edit Document","Modifica documento"):l("Edit registration", "Modifica registrazione")}</button>}
       <SourceLink source={record.source} l={l} />
       {record.attachment && <SessionFileLink className="fa-command bd-link" href={"/api/v1/private-files/" + record.attachment.id} fileName={record.attachment.original_name}>{l("Download attachment", "Scarica allegato")}</SessionFileLink>}
       {print && <button type="button" className="fa-command" onClick={() => window.print()}>{l("Print register copy", "Stampa copia registro")}</button>}
     </div><p className="fa-message">{l("Register metadata only; see the linked operation for the original transaction.", "Solo metadati del registro; consultare l’operazione collegata per la transazione originale.")}</p>
   </Panel>;
 }
-function Register({ initialType, documentId, l, has }: { initialType: string; documentId?: number | null; l: Localize; has: (p: string) => boolean }) {
+function Register({ initialType, documentId, l, has, newDocument, documentMode }: { initialType: string; documentId?: number | null; l: Localize; has: (p: string) => boolean; newDocument?: boolean; documentMode?: boolean }) {
   const { formatDate } = useTranslation();
   const [type, setType] = useState(initialType);
   const [filter, setFilter] = useState({q:"", from:"", to:"", template_id:""});
@@ -267,6 +351,7 @@ function Register({ initialType, documentId, l, has }: { initialType: string; do
   const current = detail.data?.data?.type === type ? detail.data.data : undefined;
   const templates = useApiResource<{data: Template[]}>(allowed && type === "internal_document" ? templateBase : null);
   useEffect(() => { if (documentId) setSelected(documentId); }, [documentId]);
+  useEffect(()=>{if(newDocument&&write)setEditor("new");},[newDocument,write]);
   const switchType = (value: string) => { setType(value); setSelected(null); setEditor(null); setPage(1); setFilter({q:"",from:"",to:"",template_id:""}); setApplied({q:"",from:"",to:"",template_id:""}); };
   const search = (e: FormEvent) => { e.preventDefault(); setApplied(filter); setPage(1); setSelected(null); };
   const saved = (id: number) => { setEditor(null); setSelected(id); list.reload(); detail.reload(); };
@@ -284,7 +369,7 @@ function Register({ initialType, documentId, l, has }: { initialType: string; do
       </form><Status resource={templates} l={l}/>
     </Panel>
     <Panel title={titleFor(type,l) + " · " + l("Register", "Registro")}>
-      <div className="bd-actions">{write && <button className="fa-command fa-primary" type="button" disabled={!!editor} onClick={() => setEditor("new")}>{l("New / register", "Nuovo / registra")}</button>}{current && <SourceLink source={current.source} l={l}/>}</div>
+      <div className="bd-actions">{write && <button className="fa-command fa-primary" type="button" disabled={!!editor} onClick={() => setEditor("new")}>{documentMode?l("New Document","Nuovo documento"):l("New / register", "Nuovo / registra")}</button>}{current && <SourceLink source={current.source} l={l}/>}</div>
       <div className="fa-table-scroll" tabIndex={0}><table aria-label={l("Document register", "Registro documenti")}><thead><tr>
         {type === "internal_document" && <th>{l("Template","Modello")}</th>}<th>{l("Document","Documento")}</th><th>{l("Date","Data")}</th><th>{salesTypes.includes(type) ? l("Customer / company","Cliente / azienda") : l("Destination","Destinazione")}</th><th>{l("Source","Origine")}</th>{salesTypes.includes(type) && <th>{l("Amount","Importo")}</th>}{!salesTypes.includes(type) && type !== "internal_document" && <th>{l("Quantity","Quantità")}</th>}<th>{l("State","Stato")}</th>
       </tr></thead><tbody>{rows.map(r => <tr key={r.id} data-selected={currentId === r.id}>
@@ -293,18 +378,18 @@ function Register({ initialType, documentId, l, has }: { initialType: string; do
       </tr>)}</tbody></table></div><Status resource={list} l={l} empty={!rows.length}/><Pagination page={page} last={list.data?.last_page ?? 1} setPage={p => { if (!editor) {setPage(p);setSelected(null);} }} l={l}/>
     </Panel>
   </div>
-  {editor && write ? <DocumentEditor key={editor + "-" + (editor === "edit" ? current?.id : type)} type={type} record={editor === "edit" ? current : undefined} onClose={() => setEditor(null)} onSaved={saved} l={l} has={has}/>
-  : current ? <Details record={current} l={l} formatDate={formatDate} write={write} print={has("accounting.export")} onEdit={() => setEditor("edit")}/>
+  {editor && write ? <DocumentEditor key={editor + "-" + (editor === "edit" ? current?.id : type)} type={type} record={editor === "edit" ? current : undefined} onClose={() => setEditor(null)} onSaved={saved} l={l} has={has} documentMode={documentMode}/>
+  : current ? <Details record={current} l={l} formatDate={formatDate} write={write} print={has("accounting.export")} onEdit={() => setEditor("edit")} documentMode={documentMode}/>
   : <Panel title={l("Selected document", "Documento selezionato")}><Status resource={detail} l={l}/><p className="fa-message">{l("Select a record to view its document details.", "Selezionare una registrazione per visualizzare i dettagli.")}</p></Panel>}
   </div>;
 }
-export default function BusinessDocumentRegister({ type, documentId, templates }: { type: string; documentId?: number | null; templates?: boolean }) {
+export default function BusinessDocumentRegister({ type, documentId, templates, newDocument, documentMode }: { type: string; documentId?: number | null; templates?: boolean; newDocument?: boolean; documentMode?: boolean }) {
   const { user } = useSession();
   const { language } = useTranslation();
   const l: Localize = (en, it) => language === "it" ? it : en;
   const has = (p: string) => user?.permissions.includes(p) === true;
   if (!has("accounting.read") || !has("financial.accounting")) return <p role="alert" className="fa-message">{l("You do not have access to this register.", "Non si dispone dell’accesso a questo registro.")}</p>;
-  return <section className="bd-register">{templates ? <TemplatesRegister l={l} write={has("accounting.write") && has("shop.update")}/> : <Register key={type} initialType={type} documentId={documentId} l={l} has={has}/>}</section>;
+  return <section className="bd-register">{templates ? <TemplatesRegister l={l} write={has("accounting.write") && has("shop.update")}/> : <Register key={type} initialType={type} documentId={documentId} l={l} has={has} newDocument={newDocument} documentMode={documentMode}/>}</section>;
 }
 
 
