@@ -2,6 +2,7 @@ import { Link, useLocation } from "react-router-dom";
 import { useSession } from "@/auth/session";
 import { useTranslation } from "@/i18n";
 import { selectedWarehousePage } from "./warehouse-navigation";
+import { supplierCatalogueUrl } from "./supplier-catalogue";
 import { warehouseCategories, warehouseCategoryLabel } from "./warehouse-product";
 
 export function WarehouseLinks({ workspace, className = "crm-procurement-index" }: {
@@ -24,6 +25,7 @@ export function WarehouseLinks({ workspace, className = "crm-procurement-index" 
   if (workspace === "stock" && can("stock.read")) {
     links.push(["/inventory", t("products.stockBalances")], ["/warehouse/entries", choice("Stock entries", "Carichi di magazzino")]);
     if (can("products.read")) links.push(["/warehouse/lenses", choice("Lens warehouse search", "Ricerca nel magazzino lenti")]);
+    if (can("suppliers.read")) links.push([supplierCatalogueUrl(), t("catalogue.title")]);
     if (can("procurement.read")) links.push(["/warehouse/deliveries", choice("Incoming supplier DDT", "DDT fornitore in entrata")]);
     links.push(["/warehouse/outgoing", choice("Stock outgoing", "Scarico di magazzino")],
       ["/warehouse/movements", choice("Stock movement history", "Storico movimenti")]);

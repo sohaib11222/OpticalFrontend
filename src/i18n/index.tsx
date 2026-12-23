@@ -25,6 +25,7 @@ import vistaHealth from "./locales/vista-health";
 import workflows from "./locales/workflows";
 import desktop from "./locales/desktop";
 import operators from "./locales/operators";
+import supplierCatalogue from "./locales/supplier-catalogue";
 
 import {
   DEFAULT_LANGUAGE,
@@ -52,6 +53,7 @@ const MODULES: LocaleModule[] = [
   workflows,
   desktop,
   operators,
+  supplierCatalogue,
 ];
 
 const DICTIONARIES: Record<Language, Record<string, string>> = MODULES.reduce(

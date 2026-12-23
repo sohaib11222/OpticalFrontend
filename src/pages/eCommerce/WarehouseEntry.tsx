@@ -4,6 +4,7 @@ import { useTranslation } from "@/i18n";
 import "@/pages/dashboard/eCommerce/home-overview.css";
 import "./inventory-operations-desktop.css";
 import { warehouseAccess } from "./warehouse-navigation";
+import { supplierCatalogueUrl } from "./supplier-catalogue";
 
 export default function WarehouseEntry() {
   const { user } = useSession();
@@ -18,6 +19,7 @@ export default function WarehouseEntry() {
     <nav className="crm-procurement-index" aria-label={language === "it" ? "Aree del magazzino" : "Warehouse workspaces"}>
       {products && <Link to="/products">{t("nav.products")}</Link>}
       {operations && <Link to="/inventory/operations">{t("inventoryOps.title")}</Link>}
+      {user?.permissions.includes("suppliers.read") && <Link to={supplierCatalogueUrl()}>{t("catalogue.title")}</Link>}
     </nav>
   </section>;
 }

@@ -10,3 +10,13 @@
 .crm-finance-desk .fa-summary.ddt-summary-strip dd{padding:5px 6px;font-weight:700;font-size:15px;line-height:1.2}
 @media(max-width:740px){.ddt-line-secondary,.crm-finance-desk .fa-summary.ddt-summary-strip{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:380px){.ddt-line-secondary,.crm-finance-desk .fa-summary.ddt-summary-strip{grid-template-columns:1fr}}
+
+/* Warehouse receipt scanner stays above the fold; identity remains editable in the native details band. */
+.ddt-identity-collapse{min-width:0;border:1px solid var(--fa-line,#a9b2bf);background:var(--fa-paper,#fff)}
+.ddt-identity-band{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;width:100%;min-height:32px;padding:5px 8px;color:var(--crm-accent,#1f4370);background:var(--crm-band,#d8e3f6);text-align:left;font-size:12px;border:0}
+.ddt-identity-band:focus-visible{outline:2px solid var(--crm-focus,#2864a2);outline-offset:-2px}
+.ddt-identity-band:hover{background:var(--crm-selected,#c9ddf3)}
+.ddt-identity-parties{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ddt-identity-action{font-weight:600;white-space:nowrap}
+.ddt-identity-collapse .sd-identity{border:0;border-top:1px solid var(--fa-line,#a9b2bf)}
+@media(max-width:620px){.ddt-identity-band{grid-template-columns:minmax(0,1fr) auto;gap:3px 8px}.ddt-identity-parties{grid-row:2;grid-column:1/-1}.ddt-identity-action{grid-column:2;grid-row:1}}

@@ -1,5 +1,7 @@
 import { CrmLoading, CrmLoadingRows } from "@/components/ui/crm-loading";
 import { useId, useRef, useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
+import { supplierCatalogueUrl } from "./supplier-catalogue";
 import { List, Plus, RefreshCw } from "lucide-react";
 import { api, useSession } from "@/auth/session";
 import { useApiResource } from "@/hooks/use-api-resource";
@@ -67,7 +69,7 @@ export default function Suppliers() {
         {r.loading && <CrmLoading label={t("common.loading")} announcementOnly={!r.data?.data.length} />}<Table aria-busy={r.loading}><TableHeader><TableRow>{["code", "company", "type", "contact", "phone", ...(canAccounting ? ["terms"] : []), "status"].map((key) => <TableHead key={key}>{t("inventoryOps." + key)}</TableHead>)}<TableHead>{t("common.actions")}</TableHead></TableRow></TableHeader>
           <TableBody>{r.loading && !r.data?.data.length && <CrmLoadingRows columns={canAccounting ? 8 : 7} rows={6} />}{r.data?.data.map((s) => <TableRow key={s.id}>
             <TableCell>{s.code}</TableCell><TableCell><strong>{s.name}</strong></TableCell><TableCell>{t("inventoryOps.supplierType." + s.kind)}</TableCell><TableCell>{s.contact_name || s.email || "-"}</TableCell><TableCell>{s.phone || "-"}</TableCell>{canAccounting && <TableCell>{s.payment_terms || "-"}</TableCell>}<TableCell><span data-active={s.active} className="crm-supplier-status">{t(s.active ? "inventoryOps.active" : "inventoryOps.inactive")}</span></TableCell>
-            <TableCell><div className="crm-supplier-buttons">{canSeeCost && <Button className="crm-inventory-command" size="sm" variant="outline" onClick={e => openPrices(s, e.currentTarget)}><List aria-hidden="true" />{t("inventoryOps.priceList")}</Button>}{canEdit && <Button className="crm-inventory-command" size="sm" variant="outline" onClick={e => openEditor(s, e.currentTarget)}>{t("inventoryOps.edit")}</Button>}</div></TableCell>
+            <TableCell><div className="crm-supplier-buttons">{s.kind === "supplier" && <Button asChild className="crm-inventory-command" size="sm" variant="outline"><Link to={supplierCatalogueUrl(s.id)}>{t("catalogue.title")}</Link></Button>}{canSeeCost && <Button className="crm-inventory-command" size="sm" variant="outline" onClick={e => openPrices(s, e.currentTarget)}><List aria-hidden="true" />{t("inventoryOps.priceList")}</Button>}{canEdit && <Button className="crm-inventory-command" size="sm" variant="outline" onClick={e => openEditor(s, e.currentTarget)}>{t("inventoryOps.edit")}</Button>}</div></TableCell>
           </TableRow>)}</TableBody></Table>
         {!r.loading && !r.error && !r.data?.data.length && <p role="status">{t("common.noResults")}</p>}
         <div className="crm-supplier-pagination">
@@ -167,6 +169,7 @@ function PriceListDialog({ open, supplier, canCreate, canEdit, onClose, onCloseA
     </div>
     <DialogFooter>
       <Button type="button" size="sm" variant="outline" disabled={busy} onClick={onClose}>{t("common.close")}</Button>
+      {supplier.kind === "supplier" && <Button asChild size="sm" variant="outline"><Link to={supplierCatalogueUrl(supplier.id)}>{t("catalogue.title")}</Link></Button>}
       {editing && <Button type="button" size="sm" variant="outline" disabled={busy} onClick={cancelEdit}>{t("inventoryOps.cancel")}</Button>}
       {showForm && <Button type="submit" form={formId} size="sm" disabled={busy || !line.product_id || !line.cost.trim()}>{t("inventoryOps.addOrUpdatePrice")}</Button>}
     </DialogFooter>
