@@ -76,6 +76,7 @@ export function ProductEditor({ product, stockEntry }: { product?: WarehouseProd
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const embeddedEntry = Boolean(stockEntry);
+  const warehouseMode=!embeddedEntry&&searchParams.get("warehouse")==="1";
   const local = (en: string, it: string) => warehouseCopy(language, en, it);
   const formPrice = (value: number | null | undefined) =>
     value == null ? "" : decimal(value, product?.price_decimals ?? 2);
@@ -175,7 +176,7 @@ export function ProductEditor({ product, stockEntry }: { product?: WarehouseProd
       <div className="space-y-3">
         <p>{t("products.restoreBeforeEditing")}</p>
         <Button asChild>
-          <Link to={"/products/" + product.id}>
+          <Link to={"/products/" + product.id+(warehouseMode?"?warehouse=1":"")}>
             {t("products.viewProduct")}
           </Link>
         </Button>
@@ -264,7 +265,7 @@ export function ProductEditor({ product, stockEntry }: { product?: WarehouseProd
             product ? t("products.productUpdated") : t("products.productCreated"),
           );
           if (stockEntry && !product) stockEntry.onCreated(r.data);
-          else navigate("/products/" + r.data.id);
+          else navigate("/products/" + r.data.id+(warehouseMode?"?warehouse=1":""));
         } catch (e) {
           toast.error(
             e instanceof Error
@@ -498,7 +499,7 @@ export function ProductEditor({ product, stockEntry }: { product?: WarehouseProd
         <div className="flex gap-2">
           {stockEntry ? <Button type="button" variant="outline" onClick={stockEntry.onCancel} disabled={form.formState.isSubmitting}>{t("common.cancel")}</Button> :
           <Button variant="outline" asChild>
-            <Link to={product ? "/products/" + product.id : backToCatalog}>{t("common.cancel")}</Link>
+            <Link to={product ? "/products/" + product.id+(warehouseMode?"?warehouse=1":"") : warehouseMode?"/inventory":backToCatalog}>{t("common.cancel")}</Link>
           </Button>}
           <Button
             type="submit"

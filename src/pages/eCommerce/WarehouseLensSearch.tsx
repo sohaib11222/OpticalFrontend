@@ -222,7 +222,7 @@ function LensResult({row,mode,it,l,labels}:{row:LensRow;mode:LensMode;it:boolean
   const stock=row.availability==="in_stock"?row.available+" "+(opt?l("lenses in stock","lenti in stock"):l("packs in stock","confezioni in stock"))
     :row.availability==="orderable"?l("Orderable","Ordinabile"):l("Out of stock","Esaurito");
   const cells = [
-    <><Link to={"/products/"+row.id}>{row.name}</Link><small>{[row.sku,row.code].filter(Boolean).join(" · ")}</small></>,
+    <><Link to={"/products/"+row.id+"?warehouse=1"}>{row.name}</Link><small>{[row.sku,row.code].filter(Boolean).join(" · ")}</small></>,
     specs.filter(Boolean).join(" · ")||"-",
     power||"-",
     ...(!opt?[[describe("base_curve","BC"),describe("diameter","DIA")].filter(Boolean).join(" · ")||"-"]:[]),

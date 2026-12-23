@@ -1,6 +1,6 @@
 import { CrmLoading, CrmLoadingRows } from "@/components/ui/crm-loading";
 import { useRef, useState } from "react";
-import { FolderOpen, RefreshCw, Search } from "lucide-react";
+import { Barcode, FolderOpen, RefreshCw, Search } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useSession } from "@/auth/session";
 import { useTranslation } from "@/i18n";
@@ -12,6 +12,8 @@ import { InventoryOperationsFrame } from "./InventoryOperationsFrame";
 import type { StockBalance, StockMovement } from "../../../../contracts/commerce";
 import type { Page } from "../../../../contracts/customers";
 import "./warehouse-stock.css";
+import WarehouseBarcodeLookup from "./WarehouseBarcodeLookup";
+import { warehouseRecordUrl } from "./warehouse-record";
 
 export type WarehouseBalance = Omit<StockBalance, "product" | "location"> & {
   incoming: number;
@@ -49,6 +51,7 @@ export default function Inventory() {
   const [to, setTo] = useState("");
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const searchInput = useRef<HTMLInputElement>(null);
+  const [barcodeLookup,setBarcodeLookup]=useState(false);
   const canStockRead = Boolean(user?.permissions.includes("stock.read"));
   const canOpenProduct = Boolean(user?.permissions.includes("products.read"));
   const canExport = canStockRead && Boolean(user?.permissions.includes("stock.export"));
@@ -79,7 +82,7 @@ export default function Inventory() {
       return next;
     }, { replace: true });
   };
-  const open = selected && canOpenProduct ? "/products/" + selected.product_id : null;
+  const open = selected && canOpenProduct ? warehouseRecordUrl(selected.product_id) : null;
   const productHistory = selected ? "/warehouse/movements?product_id=" + selected.product_id + (selected.location_id ? "&location_id=" + selected.location_id : "") : "/warehouse/movements";
   const when = (date: string | null | undefined) => warehouseDate(date, language, user?.shop?.timezone) ?? dash;
   if (!canStockRead) return <p role="alert">{t("inventoryOps.noAccess")}</p>;
@@ -92,6 +95,7 @@ export default function Inventory() {
       {mayCreateEntry && <Link to="/warehouse/entries?new=1" className="warehouse-entry-primary">{local("New Stock Entry", "Nuovo carico di magazzino")}</Link>}
       <Link to="/warehouse/entries">{local("Stock entries", "Carichi di magazzino")}</Link>
       <button type="button" onClick={() => searchInput.current?.focus()}><Search aria-hidden="true"/>{t("common.search")}</button>
+      {canOpenProduct&&<button type="button" onClick={()=>setBarcodeLookup(true)}><Barcode aria-hidden="true"/>{local("Barcode lookup","Ricerca codice a barre")}</button>}
       {open ? <Link to={open}><FolderOpen aria-hidden="true"/>{local("Open product", "Apri prodotto")}</Link>
         : <button type="button" disabled><FolderOpen aria-hidden="true"/>{local("Open product", "Apri prodotto")}</button>}
       <Link to={productHistory}>{t("products.stockHistory")}</Link>
@@ -134,7 +138,7 @@ export default function Inventory() {
               const variant = Object.values(p?.variation_attributes ?? {}).filter(Boolean).join(" / ") || p?.color || dash;
               return <tr key={row.id} className={selected?.id === row.id ? "is-selected" : undefined}>
                 <td><button type="button" aria-pressed={selected?.id === row.id} onClick={() => setSelectedId(row.id)}>{p?.sku ?? "#" + row.product_id}</button></td>
-                <td>{canOpenProduct ? <Link to={"/products/" + row.product_id}>{p?.name ?? dash}</Link> : p?.name ?? dash}</td>
+                <td>{canOpenProduct ? <Link to={warehouseRecordUrl(row.product_id)}>{p?.name ?? dash}</Link> : p?.name ?? dash}</td>
                 <td>{variant}</td><td>{row.location?.name ?? dash}</td><td>{p ? t("status." + p.status) : dash}</td>
                 <td>{row.on_hand}</td><td>{row.incoming}</td><td>{row.reserved}</td>
                 <td>{row.available}{p?.status === "active" && row.available <= p.low_stock_threshold ? " · " + t("products.lowBadge") : ""}</td>
@@ -174,6 +178,7 @@ export default function Inventory() {
         </>}
       </section>
       <div className="crm-stock-source"><SourceLinks kind="products" /></div>
+      {canOpenProduct&&<WarehouseBarcodeLookup open={barcodeLookup} onClose={()=>setBarcodeLookup(false)}/>}
     </div>
   </InventoryOperationsFrame>;
 }

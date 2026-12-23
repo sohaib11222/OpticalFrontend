@@ -26,6 +26,7 @@ export function warehouseWorkspace(pathname: string): WarehouseWorkspace | undef
 
 export function selectedWarehousePage(pathname: string, search = "") {
   const path = pathname.replace(/\/+$/, "");
+  if (/^\/products\/\d+$/.test(path)&&new URLSearchParams(search).get("warehouse")==="1") return "/inventory";
   const workspace = warehouseWorkspace(path);
   if (workspace !== "products") return path;
   if (path === "/product-categories" || path.startsWith("/inventory/")) return path;

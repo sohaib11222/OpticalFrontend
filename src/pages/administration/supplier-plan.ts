@@ -12,6 +12,11 @@ export function vat(net:number, rate:number){
  if(!Number.isSafeInteger(net)||net<0||!Number.isSafeInteger(rate)||rate<0||rate>10000)return NaN;
  return Number((BigInt(net)*BigInt(rate)+5000n)/10000n);
 }
+/** Verified list net less an explicitly supplied discount (basis points), rounded half-up per unit. */
+export function discountedUnitNet(list:number, discount:number):number {
+ if(!Number.isSafeInteger(list)||list<0||list>9000000000000||!Number.isSafeInteger(discount)||discount<0||discount>10000)return NaN;
+ return Number((BigInt(list)*BigInt(10000-discount)+5000n)/10000n);
+}
 export function parseDays(text:string) {
  const list=text.trim().split(/[\/,;\s]+/);
  if(!list.length||list.length>36||list.some(s=>!/^\d+$/.test(s))) return null;

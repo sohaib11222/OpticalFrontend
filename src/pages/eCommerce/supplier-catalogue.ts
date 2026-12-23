@@ -21,7 +21,7 @@ export type ImportCounts = { total: number; valid_ean: number; created: number; 
 export type CatalogueImport = {
   id: number; status: string; source_date: string; filename: string; hash: string; counts: ImportCounts;
   issues: CatalogueIssue[]; sample: (CatalogueItem & { action: string; row?: number; price_exception?: boolean })[]; groups: Record<string, number>;
-  brands?: Record<string, number>; profile_version: number; created_at?: string; committed_at?: string | null; created_by?: number; committed_by?: number | null;
+  brands?: Record<string, number>; skip_purchase_prices?: boolean; skip_retail_prices?: boolean; profile_version: number; created_at?: string; committed_at?: string | null; created_by?: number; committed_by?: number | null;
 };
 export type CatalogueProfileResponse = { data: CatalogueProfile; suggested_groups: Record<string,string>; suggested_brands?: Record<string,number> };
 export const catalogueGroups: Record<string, string> = {
@@ -87,4 +87,20 @@ export function catalogueIssuesCsv(issues: readonly CatalogueIssue[]): string {
   const cell = (value: unknown) => '"' + String(value ?? "").replace(/^\s*[=+\-@\t\r]/, (prefix) => "'" + prefix).replace(/"/g, '""') + '"';
   return "row,source_key,barcode,message\r\n" + issues.map(issue =>
     [issue.row, issue.source_key, issue.barcode, issue.message].map(cell).join(",")).join("\r\n") + "\r\n";
+}
+
+/** Four video-reference categories; the final tab includes all non-lens accessories/other products. */
+export const recordGroups = {
+  frames:["optical_frames","sunglasses"], ophthalmic:["ophthalmic_lenses"], contact:["contact_lenses"], accessories:["contact_lens_solutions","accessories_spare_parts","other_products"],
+} as const;
+export type RecordGroup = keyof typeof recordGroups;
+export function recordGroup(category?:string|null):RecordGroup|"" {
+  return (Object.keys(recordGroups) as RecordGroup[]).find(group=>(recordGroups[group] as readonly string[]).includes(category??""))??"";
+}
+/** A barcode lookup must never choose the first fuzzy supplier-catalogue match. */
+export function uniqueCatalogueBarcode<T extends Pick<CatalogueItem,"barcode">>(rows:readonly T[],term:string):T|undefined {
+  const exact=term.trim(); if(!/^\d{8,14}$/.test(exact))return undefined;
+  const canonical=exact.replace(/^0+/,"");if(!canonical)return undefined;
+  const hits=rows.filter(row=>row.barcode===exact||(/^\d{8,14}$/.test(row.barcode)&&row.barcode.replace(/^0+/,"")===canonical));
+  return hits.length===1?hits[0]:undefined;
 }
