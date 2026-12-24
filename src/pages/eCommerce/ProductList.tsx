@@ -1,7 +1,7 @@
 import { CrmLoading, CrmLoadingRows } from "@/components/ui/crm-loading";
 import type { VistaStatus } from "../../../../contracts/vista";
 import SourceLinks from "@/pages/integrations/SourceLinks";
-import { useState } from "react";
+import { useRef, useState, type MouseEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Minus, Plus, Search, Grid2X2, List, RefreshCw } from "lucide-react";
 import { api, useSession } from "@/auth/session";
@@ -28,7 +28,7 @@ import {
 import { CategoryPicker, Choice, Paging, ProductPhoto } from "./catalog-shared";
 import { money, type Category, type Product } from "../../../../contracts/commerce";
 import type { Page } from "../../../../contracts/customers";
-import { readProductFilters, productGridUrl } from "./product-list-filters";
+import { readProductFilters, productGridUrl, updateProductFilter, currentProductFilterQuery, type PendingProductFilters } from "./product-list-filters";
 import "@/pages/dashboard/eCommerce/home-overview.css";
 import "./product-catalog-desktop.css";
 import { WarehouseLinks } from "./WarehouseLinks";
@@ -54,14 +54,30 @@ export default function ProductList({ grid = false }: { grid?: boolean }) {
   const { search, status, stock, sort, category, page } = readProductFilters(params);
   const warehouseCategory = readWarehouseCategory(params.get("warehouse_category"));
   const local = (en: string, it: string) => language === "it" ? it : en;
+  const pendingFilters = useRef<PendingProductFilters | null>(null);
+  const latestFilterQuery = () => {
+    // The address bar can already reflect a new query while React Router is
+    // still rendering its older location. Read the live browser query and
+    // retain the last requested query when navigation has not yet committed.
+    // Path/query/history-key changes also invalidate the pending base on back,
+    // forward, a category link, or another non-filter navigation.
+    return currentProductFilterQuery(window.location.pathname, window.location.search, window.history.state?.key ?? "", pendingFilters.current);
+  };
   const setFilter = (key: string, value: string | number | null, resetPage = true) => {
-    setParams(current => {
-      const next = new URLSearchParams(current);
-      if (resetPage) next.delete("page");
-      if (value === null || value === "" || (key === "page" && value === 1)) next.delete(key);
-      else next.set(key, String(value));
-      return next;
-    }, { replace: true });
+    const { browserLocation, query } = latestFilterQuery();
+    const next = updateProductFilter(query, key, value, resetPage);
+    pendingFilters.current = { browserLocation, query: next };
+    setParams(next, { replace: true });
+  };
+  const switchGrid = (event: MouseEvent<HTMLAnchorElement>, nextGrid: boolean) => {
+    // Preserve normal Link behavior, including open-in-new-tab gestures.
+    // A regular click immediately after a filter must use the newest query.
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const target = productGridUrl(nextGrid, latestFilterQuery().query);
+    if (target !== productGridUrl(nextGrid, params)) {
+      event.preventDefault();
+      navigate(target);
+    }
   };
   const [checkingCategories, setCheckingCategories] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
@@ -154,45 +170,49 @@ export default function ProductList({ grid = false }: { grid?: boolean }) {
     }
   };
   return (
-    <div className="crm-home crm-catalogue">
+    <div className="crm-home crm-product-list">
       <div className="crm-home-workbench">
-        <aside className="crm-home-side crm-catalogue-side">
+        <aside className="crm-home-side crm-product-list-side">
           <h2 className="crm-home-band">{local("Products workspace", "Area prodotti")}</h2>
-          <div className="crm-catalogue-filters" role="group" aria-label={local("Product filters", "Filtri prodotti")}>
-            <div className="crm-catalogue-search">
-              <Label htmlFor="product-search">{t("products.searchProducts")}</Label>
-              <div><Search aria-hidden="true"/><Input id="product-search"
-                maxLength={150} placeholder={t("products.searchPlaceholder")} value={search}
-                onChange={e => setFilter("search", e.target.value)} /></div>
-            </div>
-            <CategoryPicker all value={category} onChange={v => setFilter("category", v)} />
-            <Choice label={t("products.statusFilterLabel")} value={status} options={[
-              ["all", t("products.allStatuses")], ["active", t("status.active")], ["draft", t("status.draft")], ["archived", t("status.archived")],
-            ]} onChange={v => setFilter("status", v)} />
-            <Choice label={t("products.stockFilterLabel")} value={stock} options={[
-              ["all", t("products.allStock")], ["available", t("products.available")], ["low", t("products.lowStock")], ["out", t("products.outOfStock")],
-            ]} onChange={v => setFilter("stock", v)} />
-            <Choice label={t("products.sortLabel")} value={sort} options={[
-              ["name", t("products.sortName")], ["newest", t("products.sortNewest")],
-              ["price_asc", t("products.sortPriceAsc")], ["price_desc", t("products.sortPriceDesc")],
-            ]} onChange={v => setFilter("sort", v)} />
-          </div>
           <WarehouseLinks workspace="products" />
         </aside>
         <section className="crm-home-center" aria-labelledby="products-workbench-title">
           <h1 className="crm-home-band" id="products-workbench-title">{warehouseCategory ? warehouseCategoryLabel(warehouseCategory, language) : t("nav.products")}</h1>
-          <div className="crm-home-content crm-catalogue-content">
-            <div className="crm-catalogue-subtitle">
+          <div className="crm-home-content crm-product-list-content">
+            <div className="crm-product-list-subtitle">
               <p>{t("products.pageSubtitle")}</p>
               <SourceLinks kind="products" />
             </div>
-            {!user?.shop?.currency && <p className="crm-catalogue-warning">
+            <div className="crm-product-list-filters" role="group" aria-label={local("Product filters", "Filtri prodotti")}>
+              <div className="crm-product-list-filter-controls">
+                <div className="crm-product-list-search">
+                  <Label htmlFor="product-search">{t("products.searchProducts")}</Label>
+                  <div><Search aria-hidden="true"/><Input id="product-search"
+                    maxLength={150} placeholder={t("products.searchPlaceholder")} value={search}
+                    onChange={e => setFilter("search", e.target.value)} /></div>
+                </div>
+                <Choice label={t("products.sortLabel")} value={sort} options={[
+                  ["name", t("products.sortName")], ["newest", t("products.sortNewest")],
+                  ["price_asc", t("products.sortPriceAsc")], ["price_desc", t("products.sortPriceDesc")],
+                ]} onChange={v => setFilter("sort", v)} />
+                <Choice label={t("products.statusFilterLabel")} value={status} options={[
+                  ["all", t("products.allStatuses")], ["active", t("status.active")], ["draft", t("status.draft")], ["archived", t("status.archived")],
+                ]} onChange={v => setFilter("status", v)} />
+                <Choice label={t("products.stockFilterLabel")} value={stock} options={[
+                  ["all", t("products.allStock")], ["available", t("products.available")], ["low", t("products.lowStock")], ["out", t("products.outOfStock")],
+                ]} onChange={v => setFilter("stock", v)} />
+              </div>
+              <div className="crm-product-list-category-filter">
+                <CategoryPicker all value={category} onChange={v => setFilter("category", v)} />
+              </div>
+            </div>
+            {!user?.shop?.currency && <p className="crm-product-list-warning">
               {t("products.currencyWarningStart")}{" "}<Link className="underline" to="/shop/settings">{t("nav.shopSettings")}</Link>{" "}
               {t("products.currencyWarningEnd")}
             </p>}
-            <section className="crm-catalogue-panel" aria-label={t("products.catalogTitle")}>
+            <section className="crm-product-list-panel" aria-label={t("products.catalogTitle")}>
               <h2 className="crm-home-band">{t("products.catalogTitle")}</h2>
-              <div className="crm-catalogue-panel-content">
+              <div className="crm-product-list-panel-content">
           {r.error && (
             <p role="alert" className="text-destructive">
               {translateError(r.error)}
@@ -200,10 +220,10 @@ export default function ProductList({ grid = false }: { grid?: boolean }) {
           )}
           <div className="crm-loading-slot">{r.loading && <CrmLoading label={t("products.loadingProducts")} />}</div>
           {grid ? (
-            <div className="crm-catalogue-grid" aria-busy={r.loading}>
+            <div className="crm-product-list-grid" aria-busy={r.loading}>
               {r.data?.data.map((p) => (
                 <Card key={p.id}>
-                  <CardContent className="crm-catalogue-tile">
+                  <CardContent className="crm-product-list-tile">
                     <ProductPhoto product={p} large />
                     <div className="flex justify-between">
                       <Badge variant="outline">
@@ -235,7 +255,7 @@ export default function ProductList({ grid = false }: { grid?: boolean }) {
               ))}
             </div>
           ) : (
-            <div className="crm-catalogue-table" role="region" aria-label={t("products.catalogTitle")} tabIndex={0}>
+            <div className="crm-product-list-table" role="region" aria-label={t("products.catalogTitle")} tabIndex={0}>
             <Table aria-label={t("products.catalogTitle")} aria-busy={r.loading}>
               <TableHeader>
                 <TableRow>
@@ -279,7 +299,7 @@ export default function ProductList({ grid = false }: { grid?: boolean }) {
                     <TableCell>{stockTotals.available}</TableCell>
                     <TableCell>{p.low_stock_threshold}</TableCell>
                     <TableCell className="whitespace-nowrap">{money(p)}</TableCell>
-                    <TableCell className="space-y-1 crm-catalogue-status"><Badge variant="outline">{t("status." + p.status)}</Badge>{stockTotals.available <= p.low_stock_threshold && <Badge variant="outline" className="block w-fit">{t("products.lowStock")}</Badge>}</TableCell>
+                    <TableCell className="space-y-1 crm-product-list-status"><Badge variant="outline">{t("status." + p.status)}</Badge>{stockTotals.available <= p.low_stock_threshold && <Badge variant="outline" className="block w-fit">{t("products.lowStock")}</Badge>}</TableCell>
                     <TableCell><div className="flex gap-1"><Button type="button" variant="outline" size="sm" className="px-2" aria-label={t("products.quickStockMinus")} title={t("products.quickStockMinus")} disabled={!canQuickStock || adjusting || p.balance.available <= 0} onClick={() => void adjustStock(p, -1)}><Minus className="size-3.5" /></Button><Button type="button" variant="outline" size="sm" className="px-2" aria-label={t("products.quickStockPlus")} title={t("products.quickStockPlus")} disabled={!canQuickStock || adjusting} onClick={() => void adjustStock(p, 1)}><Plus className="size-3.5" /></Button></div></TableCell>
                     <TableCell><div className="flex flex-wrap gap-1"><Button asChild variant="outline" size="sm"><Link to={"/products/" + p.id}>{t("products.details")}</Link></Button>{canPublish && <Button asChild variant="outline" size="sm"><Link to={"/products/" + p.id + "#vista-publication"}>{t("products.uploadToVista")}</Link></Button>}</div></TableCell>
                   </TableRow>;
@@ -293,7 +313,7 @@ export default function ProductList({ grid = false }: { grid?: boolean }) {
               {t("products.noMatchingProducts")}
             </p>
           )}
-              <div className="crm-catalogue-pager"><Paging data={r.data} page={page}
+              <div className="crm-product-list-pager"><Paging data={r.data} page={page}
                 loading={r.loading} onChange={v => setFilter("page", v, false)} /></div>
               </div>
             </section>
@@ -308,10 +328,10 @@ export default function ProductList({ grid = false }: { grid?: boolean }) {
             <button type="button" disabled={checkingCategories} onClick={() => void beginProduct()}>
               <Plus aria-hidden="true" />{checkingCategories ? t("common.loading") : t("products.addProduct")}
             </button>}
-          <Link to={productGridUrl(false, params)} aria-label={t("products.listViewAria")} aria-current={!grid ? "page" : undefined}>
+          <Link to={productGridUrl(false, params)} onClick={event => switchGrid(event, false)} aria-label={t("products.listViewAria")} aria-current={!grid ? "page" : undefined}>
             <List aria-hidden="true"/>{local("List", "Elenco")}
           </Link>
-          <Link to={productGridUrl(true, params)} aria-label={t("products.gridViewAria")} aria-current={grid ? "page" : undefined}>
+          <Link to={productGridUrl(true, params)} onClick={event => switchGrid(event, true)} aria-label={t("products.gridViewAria")} aria-current={grid ? "page" : undefined}>
             <Grid2X2 aria-hidden="true"/>{local("Grid", "Griglia")}
           </Link>
           {canExport && <CsvDateRangeDialog

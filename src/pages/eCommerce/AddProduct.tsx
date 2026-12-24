@@ -1,9 +1,10 @@
 import { CrmLoading } from "@/components/ui/crm-loading";
 import "./product-editor-desktop.css";
 import { lensOptionSets } from "./warehouse-lens-search";
+import { validInitialProductPhoto, completeProductErrorSection, type CompleteProductSection } from "./complete-product";
 import OperationsWorkspace from "@/pages/operations/OperationsWorkspace";
-import { useEffect, useState } from "react";
-import { Controller, useForm } from "react-hook-form";
+import { useEffect, useRef, useState } from "react";
+import { Controller, useForm, type FieldErrors } from "react-hook-form";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api, useSession } from "@/auth/session";
 import { useTranslation } from "@/i18n";
@@ -69,7 +70,7 @@ function EditProduct({ id }: { id: string }) {
   );
 }
 export function ProductEditor({ product, stockEntry }: { product?: WarehouseProduct; stockEntry?: {
-  category: WarehouseCategory | ""; onCreated: (product: WarehouseProduct) => void; onCancel: () => void;
+  category: WarehouseCategory | ""; onCreated: (product: WarehouseProduct) => void; onCancel: () => void; onSavingChange?: (saving: boolean) => void;
 } }) {
   const { t, translateError, language } = useTranslation();
   const { user } = useSession();
@@ -81,6 +82,14 @@ export function ProductEditor({ product, stockEntry }: { product?: WarehouseProd
   const formPrice = (value: number | null | undefined) =>
     value == null ? "" : decimal(value, product?.price_decimals ?? 2);
   const [key] = useState(() => crypto.randomUUID());
+  const completeEntry = embeddedEntry && !!user?.permissions.includes("products.read") && !!user?.permissions.includes("products.edit") && !!user?.permissions.includes("products.archive");
+  const [section, setSection] = useState<CompleteProductSection>("general");
+  const [frontPhoto, setFrontPhoto] = useState<File | null>(null);
+  const [sidePhoto, setSidePhoto] = useState<File | null>(null);
+  const [photoErrors, setPhotoErrors] = useState<Record<string, string>>({});
+  const [saveError, setSaveError] = useState("");
+  const submitLock = useRef(false);
+  const [savingComplete, setSavingComplete] = useState(false);
   const [checkingCategories, setCheckingCategories] = useState(!product);
   const suppliers = useApiResource<Page<{ id: number; name: string; code: string }>>(
     "/suppliers?active=1&page=1",
@@ -117,6 +126,7 @@ export function ProductEditor({ product, stockEntry }: { product?: WarehouseProd
     };
   }, [navigate, product, t, translateError, embeddedEntry]);
   const form = useForm<Values>({
+    shouldFocusError: !completeEntry,
     defaultValues: {
       name: product?.name ?? "",
       sku: product?.sku ?? "",
@@ -149,6 +159,28 @@ export function ProductEditor({ product, stockEntry }: { product?: WarehouseProd
     },
   });
   const currency = product?.currency ?? user?.shop?.currency;
+  const selectPhoto = (slot: "front_photo" | "side_photo", file: File | null) => {
+    const set = slot === "front_photo" ? setFrontPhoto : setSidePhoto;
+    if (file && !validInitialProductPhoto(file)) {
+      set(null);
+      setPhotoErrors(current => ({ ...current, [slot]: local("Choose a PNG, JPEG or WebP photograph up to 10 MB.", "Scegli una foto PNG, JPEG o WebP fino a 10 MB.") }));
+      return;
+    }
+    set(file);
+    setPhotoErrors(current => ({ ...current, [slot]: "" }));
+    setSaveError("");
+  };
+  const showErrorSection = (keys: string[]) => {
+    if (!completeEntry) return;
+    const next = completeProductErrorSection(keys);
+    if (next) setSection(next);
+  };
+  const invalid = (errors: FieldErrors<Values>) => {
+    showErrorSection(Object.keys(errors));
+    const message = t("products.completeHighlightedFields");
+    if (completeEntry) setSaveError(message);
+    toast.error(message);
+  };
   if (
     !user?.permissions.includes("products.write") ||
     !user.permissions.includes(product ? "products.edit" : "products.create")
@@ -221,8 +253,26 @@ export function ProductEditor({ product, stockEntry }: { product?: WarehouseProd
   return (
     <>
     <form
-      className="crm-product-edit"
+      className={"crm-product-edit" + (completeEntry ? " crm-product-edit-complete" : "")}
+      aria-busy={savingComplete}
+      noValidate={completeEntry}
       onSubmit={form.handleSubmit(async (values) => {
+        if (submitLock.current) return;
+        if (completeEntry) {
+          setSaveError("");
+          if (!frontPhoto || Object.values(photoErrors).some(Boolean)) {
+            if (!frontPhoto) setPhotoErrors(current => ({ ...current, front_photo: local("Choose a front photograph before saving.", "Scegli una foto frontale prima di salvare.") }));
+            setSaveError(local("Check the product photographs before saving.", "Controlla le foto del prodotto prima di salvare."));
+            return;
+          }
+          if (!values.description.trim()) {
+            form.setError("description", { message: t("products.activeNeedsDescription") });
+            setSection("general");
+            return;
+          }
+        }
+        submitLock.current = true;
+        if (completeEntry) { setSavingComplete(true); stockEntry?.onSavingChange?.(true); }
         try {
           const { initial_quantity, optical_attributes, tags, cost, warehouse_category,
             warehouse_attributes, minimum_selling_price, front_image_id, side_image_id, ...v } = values;
@@ -239,13 +289,10 @@ export function ProductEditor({ product, stockEntry }: { product?: WarehouseProd
           }
           if (v.max_stock_threshold != null && v.max_stock_threshold < v.low_stock_threshold) {
             form.setError("max_stock_threshold", { message: local("Maximum cannot be below minimum stock.", "Il massimo non può essere inferiore alla scorta minima.") });
+            if (completeEntry) setSection("pricing");
             return;
           }
-          const r = await api.request<{ data: WarehouseProduct }>(
-            "/products" + (product ? "/" + product.id : ""),
-            {
-              method: product ? "PATCH" : "POST",
-              body: JSON.stringify({
+          const payload = {
                 ...v,
                 ...(canCost ? { cost, minimum_selling_price: warehouseDecimal(minimum_selling_price) } : {}),
                 sale_price: warehouseDecimal(v.sale_price),
@@ -258,8 +305,18 @@ export function ProductEditor({ product, stockEntry }: { product?: WarehouseProd
                 ...(product
                   ? { version: product.version }
                   : { initial_quantity: stockEntry ? 0 : initial_quantity, creation_key: key }),
-              }),
-            },
+          };
+          let body: BodyInit = JSON.stringify(payload);
+          if (completeEntry && frontPhoto) {
+            const multipart = new FormData();
+            multipart.append("details", JSON.stringify(payload));
+            multipart.append("front_photo", frontPhoto);
+            if (sidePhoto) multipart.append("side_photo", sidePhoto);
+            body = multipart;
+          }
+          const r = await api.request<{ data: WarehouseProduct }>(
+            completeEntry ? "/products/complete" : "/products" + (product ? "/" + product.id : ""),
+            { method: product ? "PATCH" : "POST", body },
           );
           toast.success(
             product ? t("products.productUpdated") : t("products.productCreated"),
@@ -272,20 +329,28 @@ export function ProductEditor({ product, stockEntry }: { product?: WarehouseProd
               ? translateError(e.message)
               : t("products.unableToSaveProduct"),
           );
-          if (e instanceof ApiError)
-            for (const [k, v] of Object.entries(e.errors))
-              form.setError(k as keyof Values, {
-                message: translateError(v[0]),
-              });
+          if (completeEntry) setSaveError(e instanceof Error ? translateError(e.message) : t("products.unableToSaveProduct"));
+          if (e instanceof ApiError) {
+            showErrorSection(Object.keys(e.errors));
+            for (const [k, v] of Object.entries(e.errors)) {
+              const fieldName = k.replace(/^details\./, "");
+              if (fieldName === "front_photo" || fieldName === "side_photo") {
+                setPhotoErrors(current => ({ ...current, [fieldName]: translateError(v[0]) }));
+              } else form.setError(fieldName as keyof Values, { message: translateError(v[0]) });
+            }
+          }
+        } finally {
+          submitLock.current = false;
+          if (completeEntry) { setSavingComplete(false); stockEntry?.onSavingChange?.(false); }
         }
-      }, () => toast.error(t("products.completeHighlightedFields")))}
+      }, invalid)}
     >
       <header className="crm-product-edit-title">
         <div>
           <h1 className="text-2xl font-semibold">
             {product ? t("products.editProduct") : t("products.addNewProduct")}
           </h1>
-          <p className="text-muted-foreground">{t("ops.variant.skuHelp")}</p>
+          <p className="text-muted-foreground">{completeEntry ? local("Complete details and photos, then save once. Stock will be added only when the stock entry is confirmed.", "Completa dati e foto, quindi salva una sola volta. Le scorte vengono aggiornate solo alla conferma del carico.") : t("ops.variant.skuHelp")}</p>
         </div>
       </header>
       {!currency && (
@@ -300,13 +365,20 @@ export function ProductEditor({ product, stockEntry }: { product?: WarehouseProd
       <aside className="crm-product-edit-rail">
         <h2 className="crm-product-edit-band">{t("nav.products")}</h2>
         <nav aria-label={t("nav.products")}>
-          {stockEntry ? <button type="button" onClick={stockEntry.onCancel}>{local("Return to stock entry", "Torna al carico merce")}</button> : <Link to={backToCatalog}>{t("nav.products")}</Link>}
+          {completeEntry ? <>
+            <button type="button" aria-pressed={section === "general"} onClick={() => setSection("general")}>{t("products.generalInformation")}</button>
+            {fields.length > 0 && <button type="button" aria-pressed={section === "attributes"} onClick={() => setSection("attributes")}>{local("Category attributes", "Attributi categoria")}</button>}
+            <button type="button" aria-pressed={section === "pricing"} onClick={() => setSection("pricing")}>{local("Pricing & stock", "Prezzi e scorte")}</button>
+            <button type="button" className="crm-product-edit-photo-nav" onClick={() => document.getElementById("stock-entry-product-actions")?.scrollIntoView({block:"start"})}>{local("Photos & save", "Foto e salvataggio")}</button>
+          </> : stockEntry ? <button type="button" onClick={stockEntry.onCancel}>{local("Return to stock entry", "Torna al carico merce")}</button> : <Link to={backToCatalog}>{t("nav.products")}</Link>}
           {!stockEntry && user.permissions.includes("products.read") && <Link to="/product-categories">{t("products.productCategories")}</Link>}
         </nav>
         <h2 className="crm-product-edit-band">{t("home.context")}</h2>
         <p className="px-2 py-1 text-sm">{user.shop?.name}</p>
       </aside>
       <div className="crm-product-edit-main">
+          {completeEntry && saveError && <p role="alert" className="crm-product-edit-error">{saveError}</p>}
+          <div className="crm-product-edit-section" hidden={completeEntry && section !== "general"}>
           <Card>
             <CardHeader>
               <CardTitle>{t("products.generalInformation")}</CardTitle>
@@ -382,7 +454,7 @@ export function ProductEditor({ product, stockEntry }: { product?: WarehouseProd
                   maxLength={10000}
                   {...form.register("description", {
                     required:
-                      product?.status === "active"
+                      product?.status === "active" || completeEntry
                         ? t("products.activeNeedsDescription")
                         : false,
                   })}
@@ -403,6 +475,8 @@ export function ProductEditor({ product, stockEntry }: { product?: WarehouseProd
               </div>
             </CardContent>
           </Card>
+          </div>
+          <div className="crm-product-edit-section" hidden={completeEntry && section !== "attributes"}>
           {fields.length > 0 && <Card>
             <CardHeader><CardTitle>{warehouseCategory && warehouseCategoryLabel(warehouseCategory, language)}</CardTitle></CardHeader>
             <CardContent className="grid gap-4 md:grid-cols-2">
@@ -439,6 +513,8 @@ export function ProductEditor({ product, stockEntry }: { product?: WarehouseProd
               </p>}
             </CardContent>
           </Card>}
+          </div>
+          <div className="crm-product-edit-section" hidden={completeEntry && section !== "pricing"}>
           <Card>
             <CardHeader>
               <CardTitle>{t("products.pricing")}</CardTitle>
@@ -492,26 +568,27 @@ export function ProductEditor({ product, stockEntry }: { product?: WarehouseProd
               </p>
             </CardContent>
           </Card>
+          </div>
       </div>
       <aside className="crm-product-edit-side">
-        <section className="crm-product-edit-action">
+        <section className="crm-product-edit-action" id={completeEntry ? "stock-entry-product-actions" : undefined}>
           <h2 className="crm-product-edit-band">{t("desktop.actions")}</h2>
         <div className="flex gap-2">
-          {stockEntry ? <Button type="button" variant="outline" onClick={stockEntry.onCancel} disabled={form.formState.isSubmitting}>{t("common.cancel")}</Button> :
+          {stockEntry ? <Button type="button" variant="outline" onClick={stockEntry.onCancel} disabled={form.formState.isSubmitting || savingComplete}>{t("common.cancel")}</Button> :
           <Button variant="outline" asChild>
             <Link to={product ? "/products/" + product.id+(warehouseMode?"?warehouse=1":"") : warehouseMode?"/inventory":backToCatalog}>{t("common.cancel")}</Link>
           </Button>}
           <Button
             type="submit"
-            disabled={form.formState.isSubmitting || !currency}
+            disabled={form.formState.isSubmitting || savingComplete || !currency}
           >
-            {t("products.saveProduct")}
+            {savingComplete ? local("Saving product and photos…", "Salvataggio prodotto e foto…") : stockEntry && !completeEntry ? local("Save draft product", "Salva prodotto in bozza") : t("products.saveProduct")}
           </Button>
         </div>
         {!stockEntry && user.permissions.includes("stock.read") &&
           <Link className="mx-2 my-1 inline-block underline" to={stockLocationLink}>{t("products.stockBalances")}</Link>}
         </section>
-          <Card>
+          {!completeEntry && <Card>
             <CardHeader>
               <CardTitle>{t("vista.publishTitle")}</CardTitle>
             </CardHeader>
@@ -520,18 +597,24 @@ export function ProductEditor({ product, stockEntry }: { product?: WarehouseProd
                 ? "Salva il prodotto nel catalogo locale. La pubblicazione su Vista Express, se disponibile, è un'azione separata nella scheda del prodotto."
                 : "Save the product to the local catalog first. Vista Express publication, when available, is a separate action on the product details page."}</p>
             </CardContent>
-          </Card>
+          </Card>}
           <Card>
             <CardHeader>
               <CardTitle>{t("products.productImages")}</CardTitle>
             </CardHeader>
             <CardContent>
-              <p>
+              {completeEntry ? <>
+                <p>{local("Front photo required; side photo optional. JPEG, PNG or WebP, up to 10 MB each.", "Foto frontale obbligatoria; laterale facoltativa. JPEG, PNG o WebP, fino a 10 MB ciascuna.")}</p>
+                <NewProductPhoto slot="front" label={local("Front photo", "Foto frontale")} file={frontPhoto} error={photoErrors.front_photo} disabled={form.formState.isSubmitting || savingComplete} onChange={file => selectPhoto("front_photo", file)} removeLabel={local("Remove photo", "Rimuovi foto")} chooseLabel={local("Choose photo", "Scegli foto")} replaceLabel={local("Replace photo", "Sostituisci foto")} />
+                <NewProductPhoto slot="side" label={local("Side photo", "Foto laterale")} file={sidePhoto} error={photoErrors.side_photo} disabled={form.formState.isSubmitting || savingComplete} onChange={file => selectPhoto("side_photo", file)} removeLabel={local("Remove photo", "Rimuovi foto")} chooseLabel={local("Choose photo", "Scegli foto")} replaceLabel={local("Replace photo", "Sostituisci foto")} />
+                <p>{local("Images are safety-checked and saved with the product.", "Le immagini vengono controllate e salvate con il prodotto.")}</p>
+              </> : <p>
                 {product
                   ? t("products.managePhotos")
                   : t("products.saveDraftThenUpload")}{" "}
                 {t("products.requiredToActivate")}
-              </p>
+                {stockEntry && !completeEntry && <strong> {local("Your permissions allow drafts only. An authorized operator must add photos and activate this product.", "I tuoi permessi consentono solo bozze. Un operatore autorizzato deve aggiungere le foto e attivare il prodotto.")}</strong>}
+              </p>}
               {product && ([["front_image_id", local("Front photo", "Foto frontale")], ["side_image_id", local("Side photo", "Foto laterale")]] as const)
                 .map(([name, label]) => <div className="mt-2 space-y-1" key={name}>
                   <Label htmlFor={"product-" + name}>{label}</Label>
@@ -550,10 +633,10 @@ export function ProductEditor({ product, stockEntry }: { product?: WarehouseProd
             </CardHeader>
             <CardContent>
               <p>
-                {product ? t("status." + product.status) : t("status.draft")}
+                {product ? t("status." + product.status) : completeEntry ? local("Active after successful save", "Attivo dopo il salvataggio") : t("status.draft")}
               </p>
               <p className="mt-2 text-sm text-muted-foreground">
-                {t("products.statusActionsNote")}
+                {completeEntry ? local("Local catalog only. Saving does not publish to Vista Express or change stock.", "Solo catalogo locale. Il salvataggio non pubblica su Vista Express e non modifica le scorte.") : t("products.statusActionsNote")}
               </p>
             </CardContent>
           </Card>
@@ -565,3 +648,31 @@ export function ProductEditor({ product, stockEntry }: { product?: WarehouseProd
 }
 
 
+
+function NewProductPhoto({ slot, label, file, error, disabled, onChange, removeLabel, chooseLabel, replaceLabel }: {
+  slot: "front" | "side"; label: string; file: File | null; error?: string; disabled: boolean;
+  onChange: (file: File | null) => void; removeLabel: string; chooseLabel: string; replaceLabel: string;
+}) {
+  const [preview, setPreview] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!file) { setPreview(""); return; }
+    const url = URL.createObjectURL(file);
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+  const id = "new-product-photo-" + slot;
+  return <div className="crm-new-product-photo">
+    <Label htmlFor={id}>{label}</Label>
+    {preview && <img src={preview} alt={label} />}
+    <input id={id} ref={input} className="crm-new-product-photo-file" tabIndex={-1} type="file" accept="image/jpeg,image/png,image/webp" disabled={disabled}
+      aria-invalid={!!error} aria-required={slot === "front"} aria-describedby={error ? id+"-error" : undefined}
+      onChange={event => { if (event.target.files?.[0]) onChange(event.target.files[0]); if (input.current) input.current.value = ""; }} />
+    {file && <span className="crm-new-product-photo-filename" title={file.name}>{file.name}</span>}
+    <div>
+      <Button type="button" variant="outline" disabled={disabled} aria-label={(file ? replaceLabel : chooseLabel)+": "+label} onClick={() => input.current?.click()}>{file ? replaceLabel : chooseLabel}</Button>
+      {(file || error) && <Button type="button" variant="outline" disabled={disabled} onClick={() => onChange(null)}>{removeLabel}</Button>}
+    </div>
+    {error && <p id={id+"-error"} role="alert" className="crm-product-edit-error">{error}</p>}
+  </div>;
+}

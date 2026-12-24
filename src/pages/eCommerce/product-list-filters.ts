@@ -24,3 +24,18 @@ export function productGridUrl(grid: boolean, params: URLSearchParams): string {
   const query = params.toString();
   return query ? path + "?" + query : path;
 }
+
+export function updateProductFilter(params: URLSearchParams, key: string, value: string | number | null, resetPage = true): URLSearchParams {
+  const next = new URLSearchParams(params);
+  if (resetPage) next.delete("page");
+  if (value === null || value === "" || (key === "page" && value === 1)) next.delete(key);
+  else next.set(key, String(value));
+  return next;
+}
+export type PendingProductFilters = { browserLocation: string; query: URLSearchParams };
+
+export function currentProductFilterQuery(pathname: string, search: string, historyKey: string, pending: PendingProductFilters | null): PendingProductFilters {
+  const browserLocation = JSON.stringify([pathname, search, historyKey]);
+  const query = pending?.browserLocation === browserLocation ? pending.query : new URLSearchParams(search);
+  return { browserLocation, query };
+}

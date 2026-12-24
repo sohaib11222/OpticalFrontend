@@ -72,6 +72,18 @@ const DICTIONARIES: Record<Language, Record<string, string>> = MODULES.reduce(
  * still need to be shown to the user in the active language.
  */
 const SERVER_MESSAGES: Record<string, string> = {
+  "Choose a PNG, JPEG or WebP photograph.": "errors.photoFormat",
+  "Image dimensions must not exceed 25 megapixels.": "errors.photoDimensions",
+  "This image was rejected by the security scan. Choose a different photograph.": "errors.photoRejected",
+  "Image safety processing is temporarily unavailable. Please retry the photograph.": "errors.photoProcessing",
+  "Image processing did not complete. Please retry the photograph.": "errors.photoIncomplete",
+  "Opening quantity must be zero; confirm the stock entry to receive stock.": "errors.productOpeningZero",
+  "Add a product description before activating.": "errors.productCompleteDescription",
+  "Provide product details as a JSON object.": "errors.productCompleteDetails",
+  "This SKU already exists in your catalog.": "errors.productDuplicateSku",
+  "This barcode already exists in your catalog.": "errors.productDuplicateBarcode",
+  "This product request key was already used with different details.": "errors.productCreationConflict",
+
   "Unable to establish a secure session. Please try again.":
     "errors.secureSession",
   "The server returned an unexpected response. Please try again.":
@@ -99,6 +111,18 @@ const SERVER_MESSAGES: Record<string, string> = {
 };
 
 const SERVER_ERROR_MESSAGES: Record<string, { en: string; it: string }> = {
+  "errors.photoFormat": { en: "Choose a PNG, JPEG or WebP photograph.", it: "Scegli una foto PNG, JPEG o WebP." },
+  "errors.photoDimensions": { en: "Image dimensions must not exceed 25 megapixels.", it: "Le dimensioni dell'immagine non devono superare 25 megapixel." },
+  "errors.photoRejected": { en: "This image was rejected by the security scan. Choose a different photograph.", it: "L'immagine è stata rifiutata dal controllo di sicurezza. Scegli un'altra foto." },
+  "errors.photoProcessing": { en: "Image safety processing is temporarily unavailable. Please retry the photograph.", it: "Il controllo di sicurezza delle immagini non è temporaneamente disponibile. Riprova." },
+  "errors.photoIncomplete": { en: "Image processing did not complete. Please retry the photograph.", it: "L'elaborazione della foto non è terminata. Riprova." },
+  "errors.productOpeningZero": { en: "Opening quantity must be zero; confirm the stock entry to receive stock.", it: "La quantità iniziale deve essere zero; conferma il carico per aggiornare le scorte." },
+  "errors.productCompleteDescription": { en: "Add a product description before activating.", it: "Aggiungi una descrizione del prodotto prima di attivarlo." },
+  "errors.productCompleteDetails": { en: "Provide product details as a JSON object.", it: "Impossibile leggere i dati del prodotto. Riprova." },
+  "errors.productDuplicateSku": { en: "This SKU already exists in your catalog.", it: "Questo SKU esiste già nel catalogo." },
+  "errors.productDuplicateBarcode": { en: "This barcode already exists in your catalog.", it: "Questo codice a barre esiste già nel catalogo." },
+  "errors.productCreationConflict": { en: "This product request key was already used with different details.", it: "Questa richiesta è già stata utilizzata con dati diversi. Verifica il catalogo prima di riprovare." },
+
   "errors.secureSession": {
     en: "Unable to establish a secure session. Please try again.",
     it: "Impossibile stabilire una sessione sicura. Riprova.",
