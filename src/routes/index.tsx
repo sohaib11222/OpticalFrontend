@@ -2,6 +2,7 @@ import OperationsWorkspace from "@/pages/operations/OperationsWorkspace";
 import Invitation from "@/pages/operations/Invitation";
 import VistaCallback from "@/pages/integrations/VistaAuth";
 import VistaPage from "@/pages/integrations/VistaPage";
+import InternalWarehousePage from "@/pages/integrations/InternalWarehousePage";
 import EcommerceDashboard from "@/pages/dashboard/eCommerce/EcommerceDashboard";
 import SalesReport from "@/pages/reports/SalesReport";
 import AnalyticsReport from "@/pages/reports/AnalyticsReport";
@@ -99,6 +100,7 @@ export const router = createBrowserRouter(
                 { path: "/products/:id/edit", element: <AddProduct /> },
                 { path: "/product-categories", element: <CategoryList /> },
                 { path: "/integrations/vista", element: <VistaPage /> },
+                { path: "/integrations/vista/internal-warehouse", element: <InternalWarehousePage /> },
                 { path: "/inventory", element: <Inventory /> },
                 { path: "/inventory/operations", element: <ProcurementHub /> },
                 { path: "/inventory/import-export", element: <WarehouseImportExport /> },

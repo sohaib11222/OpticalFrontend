@@ -143,7 +143,7 @@ export function HorizontalNav({ children, toolbarEnd }: { children?: ReactNode; 
       ],
     },
     { label: "nav.shopSettings", to: "/shop/settings", Icon: Settings, show: can("shop.view") },
-    { label: "nav.vista", to: "/integrations/vista", Icon: PlugZap, show: can("integrations.read") },
+    { label: "nav.vista", to: can("integrations.read") ? "/integrations/vista" : "/integrations/vista/internal-warehouse", Icon: PlugZap, show: can("integrations.read") || can("internal_warehouse.read"), items: [{ to: "/integrations/vista/internal-warehouse", label: "nav.internalWarehouse", Icon: Box, show: can("internal_warehouse.read") || can("integrations.read") }] },
   ];
 
   const visible = sections

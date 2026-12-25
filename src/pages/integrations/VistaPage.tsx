@@ -162,6 +162,7 @@ export default function VistaPage() {
             aria-current={view === entry ? "page" : undefined} onClick={() => choose(entry)}>
             {viewNames[entry]}
           </button>)}
+          {(can("integrations.read") || can("internal_warehouse.read")) && <Link to="/integrations/vista/internal-warehouse">{t("nav.internalWarehouse")}</Link>}
           {can("products.read") && <Link to="/products">{local("Publication (from product)", "Pubblicazione (dal prodotto)")}</Link>}
         </nav>
         <section className="crm-home-side-box"><h2 className="crm-home-band">{t("home.context")}</h2>

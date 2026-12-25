@@ -70,7 +70,7 @@ function EditProduct({ id }: { id: string }) {
   );
 }
 export function ProductEditor({ product, stockEntry }: { product?: WarehouseProduct; stockEntry?: {
-  category: WarehouseCategory | ""; onCreated: (product: WarehouseProduct) => void; onCancel: () => void; onSavingChange?: (saving: boolean) => void;
+  category: WarehouseCategory | ""; prefill?: Partial<Pick<Values, "name" | "sku" | "description" | "brand" | "color" | "material" | "warehouse_attributes" | "supplier_id">>; onCreated: (product: WarehouseProduct) => void; onCancel: () => void; onSavingChange?: (saving: boolean) => void;
 } }) {
   const { t, translateError, language } = useTranslation();
   const { user } = useSession();
@@ -128,19 +128,19 @@ export function ProductEditor({ product, stockEntry }: { product?: WarehouseProd
   const form = useForm<Values>({
     shouldFocusError: !completeEntry,
     defaultValues: {
-      name: product?.name ?? "",
-      sku: product?.sku ?? "",
+      name: product?.name ?? stockEntry?.prefill?.name ?? "",
+      sku: product?.sku ?? stockEntry?.prefill?.sku ?? "",
       barcode: product?.barcode ?? "",
-      brand: product?.brand ?? "",
+      brand: product?.brand ?? stockEntry?.prefill?.brand ?? "",
       product_line: product?.product_line ?? "",
       model: product?.model ?? "",
-      color: product?.color ?? "",
-      material: product?.material ?? "",
+      color: product?.color ?? stockEntry?.prefill?.color ?? "",
+      material: product?.material ?? stockEntry?.prefill?.material ?? "",
       optical_attributes: Object.entries(product?.optical_attributes ?? {}).map(([key, value]) => `${key}: ${value}`).join("\n"),
       warranty_months: product?.warranty_months ?? null,
       tags: (product?.tags ?? []).join(", "),
-      supplier_id: product?.supplier_id ?? null,
-      description: product?.description ?? "",
+      supplier_id: product?.supplier_id ?? stockEntry?.prefill?.supplier_id ?? null,
+      description: product?.description ?? stockEntry?.prefill?.description ?? "",
       price: product
         ? decimal(product.price_minor, product.price_decimals)
         : "",
@@ -149,7 +149,7 @@ export function ProductEditor({ product, stockEntry }: { product?: WarehouseProd
       low_stock_threshold: product?.low_stock_threshold ?? 1,
       initial_quantity: 0,
       warehouse_category: product ? readWarehouseCategory(product.warehouse_category) : stockEntry?.category || readWarehouseCategory(searchParams.get("warehouse_category")),
-      warehouse_attributes: product?.warehouse_attributes ?? {},
+      warehouse_attributes: product?.warehouse_attributes ?? stockEntry?.prefill?.warehouse_attributes ?? {},
       max_stock_threshold: product?.max_stock_threshold ?? null,
       minimum_selling_price: formPrice(product?.minimum_selling_price_minor),
       sale_price: formPrice(product?.sale_price_minor),
